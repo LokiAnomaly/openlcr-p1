@@ -2,42 +2,25 @@
 
 ## Current state: OpenLCR v0.12.0 / build v29
 
-- **Standard build:** 58,222 B raw, reset `0x0800E0CD`, SHA-256
-  `d366076c97fc15290e2d4cdb258076090e63106caa78865ba60731f9532800e5`;
-  carrier 59,324 B SHA-256
-  `3890d9563f83568661365342befacd05943799126732de72224cb439283120be`,
-  116 packets with the protected final packet matching stock.
-- **Experimental full-flash build:** 56,906 B raw, SHA-256
-  `8871397808db452ae5a53cbe7d582cf32a108b655b32bd8cc8856d8e8ec4f86c`,
-  persistence compiled out. This is the current tester image.
+- **Single standard profile:** 57,999 B raw, reset `0x0800DF55`, SHA-256
+  `f2f3cf77d612aa921b15ae9d41ceb055aa0cf5d8f37992eff9ee2eeff5d622b1`
+  (reproducible with `OPENLCR_BUILD_DATE="Dec 20 2026"`); carrier 59,324 B
+  SHA-256 `f1efabd5c28596f92e07579e3b1ca1937bf9b872ae87fd9044c1a79dbcfecc6f`,
+  116 packets with the protected final packet matching stock. 369 B remain
+  free below the safe persistence page; `.bss` is 1,640 B.
+- **Persistence:** calibration and settings live on the safe page
+  `0x0800FC00`; the protected stock calibration page
+  `0x0800FE00–0x08010000` is never erased or programmed.
+- **Tooling:** `firmware/flash.py` validates image layout/vectors, preserves
+  the protected final packet and performs explicit-port transfers with
+  confirmation; it does not pin firmware hashes.
 - **Tests:** host logic, build reproducibility, updater framing, packaging and
   measurement-parser tests (`make test`).
 - **Highlights:** responsive manual Continuity/Live-R/Potentiometer modes with
   fast bounded per-pair resistance measurement, Pot Info and DHT Info pages, a
-  dedicated Sensors menu page, DHT strong-pull-up retry, IR Info/NEC fixes and
+  dedicated Sensors menu page, DHT strong-pull-up retry, IR Info/NEC fixes,
+  cached/partial LCD redraws across result, IR, manual and menu screens, and
   `-Oz` UI sizing.
-
-## Next: full-flash persistence redesign (planned, not implemented)
-
-Replace the temporary persistence-disabled full-flash build with one clean
-layout that reclaims the old safe page for code and uses a single OpenLCR
-persistence page:
-
-- **Application:** `0x08001800–0x0800FE00` = 58,880 B (`lcrp1_full.ld` FLASH
-  length `0xE600`, build guard `0x0800FE00`).
-- **Persistence:** `0x0800FE00–0x08010000` = 512 B, owned entirely by OpenLCR.
-  The stock record at `0x0800FFD0` is never read or treated as stock.
-- **Record:** 48 bytes at page start — magic `u32`, version `u32 = 1`,
-  payload length `u32 = 32`, 16-byte calibration payload, 8-byte settings
-  payload, 8 reserved zero bytes, CRC-32 over the first 44 bytes; rest of the
-  page `0xFF`.
-- **Packaging/transfer:** `hello` + `0xFF` padding to `0xE600` (115 full
-  blocks) + one final all-`0xFF` block with the end marker = 116 packets; no
-  stock bytes copied. Reflashing resets the persistence page; first boot runs
-  defaults/calibration once.
-- **Compatibility:** standard-build code paths remain preprocessed and
-  byte-identical via `#if OPENLCR_FULL_FLASH` branches only.
-- Expected free application space: about 650 B (~512 B gain over standard).
 
 ## Deferred standalone features
 
@@ -49,7 +32,7 @@ persistence page:
 - Extra languages and non-ASCII glyphs.
 - Further IR protocols/RC6 modes, 433 MHz support.
 - Auto-scan multi-pass averaging.
-- Bench verification of the v29 manual/DHT changes.
+- Bench verification of the v29 manual/DHT/display-cache changes.
 
 ## Future: UART telemetry and Linux companion
 
@@ -74,7 +57,7 @@ Recommended repository split:
 
 - Automated flash read-back, a formal known-reference stock baseline and
   interrupted-transfer behavior remain open verification items.
-- Sealed-unit recovery relies on the stock updater workflow; see
+- Recovery relies on the stock updater workflow; see
   [recovery.md](recovery.md).
 - MCU package/revision, probe resistor values and board-level pin continuity
   require a matching spare or manufacturer evidence.

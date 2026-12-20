@@ -30,16 +30,8 @@ in stock and the persistent record.
 
 | Interval | Length | Use |
 | --- | ---: | --- |
-| `[0x08001800, 0x0800FC00)` | 58,368 B | Application image (v29 uses 58,222 B, leaving 146 B). |
+| `[0x08001800, 0x0800FC00)` | 58,368 B | Application image (v29 uses 57,999 B, leaving 369 B). |
 | `[0x0800FC00, 0x0800FE00)` | 512 B | OpenLCR safe page: calibration at `+0x00`, settings at `+0x20`. |
 | `[0x0800FE00, 0x08010000)` | 512 B | Protected stock calibration page; never erased or programmed by standard builds. |
-
-## OpenLCR experimental full-flash profile
-
-Currently `[0x08001800, 0x08010000)` with persistence compiled out
-(`lcrp1_full.ld`, FLASH length `0xE800`). The planned redesign uses
-`[0x08001800, 0x0800FE00)` for the application and
-`[0x0800FE00, 0x08010000)` for a single OpenLCR persistence page; see
-[architecture.md](architecture.md) and [roadmap.md](roadmap.md).
 
 See [N32G032 part and memory options](https://nsing.com.sg/uploads/Microcontrollers/N32G032xx_V2.5.0/2-Datasheet/EN_DS_N32G032_Series_Datasheet_V2.4.1.pdf).

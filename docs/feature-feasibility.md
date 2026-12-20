@@ -2,9 +2,8 @@
 
 > **Current direction (2026-12-20):** standalone functionality first;
 > UART/companion features are deferred for a future Linux Python/GUI
-> companion. **OpenLCR v0.12.0 / build v29** is built and tested; the
-> experimental full-flash build (persistence compiled out) is the current
-> tester image. v29 fixes manual-mode hangs with fast cooperative per-pair
+> companion. **OpenLCR v0.12.0 / build v29** is built and tested as a single
+> standard profile. v29 fixes manual-mode hangs with fast cooperative per-pair
 > resistance measurement, unifies Continuity/Live-R/Potentiometer UI around
 > stock diagrams/pads plus partial values, adds the ZENER Pot Info analyzer
 > (wiper/legs/position/span/faults/WEAR/OPEN), DHT Info diagnostics and
@@ -14,8 +13,8 @@
 > reference) and forced component-class Test modes are deferred as
 > measurement-path/hardware work. DHT remains experimental (external
 > 4.7k–10k DATA pull-up recommended, wrong candidates briefly bias through
-> frontend resistors, pin current/voltage unverified). Standard builds keep
-> protected calibration page `0x0800FE00–0x08010000` untouched and use safe
+> frontend resistors, pin current/voltage unverified). The firmware keeps the
+> protected calibration page `0x0800FE00–0x08010000` untouched and uses safe
 > page `0x0800FC00`. Remaining deferred: forced classes, curve/discharge
 > graphs, pot taper auto, extra languages/glyphs, USB companion, further IR
 > protocols/RC6 modes, 433 MHz, auto-scan multi-pass averaging and bench
@@ -49,7 +48,7 @@ boot/calibration constraints.
 | Advanced · Linux lab integration | Promising after protocol stabilization. Adapters in host software. | Stable discovery and live capture. | 0 / 0 incremental | Test representative Linux serial stacks and replay captured sessions. | Integrates with existing tools. |
 | Advanced · Automated characterization | Conditional. Sequence controlled repeated tests and external fixtures. | Proven frontend limits and safe remote trigger. | 500–2,000 / 64–256 | Test stress, abort, temperature and sample repeatability. | Batch comparison and repeatable fixtures. |
 | Advanced · Measurement algorithms | Research. Recover equations and calibration dependencies before replacing calculations. | Schematic/parts, reference fixture data and recovery. | 200–6,000 / 16–512 per selected feature | Calibrate, compare old/new over full limits and protect the analog frontend. | Accuracy and known error bounds. |
-| Advanced · Fully open replacement | Long-term. Incremental clean-room BSP, drivers, acquisition, classification and UI. | Confirmed MCU/package, boot handoff, calibrated frontend and reproducible recovery. | 20–54 KiB / 3–10 KiB target | Hardware-in-loop regression, fault handling and safety at every stage. | Maintainable firmware and instrument integration. |
+| Advanced · Fully open replacement | Long-term. Incremental BSP, drivers, acquisition, classification and UI. | Confirmed MCU/package, boot handoff, calibrated frontend and reproducible recovery. | 20–54 KiB / 3–10 KiB target | Hardware-in-loop regression, fault handling and safety at every stage. | Maintainable firmware and instrument integration. |
 
 Same-allocation branding is feasible offline within the confirmed 93×18
 monochrome startup resource. The existing LG0.1 test is the minimal

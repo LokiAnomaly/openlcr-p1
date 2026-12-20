@@ -1,30 +1,23 @@
 # Firmware architecture
 
-OpenLCR-P1 is a clean-room C11 replacement for the FNIRSI LCR-P1 stock
+OpenLCR-P1 is a C11 replacement for the FNIRSI LCR-P1 stock
 application. The active firmware lives in `firmware/c/` and is built as a
 freestanding Cortex-M0 image linked at `0x08001800` with no libc/libgcc.
 
 ## Memory layout
 
-### Standard profile (`lcrp1.ld`, default)
+Single standard profile (`lcrp1.ld`):
 
 | Range | Size | Use |
 | --- | ---: | --- |
 | `0x08000000–0x08001800` | 6 KiB | Bootloader / pre-application space (not part of the update image). |
 | `0x08001800–0x0800FC00` | 58,368 B | Application code, vectors, strings and assets. |
 | `0x0800FC00–0x0800FE00` | 512 B | OpenLCR safe persistence page: calibration record at `+0x00`, settings record at `+0x20`. |
-| `0x0800FE00–0x08010000` | 512 B | Stock calibration page, never erased or programmed by standard builds. |
+| `0x0800FE00–0x08010000` | 512 B | Stock calibration page, never erased or programmed. |
 
 Writable statics must be zero-initialized (`.bss` only); the linker asserts
 that `.data` is empty because the raw binary has no separate RAM load segment.
 The build script enforces `BASE + len(image) <= 0x0800FC00`.
-
-### Experimental full-flash profile (`lcrp1_full.ld`, `--full-flash`)
-
-The experimental profile targets the full application window
-`0x08001800–0x08010000` with `OPENLCR_FULL_FLASH=1` and compiles out flash
-persistence. It exists to evaluate the available space; it is not the final
-persistence layout. See [roadmap](roadmap.md) for the planned redesign.
 
 ## Module layout
 
@@ -57,7 +50,7 @@ for details.
    and MODE remain responsive; long operations poll for cancellation where
    safe.
 
-## Persistence (standard profile)
+## Persistence
 
 The safe page `0x0800FC00` is erased as a unit and both records are rewritten
 and verified together:
@@ -71,20 +64,6 @@ and verified together:
 
 The official updater rewrites the final flash region, so the safe page is
 invalidated on each reflash and calibration runs once on first boot.
-
-## Planned full-flash persistence redesign
-
-Not yet implemented. The intended layout is a single OpenLCR persistence page
-at `0x0800FE00–0x08010000` with the application occupying
-`0x08001800–0x0800FE00` (58,880 B):
-
-- One CRC-32 protected, versioned record at `0x0800FE00`: magic `u32`,
-  version `u32 = 1`, payload length `u32 = 32`, 16-byte calibration payload,
-  8-byte settings payload, 8 reserved zero bytes, CRC-32 over the first 44
-  bytes (48 bytes total, rest of page `0xFF`).
-- The stock record at `0x0800FFD0` is never read or treated as stock.
-- The carrier always uses 116 packets and zero-fills/resets the persistence
-  page; no stock bytes are copied into it.
 
 ## Input and UI model
 

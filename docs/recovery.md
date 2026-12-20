@@ -1,29 +1,21 @@
 # Recovery and calibration safety
 
-The owner's unit stays sealed. Recovery uses the existing USB updater path and
-the stock v1.2.0 image; internal debug-pad or SWD work belongs on a matching
-spare.
+Recovery uses the existing USB updater path and the stock v1.2.0 image;
+internal debug-pad or SWD work needs a second unit.
 
-## Standard builds
+## Standard build
 
-The standard profile protects the stock calibration page
+The single standard profile protects the stock calibration page
 `[0x0800FE00, 0x08010000)`:
 
 - The linker and `firmware/build.py` keep the application below `0x0800FC00`.
 - Custom calibration and settings are stored on the safe page
   `[0x0800FC00, 0x0800FE00)`, which the official updater overwrites on every
   flash, so calibration runs once after flashing.
-- `firmware/flash.py` requires the final protected USB packet to match stock
-  byte for byte before producing or transferring a carrier.
-
-## Experimental full-flash build
-
-The current tester image is the experimental full-flash v29 build, which uses
-the full `0x08001800–0x08010000` window and disables persistence. Packaging
-and transfer require the explicit `--full-flash` flag, a reviewed hash,
-`--port` and `--confirm-test-device`. It does not preserve the stock
-calibration page. The planned single-page persistence redesign is documented
-in [roadmap.md](roadmap.md).
+- `firmware/flash.py` validates image layout and vectors and requires the
+  final protected USB packet to match stock byte for byte before producing or
+  transferring a carrier. It does not pin firmware hashes; transfer still
+  requires `--port` and `--confirm-test-device`.
 
 ## Update protocol and rollback
 
@@ -46,17 +38,16 @@ in [roadmap.md](roadmap.md).
   BIN. A unit-specific record cannot be backed up from the update file alone.
 - Whole-image updates write final-block `0xFF` padding over `0x0800FFD0`,
   which explains why stock shows its calibration wizard after an update.
-- OpenLCR implements its own open-socket calibration flow on the safe page in
-  standard builds and validates ADC scale/timing values before persisting.
-- Preserving calibration across reflashes is not implemented; the planned
-  full-flash layout intentionally resets the persistence page on every
-  reflash.
+- OpenLCR implements its own open-socket calibration flow on the safe page
+  and validates ADC scale/timing values before persisting.
+- Preserving calibration across reflashes is not implemented; the official
+  updater resets the safe page on every reflash.
 
 ## Known limitations
 
 - Automated flash read-back and interrupted-transfer recovery are not
   established.
-- The bootloader lives in `[0x08000000, 0x08001800)`, outside the supplied
+- The bootloader lives in `[0x08000000, 0x08001800)`, outside the stock
   image; its integrity checks and recovery behavior are unknown.
 - Read-protection/option-byte changes are not part of the workflow.
 - Verify a rollback with stock startup and known-component measurements.

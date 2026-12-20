@@ -156,13 +156,12 @@ calls `startup_calibration_path` (`0x08003E60`):
   previously valid payload on skip/failure. The stock short-connector wizard
   is intentionally replaced because only the open-probe measurements enter
   the persisted payload.
-- **Persistence:** standard builds write the record to the reserved safe page
+- **Persistence:** the firmware writes the record to the reserved safe page
   `0x0800FC00` using stock-equivalent flash unlock/erase/program/status
   checks, guarded by a static assertion and build-size limit. The protected
   page `0x0800FE00–0x08010000` is never erased or programmed. The official
   updater overwrites the safe page on every flash, so a newly flashed image
-  runs calibration once. Experimental full-flash builds compile out
-  persistence and start with validated defaults in RAM.
+  runs calibration once.
 - **Recalibration:** available from Tools → Calibration and the IR-mode TEST
   trigger; TEST in component mode starts a measurement as usual.
 

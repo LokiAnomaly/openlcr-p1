@@ -1,8 +1,8 @@
 # Firmware developer guide
 
 This directory contains the OpenLCR-P1 C11 firmware sources, build script and
-packaging/transfer helper. The active firmware is the clean-room tree under
-[c/](c/) (OpenLCR v0.12.0 / build v29).
+packaging/transfer helper. The active firmware lives under [c/](c/)
+(OpenLCR v0.12.0 / build v29).
 
 ## Layout
 
@@ -23,23 +23,18 @@ packaging/transfer helper. The active firmware is the clean-room tree under
 | `c/src/ir/` | IR capture, multi-protocol decode and NEC decoder. |
 | `c/src/system/` | Vector table/reset startup, freestanding ABI runtime and integer math. |
 | `c/lang/lang_en.inc` | Data-only English string table. |
-| `c/lcrp1.ld` | Standard Cortex-M0 linker script; hard guard below the protected calibration page. |
-| `c/lcrp1_full.ld` | Experimental full-flash linker script (`0x08001800–0x08010000`); used only with `--full-flash`. |
-| `build.py` | Clang + LLD build (no libc/libgcc). `build(directory, build_date=None, full_flash=False)` can pin `OPENLCR_BUILD_DATE` for release tests. Sources are discovered recursively and sorted by basename so folder moves do not alter link order or the byte-identical image. |
-| `flash.py` | Registers reviewed raw hashes, builds the 59,324-byte carrier and performs explicit-port transfers. `--full-flash` selects the experimental profile; no port means no upload. |
+| `c/lcrp1.ld` | Standard Cortex-M0 linker script; hard guard below the safe persistence page. |
+| `build.py` | Clang + LLD build (no libc/libgcc). `build(directory, build_date=None)` can pin `OPENLCR_BUILD_DATE` for release tests. Sources are discovered recursively and sorted by basename so folder moves do not alter link order or the byte-identical image. |
+| `flash.py` | Validates image layout/vector table, builds the 59,324-byte carrier with the protected final packet preserved and performs explicit-port transfers. No port means no upload; no firmware hash allowlist is used. |
 
 ## Building and testing
 
 ```bash
 make test                 # host logic + build + updater + parser tests
 make build                # builds artifacts/v29/openlcr.bin (standard v29)
-make full-flash           # builds artifacts/v29-full/openlcr.bin (experimental, no upload)
 
 python3 firmware/flash.py APP_LCR-P1-EN_V1.2.0_261111.bin \
     artifacts/v29/openlcr.bin --output artifacts/v29/openlcr-usb.bin
-python3 firmware/flash.py APP_LCR-P1-EN_V1.2.0_261111.bin \
-    artifacts/v29-full/openlcr.bin --full-flash \
-    --output artifacts/v29-full/openlcr-full-usb.bin
 ```
 
 The build uses Clang (Xilinx Vivado 2025.2 Clang 16 auto-detected, or
@@ -50,35 +45,18 @@ contract. Writable statics must be zero-initialized (`.bss` only); the linker
 asserts that `.data` is empty because the raw binary has no separate RAM load
 segment.
 
-Release artifact v29: raw `artifacts/v29/openlcr.bin` is 58,222 bytes, reset
-`0x0800E0CD`, SHA-256
-`d366076c97fc15290e2d4cdb258076090e63106caa78865ba60731f9532800e5`;
+Release artifact v29 (reproducible with `OPENLCR_BUILD_DATE="Dec 20 2026"`):
+raw `artifacts/v29/openlcr.bin` is 57,999 bytes, reset `0x0800DF55`, SHA-256
+`f2f3cf77d612aa921b15ae9d41ceb055aa0cf5d8f37992eff9ee2eeff5d622b1`;
 carrier `artifacts/v29/openlcr-usb.bin` is 59,324 bytes, SHA-256
-`3890d9563f83568661365342befacd05943799126732de72224cb439283120be`.
-Usable app space is `58,368` bytes (`0x08001800–0x0800FC00`), leaving 146 bytes
-free before the safe page; `.bss` is 1,224 bytes.
-
-## Experimental full-flash profile
-
-`make full-flash` / `firmware/build.py --full-flash` builds a separate
-experimental image using the entire `0x08001800–0x08010000` flash window
-(59,392 B). It sets `OPENLCR_FULL_FLASH=1`, links with `c/lcrp1_full.ld` and
-compiles out persistent flash erase/program code (`storage_*` are RAM-only
-no-ops). It starts calibration with validated defaults in RAM without reading
-either persistent record. Without `--port`, `flash.py --full-flash` is offline
-packaging only; with `--port` it requires `--confirm-test-device` and the
-verified CH341 bridge. It allows the final USB packet to differ from stock.
-
-The full-flash v29 image is 56,906 B, SHA-256
-`8871397808db452ae5a53cbe7d582cf32a108b655b32bd8cc8856d8e8ec4f86c`, using
-95.81 % of the window (2,486 B free). This is the current tester image. The
-standard build remains 58,222 B / 58,368 B (99.75 %, 146 B free). The planned
-single-page persistence redesign is described in
-[../docs/roadmap.md](../docs/roadmap.md).
+`f1efabd5c28596f92e07579e3b1ca1937bf9b872ae87fd9044c1a79dbcfecc6f`.
+Usable app space is `58,368` bytes (`0x08001800–0x0800FC00`), leaving 369 bytes
+free before the safe page; `.bss` is 1,640 bytes. Without a pinned build date
+the `__DATE__` string changes the hash but not the layout or size.
 
 ## Safety boundaries and persistent storage
 
-- **Standard builds:** the protected stock calibration page
+- **Persistence:** the protected stock calibration page
   `0x0800FE00–0x08010000` is never erased or programmed. The only persistent
   record used by custom firmware is the safe 512-byte page at `0x0800FC00`.
 - **Safe-page layout:** calibration record at `0x00` (stock layout: magic
@@ -102,12 +80,12 @@ single-page persistence redesign is described in
   raise it for the active cycle; manual modes raise it once while active and
   release it on Hold/menu/mode change/low-battery/power-off.
 - **`PF6`:** Zener boost enable is driven low at boot and outside Zener mode.
-- **Transfer confirmation:** `flash.py` requires `--confirm-test-device` and
+- **Transfer confirmation:** `flash.py` accepts any structurally valid image,
+  preserves the protected final packet, requires `--confirm-test-device` and
   validates the CH341 bridge (`1a86:7523`). Never transfer firmware without
-  fresh explicit confirmation and port selection. The v29 standard carrier and
-  the experimental full-flash image were both transferred to `/dev/ttyUSB0`
-  with bootloader ACK `ac 55 03 04`; the tester currently runs the full-flash
-  image.
+  fresh explicit confirmation and port selection. A v29 standard carrier was
+  previously transferred to `/dev/ttyUSB0` with bootloader ACK `ac 55 03 04`;
+  this updated build has not been flashed to hardware yet.
 - Standalone builds keep USART1 diagnostic chatter compiled out.
 
 ## Configuration and localization
@@ -184,14 +162,18 @@ English table and should be extended for new languages.
   pull-up is recommended and frontend current/voltage limits are unverified.
 - **IR mode:** PC14 high selects IR; TIM4/EXTI capture and multi-protocol
   decode (NEC, RC6 and others), waveform/Info screens, optional decode beep.
-- **Tools menu:** flat paged overlay with Test mode, Averaging, Continuity
-  threshold, Backlight, Buzzer, Auto-off, Calibration, Diagnostics, Sensors,
-  Restore defaults and About. Settings save to the safe page with CRC-32.
+- **Tools menu:** flat paged overlay with Sensors, Test mode, Averaging,
+  Continuity threshold, Buzzer, Auto-off, Calibration, Diagnostics, Restore
+  defaults and About. Settings save to the safe page with CRC-32.
+- **Display refresh:** result screens reuse their title/diagram and clear only
+  the value rows when the component/role layout is unchanged; identification
+  backdrops are cached; IR result/info/history rows are patched only when
+  changed; manual/Continuity/Potentiometer/DHT screens patch individual value
+  rows. Menu list navigation repaints only the affected rows (page changes
+  repaint only the list area). Full clears reset all caches.
 
 ## Deferred / not yet implemented
 
-- Planned full-flash single-page persistence redesign (see
-  [../docs/roadmap.md](../docs/roadmap.md)).
 - Forced component-class Test modes, curve tracer/capacitor discharge graphs,
   potentiometer linear/log taper auto-recognition.
 - Extra languages/glyphs, further IR protocols/RC6 modes, 433 MHz.
