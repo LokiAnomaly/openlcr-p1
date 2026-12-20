@@ -23,6 +23,7 @@ and experimental DHT11/DHT22 support.
 | `tools/builder.py` | Clang + LLD firmware builder backend for the single standard profile. |
 | `tools/flasher.py` | Image validation, FNIRSI update framing, carrier packaging and USB transfer. |
 | `tools/README.md` | Tooling guide: commands, requirements, hashes and safety behavior. |
+| `Makefile` | Shortcuts for `build`, `package`, `test` and `clean`. |
 | `docs/` | Firmware, hardware, protocol and project reference documents grouped by topic. |
 | `docs/README.md` | Documentation index grouped by firmware, hardware, protocols and project topics. |
 | `companion/measurements.py` | Parser/CSV exporter for the proposed `OpenLCR/1` serial record format. |
@@ -32,10 +33,11 @@ and experimental DHT11/DHT22 support.
 
 ## Quick start
 
-Requirements: Python 3.11+, Clang 16 and `ld.lld` targeting `thumbv6m-none-eabi`
-(the build script auto-detects Xilinx Vivado 2025.2 Clang/LLD, or set
-`OPENLCR_CLANG` / `OPENLCR_LLD`). The official stock v1.2.0 sample is bundled
-for packaging and flash-size tests.
+Requirements: Linux, Python 3.11+, and for building, Clang 16 plus `ld.lld`
+targeting `thumbv6m-none-eabi` (Clang/LLD are auto-detected from Xilinx Vivado
+2025.2, or set `OPENLCR_CLANG` / `OPENLCR_LLD`). The official stock v1.2.0
+sample is bundled for packaging and flash-size tests. Flashing a release image
+does not need the compiler toolchain.
 
 ```bash
 make build       # standard v29 -> artifacts/v29/openlcr.bin
@@ -70,6 +72,7 @@ for the full command reference.
 ## Documentation
 
 - [Documentation index](docs/README.md) — full index by topic
+- [Development workflow](docs/development.md)
 - [Firmware developer guide](firmware/README.md)
 - [Tooling guide](tools/README.md)
 - [Recovery and calibration safety](docs/recovery.md)

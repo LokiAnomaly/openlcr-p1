@@ -16,7 +16,7 @@ Single standard profile (`lcrp1.ld`):
 
 Writable statics must be zero-initialized (`.bss` only); the linker asserts
 that `.data` is empty because the raw binary has no separate RAM load segment.
-The build script enforces `BASE + len(image) <= 0x0800FE00`.
+`tools/builder.py` enforces `BASE + len(image) <= 0x0800FE00`.
 
 ## Module layout
 

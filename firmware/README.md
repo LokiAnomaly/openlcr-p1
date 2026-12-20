@@ -31,6 +31,9 @@ in [tools/README.md](../tools/README.md).
 
 ## Building and testing
 
+See the [development workflow](../docs/development.md) for the day-to-day
+change loop, build constraints and release checklist.
+
 ```bash
 make test                 # host logic + build + updater + parser tests
 make build                # builds artifacts/v29/openlcr.bin (standard v29)
@@ -55,8 +58,9 @@ raw `artifacts/v29/openlcr.bin` is 57,775 bytes, reset `0x0800DED1`, SHA-256
 carrier `artifacts/v29/openlcr-usb.bin` is 59,324 bytes, SHA-256
 `de5b3ad72e38a971ae3727ddbf9809f6bf538b95a594b692e17dbebf04ffee21`.
 Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 1,105
-bytes free before the persistence page; `.bss` is 1,640 bytes. Without a pinned build date
-the `__DATE__` string changes the hash but not the layout or size.
+bytes free before the persistence page; `.bss` is 1,640 bytes. Without a
+pinned build date the `__DATE__` string changes the hash but not the layout or
+size.
 
 ## Safety boundaries and persistent storage
 

@@ -17,12 +17,12 @@ The internal modules are kept separate by responsibility:
 
 ## Requirements
 
+- Linux host (CH341 discovery uses sysfs and the serial backend uses
+  `termios`; Windows support is deferred)
 - Python 3.11+
 - Clang 16 and `ld.lld` targeting `thumbv6m-none-eabi` for `build`
   (Xilinx Vivado 2025.2 is auto-detected, or set `OPENLCR_CLANG` and
-  `OPENLCR_LLD`)
-- Linux for `ports` and `flash` (CH341 discovery uses sysfs and the serial
-  backend uses `termios`)
+  `OPENLCR_LLD`); other commands do not need the compiler toolchain
 
 ## Commands
 
@@ -113,9 +113,25 @@ make clean      # remove artifacts and __pycache__ directories
 Flashing is intentionally not a Makefile target; it stays an explicit
 `tools/openlcr.py flash` command with port selection and confirmation.
 
+## Troubleshooting
+
+- `No /dev/ttyUSB* devices detected`: connect only the tester in upgrade mode
+  with a data-capable USB cable and check that the CH341 driver is loaded.
+- `Permission denied` opening the port: make sure the user can access the
+  serial device (for example `dialout` group membership on common Linux
+  distributions, then log out and back in) or adjust the udev rules.
+- Port busy or not a CH341 candidate: close serial monitors or other flashing
+  tools, then select the port explicitly with `--port`.
+- `Found N CH341 candidates`: pass `--port`; the bridge is generic and cannot
+  identify the attached device.
+- `package --output` errors: the output must not be the input image or a
+  directory. Valid output files are replaced atomically.
+- Interrupted flash: do not retry automatically or power-cycle immediately.
+  Inspect the tester and follow the [recovery guide](../docs/recovery.md).
+
 ## Tests
 
 `make test` runs `python3 -B -m unittest discover -s tests -v`, covering C host
 logic, reproducible firmware builds, framing across all remainders, ACK
-matching, dry-run behavior, carrier packaging, CLI validation and the
-companion record parser.
+matching, dry-run behavior, carrier packaging, CLI validation, the companion
+record parser, Markdown link checks and the documentation index.

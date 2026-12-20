@@ -5,6 +5,7 @@ Component guides live with their code:
 
 | Guide | Scope |
 | --- | --- |
+| [Development workflow](development.md) | Build/test/package loop, build constraints, version updates and commit hygiene. |
 | [Firmware developer guide](../firmware/README.md) | Firmware layout, build constraints, configuration, runtime and safety boundaries. |
 | [Tooling guide](../tools/README.md) | Unified `openlcr` CLI: build, inspect, package, ports and flash. |
 | [Recovery and calibration safety](recovery.md) | Upgrade mode, calibration after flashing, rollback and known limitations. |
