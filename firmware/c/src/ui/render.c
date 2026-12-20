@@ -19,6 +19,7 @@
 #include "measure.h"
 #include "probe.h"
 #include "ui_assets.h"
+#include "ui_text.h"
 
 #define FG_WHITE 0xffffU
 #define BG_BLACK 0x0000U
@@ -34,23 +35,9 @@ static void text(uint8_t x, uint8_t y, const char *s)
     lcr_lcd_draw_text12(x, y, s, FG_WHITE, BG_BLACK);
 }
 
-/* Center a 6-pixel-cell string over the 21-column (126 px) panel. */
-static uint8_t center_x_cells(uint8_t cells)
-{
-    if (cells > 21U) {
-        return 0U;
-    }
-    uint8_t rem = (uint8_t)(21U - cells);
-    uint8_t x = (uint8_t)((rem / 2U) * 6U);
-    if ((rem & 1U) != 0U) {
-        x = (uint8_t)(x + 3U);
-    }
-    return x;
-}
-
 static void title_centered(uint8_t y, const char *s)
 {
-    text(center_x_cells(i18n_text_cells(s)), y, s);
+    text(ui_center_x_cells(i18n_text_cells(s)), y, s);
 }
 
 static void stock_glyph_color(uint8_t x, uint8_t y, char c,
@@ -676,12 +663,41 @@ static uint8_t g_id_cache;
 static bool g_id_cache_valid;
 static bool g_backdrop_drawn;
 static bool g_warning_visible;
+static uint32_t g_result_key;
+static bool g_result_key_valid;
+static bool g_ir_result_drawn;
+static uint8_t g_ir_result_protocol;
+static uint8_t g_ir_result_repeat;
+static uint16_t g_ir_result_address;
+static uint16_t g_ir_result_command;
+static uint8_t g_ir_result_data[4];
+static uint8_t g_ir_info_valid;
+static uint8_t g_ir_info_layout;
+static char g_ir_info_lines[6][24];
+static uint8_t g_ir_history_valid;
+static uint8_t g_ir_history_nonempty;
+static char g_ir_history_lines[5][24];
+
+enum {
+    RK_NPN = 1, RK_JFET, RK_MOSFET, RK_IGBT, RK_DIODE, RK_DUAL_DIODE,
+    RK_CAP, RK_INDUCTOR, RK_RES, RK_DUAL_RES, RK_THYRISTOR, RK_BATTERY,
+    RK_ZENER
+};
+
+static uint32_t result_key(uint8_t type, uint32_t bits)
+{
+    return ((uint32_t)type << 24) | (bits & 0x00ffffffUL);
+}
 
 static void reset_screen_cache(void)
 {
     g_id_cache_valid = false;
     g_backdrop_drawn = false;
     g_warning_visible = false;
+    g_result_key_valid = false;
+    g_ir_result_drawn = false;
+    g_ir_info_valid = 0U;
+    g_ir_history_valid = 0U;
 }
 
 void ui_invalidate_cache(void)
@@ -693,6 +709,40 @@ static void clear_screen(void)
 {
     lcr_lcd_clear(BG_BLACK);
     reset_screen_cache();
+}
+
+/* Result screens keep their title/diagram above the value rows.  When the
+ * same layout is redrawn (repeated measurement of the same component/roles),
+ * only the value region is cleared and the dynamic rows are redrawn.  The
+ * first cleared row can be narrowed so a symbol pad that reaches that row
+ * survives (IGBT); all other rows clear the full width. */
+static bool result_begin_clear(uint32_t key, uint8_t value_y, uint8_t top_width)
+{
+    if (g_result_key_valid && key == g_result_key) {
+        lcr_lcd_fill_rect(0U, value_y, top_width, 1U, BG_BLACK);
+        if ((uint8_t)(value_y + 1U) < 128U) {
+            lcr_lcd_fill_rect(0U, (uint8_t)(value_y + 1U), 128U,
+                              (uint8_t)(127U - value_y), BG_BLACK);
+        }
+        return false;
+    }
+    clear_screen();
+    g_result_key = key;
+    g_result_key_valid = true;
+    return true;
+}
+
+static bool result_begin(uint32_t key, uint8_t value_y)
+{
+    return result_begin_clear(key, value_y, 128U);
+}
+
+/* Encode the three role digits used by transistor/thyristor symbols. */
+static uint32_t roles_key(const uint8_t *roles)
+{
+    return (uint32_t)(roles[0] & 3U)
+         | ((uint32_t)(roles[1] & 3U) << 2)
+         | ((uint32_t)(roles[2] & 3U) << 4);
 }
 
 static void draw_warning_green(void)
@@ -742,9 +792,13 @@ static void draw_jfet_gate(uint8_t y, uint32_t value)
 static void render_npn(bool pnp)
 {
     const uint32_t *res = pnp ? g_measure.res770 : g_measure.res754;
-    clear_screen();
-    title_centered(8U, LCR_TR(pnp ? STR_PNP_TRANSISTOR : STR_NPN_TRANSISTOR));
-    symbol_bjt(pnp);
+    const uint8_t *roles = pnp ? g_measure.roles770 : g_measure.roles754;
+    bool full = result_begin(result_key(RK_NPN,
+                                        (pnp ? 0x40U : 0U) | roles_key(roles)), 87U);
+    if (full) {
+        title_centered(8U, LCR_TR(pnp ? STR_PNP_TRANSISTOR : STR_NPN_TRANSISTOR));
+        symbol_bjt(pnp);
+    }
 
     text(5U, 87U, LCR_TR(STR_HFE));
     uint32_t hfe = udiv32(res[0], 100UL);
@@ -760,10 +814,14 @@ static void render_npn(bool pnp)
 static void render_jfet(bool pnp)
 {
     const uint32_t *res = pnp ? g_measure.res770 : g_measure.res754;
-    clear_screen();
-    title_centered(3U, LCR_TR(STR_JFET));
-    title_centered(16U, LCR_TR(pnp ? STR_P_CHANNEL : STR_N_CHANNEL));
-    symbol_jfet(pnp);
+    const uint8_t *roles = pnp ? g_measure.roles770 : g_measure.roles754;
+    bool full = result_begin(result_key(RK_JFET,
+                                        (pnp ? 0x40U : 0U) | roles_key(roles)), 87U);
+    if (full) {
+        title_centered(3U, LCR_TR(STR_JFET));
+        title_centered(16U, LCR_TR(pnp ? STR_P_CHANNEL : STR_N_CHANNEL));
+        symbol_jfet(pnp);
+    }
 
     text(5U, 87U, LCR_TR(STR_ID));
     draw_value_milli(24U, 87U, res[2], "uA", "mA", res[2]);
@@ -794,10 +852,14 @@ static void render_jfet(bool pnp)
 static void render_mosfet(bool pnp)
 {
     const uint32_t *res = pnp ? g_measure.res770 : g_measure.res754;
-    clear_screen();
-    title_centered(3U, LCR_TR(STR_MOSFET));
-    title_centered(16U, LCR_TR(pnp ? STR_P_CHANNEL : STR_N_CHANNEL));
-    symbol_mosfet(pnp);
+    const uint8_t *roles = pnp ? g_measure.roles770 : g_measure.roles754;
+    bool full = result_begin(result_key(RK_MOSFET,
+                                        (pnp ? 0x40U : 0U) | roles_key(roles)), 95U);
+    if (full) {
+        title_centered(3U, LCR_TR(STR_MOSFET));
+        title_centered(16U, LCR_TR(pnp ? STR_P_CHANNEL : STR_N_CHANNEL));
+        symbol_mosfet(pnp);
+    }
 
     text(5U, 95U, LCR_TR(STR_VT));
     draw_value_milli(24U, 95U, res[5], "mV", "V", res[5]);
@@ -815,10 +877,16 @@ static void render_mosfet(bool pnp)
 static void render_igbt(bool pnp)
 {
     const uint32_t *res = pnp ? g_measure.res770 : g_measure.res754;
-    clear_screen();
-    title_centered(3U, LCR_TR(STR_IGBT));
-    title_centered(16U, LCR_TR(pnp ? STR_P_CHANNEL : STR_N_CHANNEL));
-    symbol_igbt(pnp);
+    const uint8_t *roles = pnp ? g_measure.roles770 : g_measure.roles754;
+    /* The E pad reaches y=87 at x=92..106; keep that edge on partial redraw. */
+    bool full = result_begin_clear(result_key(RK_IGBT,
+                                              (pnp ? 0x40U : 0U) | roles_key(roles)),
+                                   87U, 90U);
+    if (full) {
+        title_centered(3U, LCR_TR(STR_IGBT));
+        title_centered(16U, LCR_TR(pnp ? STR_P_CHANNEL : STR_N_CHANNEL));
+        symbol_igbt(pnp);
+    }
 
     text(5U, 87U, LCR_TR(STR_VT));
     draw_value_milli(24U, 87U, res[5], "mV", "V", res[5]);
@@ -834,10 +902,14 @@ static void render_igbt(bool pnp)
 
 static void render_diode(uint16_t ir_arg, uint16_t cap_arg)
 {
-    clear_screen();
-    title_centered(8U, LCR_TR(STR_DIODE));
-    diagram_diode((uint8_t)(g_measure.diode_role8[0] & 0xffU),
-                  (uint8_t)(g_measure.diode_role9[0] & 0xffU));
+    uint8_t role8 = (uint8_t)(g_measure.diode_role8[0] & 0xffU);
+    uint8_t role9 = (uint8_t)(g_measure.diode_role9[0] & 0xffU);
+    uint32_t key = result_key(RK_DIODE, ((uint32_t)role8 << 8) | role9);
+    bool full = result_begin(key, 87U);
+    if (full) {
+        title_centered(8U, LCR_TR(STR_DIODE));
+        diagram_diode(role8, role9);
+    }
 
     uint32_t vf = g_measure.diode_value[0];
     uint8_t vf_w = digit_count_u32(vf);
@@ -889,46 +961,53 @@ static void draw_dual_diode_value(uint16_t value, uint8_t y)
  * the title, diagram and Vf1 row; later calls draw only the Vf2 row. */
 static void render_dual_diode_dispatch(void)
 {
-    clear_screen();
-    bool first = true;
+    uint8_t idx[2];
+    uint8_t n = 0U;
     for (uint8_t i = 0U; i < g_measure.diode_count && i < 3U; ++i) {
-        uint16_t value = g_measure.diode_value[i];
-        if (value == 0U) {
-            continue;
-        }
-        if (first) {
-            title_centered(8U, LCR_TR(STR_DUAL_DIODE));
-            uint8_t a9 = 0U;
-            uint8_t a8 = 0U;
-            uint8_t b9 = 0U;
-            uint8_t b8 = 0U;
-            if (g_measure.diode_value[0] == 0U) {
-                a9 = (uint8_t)g_measure.diode_role9[1];
-                a8 = (uint8_t)g_measure.diode_role8[1];
-                b9 = (uint8_t)g_measure.diode_role9[2];
-                b8 = (uint8_t)g_measure.diode_role8[2];
-            } else if (g_measure.diode_value[1] == 0U) {
-                a9 = (uint8_t)g_measure.diode_role9[0];
-                a8 = (uint8_t)g_measure.diode_role8[0];
-                b9 = (uint8_t)g_measure.diode_role9[2];
-                b8 = (uint8_t)g_measure.diode_role8[2];
-            } else if (g_measure.diode_value[2] == 0U) {
-                a9 = (uint8_t)g_measure.diode_role9[0];
-                a8 = (uint8_t)g_measure.diode_role8[0];
-                b9 = (uint8_t)g_measure.diode_role9[1];
-                b8 = (uint8_t)g_measure.diode_role8[1];
-            }
-            diagram_dual_diode(a9, a8, b9, b8);
-            text(5U, 87U, LCR_TR(STR_VF1));
-            draw_dual_diode_value(value, 87U);
-            first = false;
-        } else {
-            text(5U, 100U, LCR_TR(STR_VF2));
-            draw_dual_diode_value(value, 100U);
+        if (g_measure.diode_value[i] != 0U && n < 2U) {
+            idx[n++] = i;
         }
     }
-    if (first) {
+    if (n == 0U) {
         render_identification_status(1U, 0U); /* no valid candidate */
+        return;
+    }
+    uint8_t a9 = 0U;
+    uint8_t a8 = 0U;
+    uint8_t b9 = 0U;
+    uint8_t b8 = 0U;
+    uint8_t zero = 2U;
+    if (g_measure.diode_value[0] == 0U) {
+        zero = 0U;
+        a9 = (uint8_t)g_measure.diode_role9[1];
+        a8 = (uint8_t)g_measure.diode_role8[1];
+        b9 = (uint8_t)g_measure.diode_role9[2];
+        b8 = (uint8_t)g_measure.diode_role8[2];
+    } else if (g_measure.diode_value[1] == 0U) {
+        zero = 1U;
+        a9 = (uint8_t)g_measure.diode_role9[0];
+        a8 = (uint8_t)g_measure.diode_role8[0];
+        b9 = (uint8_t)g_measure.diode_role9[2];
+        b8 = (uint8_t)g_measure.diode_role8[2];
+    } else {
+        zero = 2U;
+        a9 = (uint8_t)g_measure.diode_role9[0];
+        a8 = (uint8_t)g_measure.diode_role8[0];
+        b9 = (uint8_t)g_measure.diode_role9[1];
+        b8 = (uint8_t)g_measure.diode_role8[1];
+    }
+    uint32_t bits = (uint32_t)zero | ((uint32_t)a9 << 2) | ((uint32_t)a8 << 4)
+                  | ((uint32_t)b9 << 6) | ((uint32_t)b8 << 8);
+    bool full = result_begin(result_key(RK_DUAL_DIODE, bits), 87U);
+    if (full) {
+        title_centered(8U, LCR_TR(STR_DUAL_DIODE));
+        diagram_dual_diode(a9, a8, b9, b8);
+    }
+    text(5U, 87U, LCR_TR(STR_VF1));
+    draw_dual_diode_value(g_measure.diode_value[idx[0]], 87U);
+    if (n > 1U) {
+        text(5U, 100U, LCR_TR(STR_VF2));
+        draw_dual_diode_value(g_measure.diode_value[idx[1]], 100U);
     }
 }
 
@@ -938,10 +1017,13 @@ static void render_dual_diode_dispatch(void)
  * is >= 100000. */
 static void render_capacitor(void)
 {
-    clear_screen();
-    title_centered(8U, LCR_TR(STR_CAPACITANCE));
-    diagram_capacitor((uint8_t)(g_measure.timing_role_r0 & 0xffU),
-                      (uint8_t)(g_measure.timing_role_r1 & 0xffU));
+    uint8_t role0 = (uint8_t)(g_measure.timing_role_r0 & 0xffU);
+    uint8_t role1 = (uint8_t)(g_measure.timing_role_r1 & 0xffU);
+    bool full = result_begin(result_key(RK_CAP, ((uint32_t)role0 << 8) | role1), 87U);
+    if (full) {
+        title_centered(8U, LCR_TR(STR_CAPACITANCE));
+        diagram_capacitor(role0, role1);
+    }
 
     int8_t e = (int8_t)g_measure.timing_exponent;
     uint8_t unit_idx = 0U;
@@ -1048,11 +1130,14 @@ static void render_inductor(void)
     uint32_t value = g_measure.rl_value[0];
     uint32_t ind_value = g_measure.ind_value;
     uint8_t flag = g_measure.rl_flag[0];
-    clear_screen();
-    /* Stock passes character count 10 for the 8-character "Inductor". */
-    title_centered(8U, LCR_TR(STR_INDUCTOR));
-    diagram_inductor((uint8_t)(g_measure.rl_role_r0[0] & 0xffU),
-                     (uint8_t)(g_measure.rl_role_r1[0] & 0xffU));
+    uint8_t role0 = (uint8_t)(g_measure.rl_role_r0[0] & 0xffU);
+    uint8_t role1 = (uint8_t)(g_measure.rl_role_r1[0] & 0xffU);
+    bool full = result_begin(result_key(RK_INDUCTOR, ((uint32_t)role0 << 8) | role1), 87U);
+    if (full) {
+        /* Stock passes character count 10 for the 8-character "Inductor". */
+        title_centered(8U, LCR_TR(STR_INDUCTOR));
+        diagram_inductor(role0, role1);
+    }
 
     text(5U, 87U, LCR_TR(STR_VALUE));
     uint8_t digits = digit_count_u32(value);
@@ -1098,10 +1183,13 @@ static void render_resistance(void)
 {
     uint32_t value = g_measure.rl_value[0];
     uint8_t mode = g_measure.rl_flag[0];
-    clear_screen();
-    title_centered(8U, LCR_TR(STR_RESISTANCE));
-    diagram_resistor((uint8_t)(g_measure.rl_role_r0[0] & 0xffU),
-                     (uint8_t)(g_measure.rl_role_r1[0] & 0xffU));
+    uint8_t role0 = (uint8_t)(g_measure.rl_role_r0[0] & 0xffU);
+    uint8_t role1 = (uint8_t)(g_measure.rl_role_r1[0] & 0xffU);
+    bool full = result_begin(result_key(RK_RES, ((uint32_t)role0 << 8) | role1), 87U);
+    if (full) {
+        title_centered(8U, LCR_TR(STR_RESISTANCE));
+        diagram_resistor(role0, role1);
+    }
     text(5U, 87U, LCR_TR(STR_VALUE));
 
     uint8_t digits = digit_count_u32(value);
@@ -1158,9 +1246,13 @@ static void render_dual_resistance(uint8_t label_left, uint8_t label_mid,
                                    uint32_t value_a, uint8_t mode_a,
                                    uint32_t value_b, uint8_t mode_b)
 {
-    clear_screen();
-    title_centered(8U, LCR_TR(STR_DUAL_RESISTANCE));
-    diagram_dual_resistor(label_left, label_mid, label_right);
+    uint32_t bits = (uint32_t)label_left | ((uint32_t)label_mid << 8)
+                  | ((uint32_t)label_right << 16);
+    bool full = result_begin(result_key(RK_DUAL_RES, bits), 87U);
+    if (full) {
+        title_centered(8U, LCR_TR(STR_DUAL_RESISTANCE));
+        diagram_dual_resistor(label_left, label_mid, label_right);
+    }
     text(5U, 87U, LCR_TR(STR_L_VALUE));
     draw_dual_resistance_row(value_a, mode_a, 87U);
     text(5U, 100U, LCR_TR(STR_R_VALUE));
@@ -1169,12 +1261,16 @@ static void render_dual_resistance(uint8_t label_left, uint8_t label_mid,
 
 static void render_thyristor(bool bothway)
 {
-    clear_screen();
-    title_centered(8U, LCR_TR(bothway ? STR_THYRISTOR_TRIAC : STR_THYRISTOR_SCR));
-    if (bothway) {
-        symbol_triac();
-    } else {
-        symbol_scr();
+    bool full = result_begin(result_key(RK_THYRISTOR,
+                                        (bothway ? 0x40U : 0U)
+                                        | roles_key(g_measure.roles754)), 87U);
+    if (full) {
+        title_centered(8U, LCR_TR(bothway ? STR_THYRISTOR_TRIAC : STR_THYRISTOR_SCR));
+        if (bothway) {
+            symbol_triac();
+        } else {
+            symbol_scr();
+        }
     }
     text(5U, 87U, LCR_TR(STR_UF));
     uint32_t uf = g_measure.res754[1] & 0xffffUL;
@@ -1183,9 +1279,13 @@ static void render_thyristor(bool bothway)
 
 static void render_battery(void)
 {
-    clear_screen();
-    title_centered(8U, LCR_TR(STR_BATTERY));
-    diagram_battery();
+    uint32_t bits = (uint32_t)(g_measure.battery_source & 3U)
+                  | ((uint32_t)(g_measure.battery_polarity & 3U) << 2);
+    bool full = result_begin(result_key(RK_BATTERY, bits), 87U);
+    if (full) {
+        title_centered(8U, LCR_TR(STR_BATTERY));
+        diagram_battery();
+    }
     text(5U, 87U, LCR_TR(STR_BAT));
     uint16_t value = (uint16_t)(g_measure.battery_value + 200U);
     uint8_t digits = digit_count_u32(value);
@@ -1207,10 +1307,12 @@ static void draw_zener_value(void)
 
 void render_zener_result(void)
 {
-    clear_screen();
-    title_centered(3U, LCR_TR(STR_VOLTAGE_REGULATOR));
-    title_centered(16U, LCR_TR(STR_DIODE));
-    symbol_zener();
+    bool full = result_begin(result_key(RK_ZENER, 0U), 87U);
+    if (full) {
+        title_centered(3U, LCR_TR(STR_VOLTAGE_REGULATOR));
+        title_centered(16U, LCR_TR(STR_DIODE));
+        symbol_zener();
+    }
     text(6U, 87U, LCR_TR(STR_VEXT));
     draw_zener_value();
     if ((g_measure.zener_flags & 2U) == 0U) {
@@ -1244,6 +1346,7 @@ static void draw_stock_backdrop(void)
  *   1 unknown/idle, 2 IR decoding, 3 Zener idle, 4 measuring. */
 void render_identification_status(uint8_t status, uint8_t detail)
 {
+    g_result_key_valid = false;
     bool zener_on = (g_measure.zener_flags & 1U) != 0U;
     bool measuring_zener = (status == 0U && detail == 4U && zener_on);
     uint8_t key = (uint8_t)(((status & 0x0fU) << 4) | (detail & 0x0fU));
@@ -1308,7 +1411,7 @@ void ui_update_low_power_seconds(uint8_t seconds)
 {
     /* Redraw only the centered "<digit>s" countdown; no overlap with text. */
     lcr_lcd_fill_rect(0U, 100U, 128U, 14U, BG_BLACK);
-    uint8_t x = center_x_cells(2U);
+    uint8_t x = ui_center_x_cells(2U);
     stock_glyph_color(x, 100U, (char)('0' + (seconds % 10U)),
                       0xf800U, BG_BLACK);
     text((uint8_t)(x + 6U), 100U, "s");
@@ -1367,47 +1470,35 @@ void ui_draw_calibration_screen(uint8_t step)
     }
 }
 
-static uint8_t format_dec_ir(uint32_t value, char out[11])
+static void ir_line_append(char *out, uint8_t *n, const char *s)
 {
-    char rev[10];
-    uint8_t n = 0U;
-    if (value == 0UL) {
-        rev[n++] = '0';
-    } else {
-        while (value != 0UL && n < 10U) {
-            rev[n++] = (char)('0' + (value % 10UL));
-            value /= 10UL;
-        }
+    while (*s != '\0' && *n < 21U) {
+        out[(*n)++] = *s++;
     }
-    for (uint8_t i = 0U; i < n; ++i) {
-        out[i] = rev[n - 1U - i];
-    }
-    out[n] = '\0';
-    return n;
+    out[*n] = '\0';
 }
 
-static void draw_ir_info_num(uint8_t y, text_id_t label, uint32_t value)
+static void ir_line_append_u32(char *out, uint8_t *n, uint32_t value)
 {
-    const char *lbl = LCR_TR(label);
     char num[11];
-    format_dec_ir(value, num);
-    text(4U, y, lbl);
-    text((uint8_t)(4U + i18n_text_cells(lbl) * 6U), y, num);
+    ui_format_u32(value, num);
+    ir_line_append(out, n, num);
 }
 
-static void draw_ir_info_pair(uint8_t y, text_id_t label, uint16_t first, uint16_t second)
+/* Patch one 12-pixel-high row, skipping the LCD write when unchanged. */
+static void patch_ir_line(char *drawn, uint8_t y, const char *line, bool centered)
 {
-    const char *lbl = LCR_TR(label);
-    char a[11];
-    char b[11];
-    format_dec_ir((uint32_t)first, a);
-    format_dec_ir((uint32_t)second, b);
-    text(4U, y, lbl);
-    uint8_t x = (uint8_t)(4U + i18n_text_cells(lbl) * 6U);
-    text(x, y, a);
-    x = (uint8_t)(x + i18n_text_cells(a) * 6U);
-    text(x, y, "/");
-    text((uint8_t)(x + 6U), y, b);
+    if (ui_text_same(drawn, line)) {
+        return;
+    }
+    lcr_lcd_fill_rect(0U, y, 128U, 12U, BG_BLACK);
+    if (centered) {
+        lcr_lcd_draw_text12(ui_center_x_cells(i18n_text_cells(line)), y, line,
+                            FG_WHITE, BG_BLACK);
+    } else {
+        text(4U, y, line);
+    }
+    ui_text_copy(drawn, line, 24U);
 }
 
 static text_id_t ir_protocol_text_id(uint8_t protocol)
@@ -1425,32 +1516,72 @@ static text_id_t ir_protocol_text_id(uint8_t protocol)
     }
 }
 
-/* IR advanced-information page (toggled by MODE while in IR mode). */
+/* IR advanced-information page (toggled by MODE while in IR mode).  Only
+ * changed value rows are repainted; a full clear happens when the page's
+ * layout (decoded / failed / empty) changes or another screen was shown. */
 void ui_draw_ir_info(const ir_info_t *info)
 {
-    clear_screen();
-    title_centered(5U, LCR_TR(STR_IR_INFO_TITLE));
-    lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
+    uint8_t layout;
     if (info == 0 || info->have == 0U) {
-        if (info != 0 && info->errors != 0UL) {
-            title_centered(46U, LCR_TR(STR_IR_DECODE_FAILED));
-            draw_ir_info_num(64U, STR_IR_ERRORS, info->errors);
-        } else {
-            title_centered(54U, LCR_TR(STR_IR_NO_FRAME));
-        }
+        layout = (info != 0 && info->errors != 0UL) ? 1U : 2U;
+    } else {
+        layout = 0U;
+    }
+    if (g_ir_info_valid == 0U || g_ir_info_layout != layout) {
+        clear_screen();
+        title_centered(5U, LCR_TR(STR_IR_INFO_TITLE));
+        lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
         title_centered(112U, LCR_TR(STR_IR_NEXT_HINT));
+        for (uint8_t i = 0U; i < 6U; ++i) {
+            g_ir_info_lines[i][0] = '\0';
+        }
+        g_ir_info_layout = layout;
+        g_ir_info_valid = 1U;
+    }
+    char line[24];
+    uint8_t n = 0U;
+    if (layout == 2U) {
+        ui_text_copy(line, LCR_TR(STR_IR_NO_FRAME), sizeof(line));
+        patch_ir_line(g_ir_info_lines[0], 54U, line, true);
         return;
     }
-    const char *proto_lbl = LCR_TR(STR_IR_PROTOCOL);
-    text(4U, 26U, proto_lbl);
-    text((uint8_t)(4U + i18n_text_cells(proto_lbl) * 6U), 26U,
-         LCR_TR(ir_protocol_text_id(info->protocol)));
-    draw_ir_info_num(40U, STR_IR_BITS, (uint32_t)info->bits);
-    draw_ir_info_num(54U, STR_IR_FRAMES, info->frames);
-    draw_ir_info_num(68U, STR_IR_ERRORS, info->errors);
-    draw_ir_info_pair(82U, STR_IR_LEAD, info->lead_mark, info->lead_space);
-    draw_ir_info_pair(96U, STR_IR_BIT_TIMES, info->bit_mark, info->bit_space);
-    title_centered(112U, LCR_TR(STR_IR_NEXT_HINT));
+    if (layout == 1U) {
+        ui_text_copy(line, LCR_TR(STR_IR_DECODE_FAILED), sizeof(line));
+        patch_ir_line(g_ir_info_lines[0], 46U, line, true);
+        line[0] = '\0';
+        ir_line_append(line, &n, LCR_TR(STR_IR_ERRORS));
+        ir_line_append_u32(line, &n, info->errors);
+        patch_ir_line(g_ir_info_lines[1], 64U, line, false);
+        return;
+    }
+    line[0] = '\0';
+    ir_line_append(line, &n, LCR_TR(STR_IR_PROTOCOL));
+    ir_line_append(line, &n, LCR_TR(ir_protocol_text_id(info->protocol)));
+    patch_ir_line(g_ir_info_lines[0], 26U, line, false);
+    line[0] = '\0'; n = 0U;
+    ir_line_append(line, &n, LCR_TR(STR_IR_BITS));
+    ir_line_append_u32(line, &n, (uint32_t)info->bits);
+    patch_ir_line(g_ir_info_lines[1], 40U, line, false);
+    line[0] = '\0'; n = 0U;
+    ir_line_append(line, &n, LCR_TR(STR_IR_FRAMES));
+    ir_line_append_u32(line, &n, info->frames);
+    patch_ir_line(g_ir_info_lines[2], 54U, line, false);
+    line[0] = '\0'; n = 0U;
+    ir_line_append(line, &n, LCR_TR(STR_IR_ERRORS));
+    ir_line_append_u32(line, &n, info->errors);
+    patch_ir_line(g_ir_info_lines[3], 68U, line, false);
+    line[0] = '\0'; n = 0U;
+    ir_line_append(line, &n, LCR_TR(STR_IR_LEAD));
+    ir_line_append_u32(line, &n, (uint32_t)info->lead_mark);
+    ir_line_append(line, &n, "/");
+    ir_line_append_u32(line, &n, (uint32_t)info->lead_space);
+    patch_ir_line(g_ir_info_lines[4], 82U, line, false);
+    line[0] = '\0'; n = 0U;
+    ir_line_append(line, &n, LCR_TR(STR_IR_BIT_TIMES));
+    ir_line_append_u32(line, &n, (uint32_t)info->bit_mark);
+    ir_line_append(line, &n, "/");
+    ir_line_append_u32(line, &n, (uint32_t)info->bit_space);
+    patch_ir_line(g_ir_info_lines[5], 96U, line, false);
 }
 
 static text_id_t ir_protocol_short_id(uint8_t protocol)
@@ -1480,34 +1611,47 @@ static void ir_append_hex4(char *out, uint8_t *n, uint16_t value)
 /* Recent unique decoded-frame history (newest first, up to 5 rows). */
 void ui_draw_ir_history(const ir_history_t *history)
 {
-    clear_screen();
-    title_centered(5U, LCR_TR(STR_IR_HISTORY));
-    lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
-    if (history == 0 || history->count == 0U) {
-        title_centered(54U, LCR_TR(STR_IR_NO_FRAME));
+    uint8_t nonempty = (history != 0 && history->count != 0U) ? 1U : 0U;
+    if (g_ir_history_valid == 0U || g_ir_history_nonempty != nonempty) {
+        clear_screen();
+        title_centered(5U, LCR_TR(STR_IR_HISTORY));
+        lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
+        if (nonempty == 0U) {
+            title_centered(54U, LCR_TR(STR_IR_NO_FRAME));
+        }
         title_centered(112U, LCR_TR(STR_IR_NEXT_HINT));
+        for (uint8_t i = 0U; i < 5U; ++i) {
+            g_ir_history_lines[i][0] = '\0';
+        }
+        g_ir_history_nonempty = nonempty;
+        g_ir_history_valid = 1U;
+    }
+    if (nonempty == 0U) {
         return;
     }
     uint8_t rows = (history->count > IR_HISTORY_DEPTH)
                  ? (uint8_t)IR_HISTORY_DEPTH : history->count;
-    for (uint8_t i = 0U; i < rows; ++i) {
-        const ir_history_entry_t *e = &history->entries[i];
-        char line[22];
-        uint8_t n = 0U;
-        line[n++] = (char)('1' + i);
-        line[n++] = ' ';
-        const char *proto = LCR_TR(ir_protocol_short_id(e->protocol));
-        while (*proto != '\0' && n < 10U) {
-            line[n++] = *proto++;
+    for (uint8_t i = 0U; i < 5U; ++i) {
+        char line[24];
+        if (i < rows) {
+            const ir_history_entry_t *e = &history->entries[i];
+            uint8_t n = 0U;
+            line[n++] = (char)('1' + i);
+            line[n++] = ' ';
+            const char *proto = LCR_TR(ir_protocol_short_id(e->protocol));
+            while (*proto != '\0' && n < 10U) {
+                line[n++] = *proto++;
+            }
+            line[n++] = ' ';
+            ir_append_hex4(line, &n, e->address);
+            line[n++] = '/';
+            ir_append_hex4(line, &n, e->command);
+            line[n] = '\0';
+        } else {
+            line[0] = '\0';
         }
-        line[n++] = ' ';
-        ir_append_hex4(line, &n, e->address);
-        line[n++] = '/';
-        ir_append_hex4(line, &n, e->command);
-        line[n] = '\0';
-        text(4U, (uint8_t)(25U + i * 17U), line);
+        patch_ir_line(g_ir_history_lines[i], (uint8_t)(25U + i * 17U), line, false);
     }
-    title_centered(112U, LCR_TR(STR_IR_NEXT_HINT));
 }
 
 /* Manual-mode backdrops reuse the stock green schematic + colored numbered
@@ -1577,7 +1721,7 @@ void ui_draw_dht_background(uint8_t type, uint8_t detected,
         body = FG_WHITE;
     }
     const char *title_s = LCR_TR(title);
-    lcr_lcd_draw_text12(center_x_cells(i18n_text_cells(title_s)), 4U, title_s,
+    lcr_lcd_draw_text12(ui_center_x_cells(i18n_text_cells(title_s)), 4U, title_s,
                         title_fg, BG_BLACK);
     lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
 
@@ -1648,10 +1792,6 @@ static void draw_ir_value_field(uint8_t y, uint16_t value)
     text(84U, y, buf);
 }
 
-static bool g_ir_result_drawn;
-static uint8_t g_ir_result_protocol;
-static uint8_t g_ir_result_repeat;
-
 void ui_reset_ir_result_screen(void)
 {
     g_ir_result_drawn = false;
@@ -1691,11 +1831,26 @@ void ui_draw_ir_result(const ir_decoded_t *decoded, bool full_reset)
         if (repeat) {
             return;
         }
-        /* Clear only the two waveform bands before redrawing. */
+        if (decoded->address == g_ir_result_address
+            && decoded->command == g_ir_result_command
+            && decoded->data[0] == g_ir_result_data[0]
+            && decoded->data[1] == g_ir_result_data[1]
+            && decoded->data[2] == g_ir_result_data[2]
+            && decoded->data[3] == g_ir_result_data[3]) {
+            return; /* identical frame already on screen */
+        }
+        /* Clear only the value fields and two waveform bands. */
+        lcr_lcd_fill_rect(84U, 50U, 36U, 12U, BG_BLACK);
+        lcr_lcd_fill_rect(84U, 100U, 36U, 12U, BG_BLACK);
         lcr_lcd_fill_rect(22U, 24U, 106U, 17U, BG_BLACK);
         lcr_lcd_fill_rect(22U, 74U, 106U, 17U, BG_BLACK);
     }
 
+    g_ir_result_address = decoded->address;
+    g_ir_result_command = decoded->command;
+    for (uint32_t i = 0U; i < 4U; ++i) {
+        g_ir_result_data[i] = decoded->data[i];
+    }
     draw_ir_value_field(50U, decoded->address);
     draw_ir_value_field(100U, decoded->command);
 
