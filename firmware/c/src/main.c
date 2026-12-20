@@ -109,7 +109,7 @@ static void draw_boot_splash(void)
  * Tools -> Calibration.  Stock's "insert short connector / pull out short
  * connector" steps do not contribute any measurement to the stored payload:
  * only the open-probe ADC reference and the three open-probe timed paths are
- * used.  We therefore ask the user to simply keep all sockets open, verify
+ * used.  The prompt therefore asks the user to keep all sockets open, verify
  * all three pairs read open, and let MODE skip.  All values are validated;
  * an implausible result falls back to stock defaults (scale 4940, zero timing
  * offsets) instead of persisting corrupted calibration. */

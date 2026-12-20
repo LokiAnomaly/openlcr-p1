@@ -36,6 +36,7 @@
 #include "regs.h"
 #include "settings.h"
 #include "ui_assets.h"
+#include "ui_text.h"
 
 #define MANUAL_BG     0x0000U
 #define MANUAL_FG     0xffffU
@@ -153,8 +154,7 @@ static uint8_t g_pot_drawn_eb;
 static char g_pot_lines[4][24];
 
 static uint8_t g_info_bg_valid;
-static uint32_t g_pot_info_hash;
-static uint32_t g_dht_info_hash;
+static char g_info_lines[6][24];
 
 /* Block-averaging accumulator (1x/2x/4x settings). */
 static uint8_t g_acc_count;
@@ -174,22 +174,9 @@ static uint8_t text_cells(const char *s)
     return i18n_text_cells(s);
 }
 
-static uint8_t centered_x_cells(uint8_t cells)
-{
-    if (cells > 21U) {
-        return 0U;
-    }
-    uint8_t rem = (uint8_t)(21U - cells);
-    uint8_t x = (uint8_t)((rem / 2U) * 6U);
-    if ((rem & 1U) != 0U) {
-        x = (uint8_t)(x + 3U);
-    }
-    return x;
-}
-
 static uint8_t centered_x(const char *s)
 {
-    return centered_x_cells(text_cells(s));
+    return ui_center_x_cells(text_cells(s));
 }
 
 static void text_at(uint8_t x, uint8_t y, const char *s, uint16_t fg)
@@ -205,44 +192,6 @@ static void text_centered(uint8_t y, const char *s, uint16_t fg)
 static bool mode_is_dht(uint8_t mode)
 {
     return mode == (uint8_t)SETTINGS_TEST_DHT;
-}
-
-static bool text_same(const char *a, const char *b)
-{
-    while (*a != '\0' && *a == *b) {
-        ++a;
-        ++b;
-    }
-    return *a == *b;
-}
-
-static void text_copy(char *dst, const char *src, uint8_t cap)
-{
-    uint8_t i = 0U;
-    while (i + 1U < cap && src[i] != '\0') {
-        dst[i] = src[i];
-        ++i;
-    }
-    dst[i] = '\0';
-}
-
-static uint8_t format_u32(char *out, uint32_t value)
-{
-    char rev[10];
-    uint8_t n = 0U;
-    if (value == 0UL) {
-        rev[n++] = '0';
-    } else {
-        while (value != 0UL && n < 10U) {
-            rev[n++] = (char)('0' + (value % 10UL));
-            value /= 10UL;
-        }
-    }
-    for (uint8_t i = 0U; i < n; ++i) {
-        out[i] = rev[n - 1U - i];
-    }
-    out[n] = '\0';
-    return n;
 }
 
 static void append_str(char *out, uint8_t *n, const char *s, uint8_t limit)
@@ -264,7 +213,7 @@ static void format_tenths(int32_t tenths, char out[12])
         mag = (uint32_t)tenths;
     }
     char digits[11];
-    format_u32(digits, udiv32(mag, 10UL));
+    ui_format_u32(udiv32(mag, 10UL), digits);
     for (uint8_t i = 0U; digits[i] != '\0' && n < 10U; ++i) {
         out[n++] = digits[i];
     }
@@ -291,7 +240,7 @@ static void format_ohms(uint64_t deciohm, char out[24])
     uint32_t whole = udiv32(tenths, 10UL);
     uint32_t frac = tenths - whole * 10UL;
     char digits[11];
-    format_u32(digits, whole);
+    ui_format_u32(whole, digits);
     append_str(out, &n, digits, 21U);
     append_str(out, &n, ".", 21U);
     char f[2];
@@ -329,26 +278,32 @@ static void frontend_release(void)
     GPIOB_BRR = (1UL << 3);
 }
 
-static void patch_field(char *drawn, uint8_t cap, const char *value,
-                        uint8_t x, uint8_t y, uint8_t w)
+static void patch_field_fg(char *drawn, uint8_t cap, const char *value,
+                           uint8_t x, uint8_t y, uint8_t w, uint16_t fg)
 {
-    if (text_same(drawn, value)) {
+    if (ui_text_same(drawn, value)) {
         return;
     }
     lcr_lcd_fill_rect(x, y, w, 12U, MANUAL_BG);
-    text_at(x, y, value, MANUAL_FG);
-    text_copy(drawn, value, cap);
+    text_at(x, y, value, fg);
+    ui_text_copy(drawn, value, cap);
+}
+
+static void patch_field(char *drawn, uint8_t cap, const char *value,
+                        uint8_t x, uint8_t y, uint8_t w)
+{
+    patch_field_fg(drawn, cap, value, x, y, w, MANUAL_FG);
 }
 
 static void patch_centered_row(char *drawn, uint8_t cap, const char *value,
                                uint8_t y, uint16_t fg)
 {
-    if (text_same(drawn, value)) {
+    if (ui_text_same(drawn, value)) {
         return;
     }
     lcr_lcd_fill_rect(0U, y, 128U, 12U, MANUAL_BG);
     text_centered(y, value, fg);
-    text_copy(drawn, value, cap);
+    ui_text_copy(drawn, value, cap);
 }
 
 /* -------------------- DHT pinout & sensor logic -------------------- */
@@ -740,18 +695,18 @@ static void resistance_screen_update(void)
     if (g_mode == (uint8_t)SETTINGS_TEST_CONTINUITY) {
         if (valid != 0U
             && g_res_deci <= (uint64_t)settings_continuity_ohms() * 10ULL) {
-            text_copy(status, LCR_TR(STR_MANUAL_CONT_OK), sizeof(status));
+            ui_text_copy(status, LCR_TR(STR_MANUAL_CONT_OK), sizeof(status));
             fg = MANUAL_ACCENT;
         } else {
-            text_copy(status, LCR_TR(STR_MANUAL_OPEN), sizeof(status));
+            ui_text_copy(status, LCR_TR(STR_MANUAL_OPEN), sizeof(status));
         }
     } else {
         if (valid != 0U) {
-            text_copy(status, LCR_TR(g_hold ? STR_MANUAL_HOLD : STR_MANUAL_LIVE),
+            ui_text_copy(status, LCR_TR(g_hold ? STR_MANUAL_HOLD : STR_MANUAL_LIVE),
                       sizeof(status));
             fg = g_hold ? MANUAL_DIM : MANUAL_ACCENT;
         } else {
-            text_copy(status, LCR_TR(STR_MANUAL_OPEN), sizeof(status));
+            ui_text_copy(status, LCR_TR(STR_MANUAL_OPEN), sizeof(status));
         }
     }
     patch_centered_row(g_res_drawn_status, sizeof(g_res_drawn_status),
@@ -775,31 +730,22 @@ static void pot_info_screen_update(void)
         ui_draw_manual_info_backdrop(LCR_TR(STR_POT_INFO), LCR_TR(STR_ZENER_BACK_HINT));
         draw_badge();
         g_info_bg_valid = 1U;
-        g_pot_info_hash = 0U;
+        for (uint8_t i = 0U; i < 6U; ++i) {
+            g_info_lines[i][0] = '\0';
+        }
     }
-    uint32_t hash = ((uint32_t)g_pot_valid | ((uint32_t)g_pot_pos << 8)
-        | ((uint32_t)g_pot_wiper << 16) | ((uint32_t)g_pot_track_status << 20)
-        | ((uint32_t)g_pot_faults << 8))
-        ^ ((uint32_t)g_pot_total) ^ ((uint32_t)(g_pot_total >> 32))
-        ^ ((uint32_t)g_pot_leg_l) ^ ((uint32_t)g_pot_leg_r)
-        ^ ((uint32_t)g_pot_min_pos << 24) ^ ((uint32_t)g_pot_max_pos << 16);
-    if (hash == g_pot_info_hash) {
-        return;
-    }
-    g_pot_info_hash = hash;
-    lcr_lcd_fill_rect(0U, 22U, 128U, 90U, MANUAL_BG);
     char line[24];
     char val[24];
     if (g_pot_valid != 0U) {
         format_ohms(g_pot_total, val);
         build_labeled(line, LCR_TR(STR_MANUAL_TOTAL), val);
-        text_at(4U, 28U, line, MANUAL_FG);
+        patch_field(g_info_lines[0], sizeof(g_info_lines[0]), line, 4U, 28U, 120U);
         format_ohms(g_pot_leg_l, val);
         build_labeled(line, LCR_TR(STR_L), val);
-        text_at(4U, 42U, line, MANUAL_FG);
+        patch_field(g_info_lines[1], sizeof(g_info_lines[1]), line, 4U, 42U, 120U);
         format_ohms(g_pot_leg_r, val);
         build_labeled(line, LCR_TR(STR_MANUAL_R), val);
-        text_at(4U, 56U, line, MANUAL_FG);
+        patch_field(g_info_lines[2], sizeof(g_info_lines[2]), line, 4U, 56U, 120U);
         char pbuf[12];
         uint8_t n = 0U;
         line[0] = '\0';
@@ -809,29 +755,34 @@ static void pot_info_screen_update(void)
         pin[1] = '\0';
         append_str(line, &n, pin, 21U);
         append_str(line, &n, " ", 21U);
-        uint8_t k = format_u32(pbuf, (uint32_t)g_pot_pos);
+        uint8_t k = ui_format_u32((uint32_t)g_pot_pos, pbuf);
         pbuf[k++] = '%';
         pbuf[k] = '\0';
         append_str(line, &n, pbuf, 21U);
         char pline[24];
         build_labeled(pline, LCR_TR(STR_MANUAL_POS), line);
-        text_at(4U, 70U, pline, MANUAL_FG);
+        patch_field(g_info_lines[3], sizeof(g_info_lines[3]), pline, 4U, 70U, 120U);
         line[0] = '\0';
         n = 0U;
         append_str(line, &n, LCR_TR(STR_POT_SPAN_LABEL), 21U);
         append_str(line, &n, " ", 21U);
-        k = format_u32(pbuf, (uint32_t)g_pot_min_pos);
+        k = ui_format_u32((uint32_t)g_pot_min_pos, pbuf);
         pbuf[k++] = '-';
-        k += format_u32(pbuf + k, (uint32_t)g_pot_max_pos);
+        k += ui_format_u32((uint32_t)g_pot_max_pos, pbuf + k);
         pbuf[k++] = '%';
         pbuf[k] = '\0';
         append_str(line, &n, pbuf, 21U);
-        text_at(4U, 84U, line, MANUAL_FG);
+        patch_field(g_info_lines[4], sizeof(g_info_lines[4]), line, 4U, 84U, 120U);
     } else {
-        text_at(4U, 28U, LCR_TR(STR_MANUAL_TOTAL), MANUAL_DIM);
-        text_at(4U, 42U, LCR_TR(STR_L), MANUAL_DIM);
-        text_at(4U, 56U, LCR_TR(STR_MANUAL_R), MANUAL_DIM);
-        text_at(4U, 70U, LCR_TR(STR_MANUAL_POS), MANUAL_DIM);
+        patch_field_fg(g_info_lines[0], sizeof(g_info_lines[0]),
+                       LCR_TR(STR_MANUAL_TOTAL), 4U, 28U, 120U, MANUAL_DIM);
+        patch_field_fg(g_info_lines[1], sizeof(g_info_lines[1]),
+                       LCR_TR(STR_L), 4U, 42U, 120U, MANUAL_DIM);
+        patch_field_fg(g_info_lines[2], sizeof(g_info_lines[2]),
+                       LCR_TR(STR_MANUAL_R), 4U, 56U, 120U, MANUAL_DIM);
+        patch_field_fg(g_info_lines[3], sizeof(g_info_lines[3]),
+                       LCR_TR(STR_MANUAL_POS), 4U, 70U, 120U, MANUAL_DIM);
+        patch_field(g_info_lines[4], sizeof(g_info_lines[4]), "", 4U, 84U, 120U);
     }
     uint8_t n = 0U;
     line[0] = '\0';
@@ -843,9 +794,9 @@ static void pot_info_screen_update(void)
     append_str(line, &n, LCR_TR(STR_IR_ERRORS), 21U);
     append_str(line, &n, " ", 21U);
     uint32_t faults = (g_pot_faults > 99U) ? 99UL : (uint32_t)g_pot_faults;
-    format_u32(fbuf, faults);
+    ui_format_u32(faults, fbuf);
     append_str(line, &n, fbuf, 21U);
-    text_at(4U, 98U, line, MANUAL_FG);
+    patch_field(g_info_lines[5], sizeof(g_info_lines[5]), line, 4U, 98U, 120U);
 }
 
 static void pot_screen_update(void)
@@ -877,7 +828,7 @@ static void pot_screen_update(void)
     char line[24];
     char val[24];
     if (valid == 0U) {
-        text_copy(line, LCR_TR(STR_MANUAL_OPEN), sizeof(line));
+        ui_text_copy(line, LCR_TR(STR_MANUAL_OPEN), sizeof(line));
         patch_centered_row(g_pot_lines[0], sizeof(g_pot_lines[0]), line, 84U, MANUAL_DIM);
         return;
     }
@@ -893,7 +844,7 @@ static void pot_screen_update(void)
     append_str(line, &n, pin, 21U);
     append_str(line, &n, " ", 21U);
     char pbuf[12];
-    uint8_t k = format_u32(pbuf, (uint32_t)g_pot_pos);
+    uint8_t k = ui_format_u32((uint32_t)g_pot_pos, pbuf);
     pbuf[k++] = '%';
     pbuf[k] = '\0';
     append_str(line, &n, pbuf, 21U);
@@ -919,21 +870,10 @@ static void dht_info_screen_update(void)
                                      LCR_TR(STR_ZENER_BACK_HINT));
         draw_badge();
         g_info_bg_valid = 1U;
-        g_dht_info_hash = 0U;
+        for (uint8_t i = 0U; i < 6U; ++i) {
+            g_info_lines[i][0] = '\0';
+        }
     }
-    uint32_t hash = ((uint32_t)g_dht_type | ((uint32_t)g_dht_detected << 8)
-        | ((uint32_t)g_dht_pinout.vdd << 12) | ((uint32_t)g_dht_pinout.data << 14)
-        | ((uint32_t)g_dht_pinout.gnd << 16)
-        | ((uint32_t)g_dht_have_raw << 18) | ((uint32_t)g_dht_checksum_ok << 19)
-        | ((uint32_t)g_dht_last_status << 20) | (g_dht_frames << 8))
-        ^ g_dht_errors ^ ((uint32_t)g_dht_raw[0]) ^ ((uint32_t)g_dht_raw[1] << 8)
-        ^ ((uint32_t)g_dht_raw[2] << 16) ^ ((uint32_t)g_dht_raw[3] << 24)
-        ^ ((uint32_t)g_dht_raw[4]);
-    if (hash == g_dht_info_hash) {
-        return;
-    }
-    g_dht_info_hash = hash;
-    lcr_lcd_fill_rect(0U, 22U, 128U, 90U, MANUAL_BG);
     char line[24];
     char val[24];
     uint8_t n = 0U;
@@ -945,7 +885,7 @@ static void dht_info_screen_update(void)
         type_s = LCR_TR(STR_TEST_DHT22);
     }
     build_labeled(line, LCR_TR(STR_DHT_TYPE_LABEL), type_s);
-    text_at(4U, 28U, line, MANUAL_FG);
+    patch_field(g_info_lines[0], sizeof(g_info_lines[0]), line, 4U, 28U, 120U);
 
     line[0] = '\0';
     n = 0U;
@@ -966,7 +906,7 @@ static void dht_info_screen_update(void)
     } else {
         append_str(line, &n, "--", 21U);
     }
-    text_at(4U, 42U, line, MANUAL_FG);
+    patch_field(g_info_lines[1], sizeof(g_info_lines[1]), line, 4U, 42U, 120U);
 
     line[0] = '\0';
     n = 0U;
@@ -982,7 +922,7 @@ static void dht_info_screen_update(void)
     } else {
         append_str(line, &n, "--", 21U);
     }
-    text_at(4U, 56U, line, MANUAL_FG);
+    patch_field(g_info_lines[2], sizeof(g_info_lines[2]), line, 4U, 56U, 120U);
 
     line[0] = '\0';
     n = 0U;
@@ -993,18 +933,18 @@ static void dht_info_screen_update(void)
     } else {
         append_str(line, &n, LCR_TR(g_dht_checksum_ok ? STR_STATUS_OK : STR_STATUS_ERR), 21U);
     }
-    text_at(4U, 70U, line, MANUAL_FG);
+    patch_field(g_info_lines[3], sizeof(g_info_lines[3]), line, 4U, 70U, 120U);
 
     line[0] = '\0';
     n = 0U;
     append_str(line, &n, LCR_TR(STR_DHT_FRAMES_ERR), 21U);
     append_str(line, &n, " ", 21U);
-    format_u32(val, g_dht_frames);
+    ui_format_u32(g_dht_frames, val);
     append_str(line, &n, val, 21U);
     append_str(line, &n, "/", 21U);
-    format_u32(val, g_dht_errors);
+    ui_format_u32(g_dht_errors, val);
     append_str(line, &n, val, 21U);
-    text_at(4U, 84U, line, MANUAL_FG);
+    patch_field(g_info_lines[4], sizeof(g_info_lines[4]), line, 4U, 84U, 120U);
 
     line[0] = '\0';
     n = 0U;
@@ -1021,7 +961,7 @@ static void dht_info_screen_update(void)
         last_s = LCR_TR(STR_DHT_BAD_DATA);
     }
     append_str(line, &n, last_s, 21U);
-    text_at(4U, 98U, line, MANUAL_FG);
+    patch_field(g_info_lines[5], sizeof(g_info_lines[5]), line, 4U, 98U, 120U);
 }
 
 static void dht_screen_update(void)
@@ -1089,20 +1029,20 @@ static void dht_screen_update(void)
     format_tenths((int32_t)g_dht_humi_tenths, num);
     append_str(val, &n, num, 11U);
     append_str(val, &n, "%", 11U);
-    if (!text_same(g_dht_drawn_hum, val)) {
+    if (!ui_text_same(g_dht_drawn_hum, val)) {
         lcr_lcd_fill_rect(64U, 80U, 64U, 12U, MANUAL_BG);
         text_at(68U, 80U, val, MANUAL_FG);
-        text_copy(g_dht_drawn_hum, val, sizeof(g_dht_drawn_hum));
+        ui_text_copy(g_dht_drawn_hum, val, sizeof(g_dht_drawn_hum));
     }
     n = 0U;
     val[0] = '\0';
     format_tenths(g_dht_temp_tenths, num);
     append_str(val, &n, num, 11U);
     append_str(val, &n, "C", 11U);
-    if (!text_same(g_dht_drawn_temp, val)) {
+    if (!ui_text_same(g_dht_drawn_temp, val)) {
         lcr_lcd_fill_rect(64U, 95U, 64U, 12U, MANUAL_BG);
         text_at(68U, 95U, val, MANUAL_FG);
-        text_copy(g_dht_drawn_temp, val, sizeof(g_dht_drawn_temp));
+        ui_text_copy(g_dht_drawn_temp, val, sizeof(g_dht_drawn_temp));
     }
 }
 
@@ -1234,8 +1174,6 @@ static void reset_screen_state(void)
         g_pot_lines[i][0] = '\0';
     }
     g_info_bg_valid = 0U;
-    g_pot_info_hash = 0U;
-    g_dht_info_hash = 0U;
 }
 
 static void activate(uint8_t mode, uint32_t now)
