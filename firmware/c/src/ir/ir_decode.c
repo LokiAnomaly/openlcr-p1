@@ -1,4 +1,4 @@
-/* Clean-room multi-protocol IR decoder: NEC, NEC repeat, Samsung 32,
+/* Multi-protocol IR decoder: NEC, NEC repeat, Samsung 32,
  * Sony SIRC 12/15/20, RC5 and RC6 mode 0.  Timing tolerances are in us.
  */
 #include "ir_decode.h"
@@ -25,6 +25,83 @@ static void clear_decoded(ir_decoded_t *out)
     out->lead_space = 0U;
     out->bit_mark = 0U;
     out->bit_space = 0U;
+}
+
+/* Shared 32-bit pulse-distance decoder: mark/space thresholds differ per
+ * protocol (NEC tolerant vs Samsung), while the bit/byte assembly is common. */
+static bool decode_pd32(const uint16_t *intervals, uint32_t start,
+                        uint16_t mark_lo, uint16_t mark_hi,
+                        uint16_t zero_lo, uint16_t zero_hi,
+                        uint16_t one_lo, uint16_t one_hi,
+                        uint8_t bytes[4])
+{
+    uint32_t idx = start;
+    for (uint32_t byte = 0U; byte < 4U; ++byte) {
+        uint8_t value = 0U;
+        for (uint32_t bit = 0U; bit < 8U; ++bit) {
+            uint16_t mark = intervals[idx++];
+            uint16_t space = intervals[idx++];
+            if (!in_range(mark, mark_lo, mark_hi)) {
+                return false;
+            }
+            if (in_range(space, zero_lo, zero_hi)) {
+                /* logical zero */
+            } else if (in_range(space, one_lo, one_hi)) {
+                value |= (uint8_t)(1U << bit);
+            } else {
+                return false;
+            }
+        }
+        bytes[byte] = value;
+    }
+    return true;
+}
+
+/* Expand pulse-distance intervals into 1T/2T half-bit levels. */
+static bool expand_units(const uint16_t *intervals, uint8_t count, uint32_t start,
+                         uint8_t *units, uint8_t max_units, uint8_t expected,
+                         uint16_t short_lo, uint16_t short_hi,
+                         uint16_t long_lo, uint16_t long_hi)
+{
+    uint8_t n = 0U;
+    for (uint32_t i = start; i < count; ++i) {
+        uint16_t dur = intervals[i];
+        uint8_t u;
+        if (in_range(dur, short_lo, short_hi)) {
+            u = 1U;
+        } else if (in_range(dur, long_lo, long_hi)) {
+            u = 2U;
+        } else {
+            return false;
+        }
+        uint8_t level = ((i & 1U) != 0U) ? 1U : 0U; /* odd = mark */
+        if ((uint16_t)n + u > max_units) {
+            return false;
+        }
+        while (u-- != 0U) {
+            units[n++] = level;
+        }
+    }
+    return n == expected;
+}
+
+/* Decode Manchester/biphase bit pairs (1,0 => 1; 0,1 => 0). */
+static bool decode_biphase(const uint8_t *units, uint8_t nbits, uint32_t *out)
+{
+    uint32_t value = 0UL;
+    for (uint32_t bit = 0U; bit < nbits; ++bit) {
+        uint8_t first = units[bit * 2U];
+        uint8_t second = units[bit * 2U + 1U];
+        if (first == 1U && second == 0U) {
+            value = (value << 1) | 1UL;
+        } else if (first == 0U && second == 1U) {
+            value = value << 1;
+        } else {
+            return false;
+        }
+    }
+    *out = value;
+    return true;
 }
 
 static bool decode_nec_repeat(const uint16_t *intervals, uint8_t count, ir_decoded_t *out)
@@ -90,26 +167,11 @@ static bool decode_nec_tolerant(const uint16_t *intervals, uint8_t count, ir_dec
     if (count < 67U) {
         return false;
     }
-    uint32_t idx = 3U;
     uint8_t bytes[4] = {0U, 0U, 0U, 0U};
-    for (uint32_t byte = 0U; byte < 4U; ++byte) {
-        uint8_t value = 0U;
-        for (uint32_t bit = 0U; bit < 8U; ++bit) {
-            uint16_t mark = intervals[idx++];
-            uint16_t space = intervals[idx++];
-            if (!in_range(mark, 320U, 900U)) {
-                return false;
-            }
-            if (in_range(space, 320U, 950U)) {
-                /* logical zero */
-            } else if (in_range(space, 1200U, 2150U)) {
-                value |= (uint8_t)(1U << bit);
-            } else {
-                return false;
-            }
-        }
-        bytes[byte] = value;
+    if (!decode_pd32(intervals, 3U, 320U, 900U, 320U, 950U, 1200U, 2150U, bytes)) {
+        return false;
     }
+    uint32_t idx = 67U;
     if (idx < count && !in_range(intervals[idx], 150U, 1100U)) {
         return false;
     }
@@ -137,25 +199,9 @@ static bool decode_samsung(const uint16_t *intervals, uint8_t count, ir_decoded_
     if (!in_range(lead_mark, 3800U, 5200U) || !in_range(lead_space, 3800U, 5200U)) {
         return false;
     }
-    uint32_t idx = 3U;
     uint8_t bytes[4] = {0U, 0U, 0U, 0U};
-    for (uint32_t byte = 0U; byte < 4U; ++byte) {
-        uint8_t value = 0U;
-        for (uint32_t bit = 0U; bit < 8U; ++bit) {
-            uint16_t mark = intervals[idx++];
-            uint16_t space = intervals[idx++];
-            if (!in_range(mark, 300U, 850U)) {
-                return false;
-            }
-            if (in_range(space, 300U, 850U)) {
-                /* logical zero */
-            } else if (in_range(space, 1250U, 2100U)) {
-                value |= (uint8_t)(1U << bit);
-            } else {
-                return false;
-            }
-        }
-        bytes[byte] = value;
+    if (!decode_pd32(intervals, 3U, 300U, 850U, 300U, 850U, 1250U, 2100U, bytes)) {
+        return false;
     }
     if (!in_range(intervals[67], 200U, 1000U)) {
         return false;
@@ -247,39 +293,13 @@ static bool decode_rc6(const uint16_t *intervals, uint8_t count, ir_decoded_t *o
         return false;
     }
     uint8_t units[42];
-    uint8_t n = 0U;
-    for (uint32_t i = 3U; i < count; ++i) {
-        uint16_t dur = intervals[i];
-        uint8_t u;
-        if (in_range(dur, 250U, 650U)) {
-            u = 1U;
-        } else if (in_range(dur, 650U, 1250U)) {
-            u = 2U;
-        } else {
-            return false;
-        }
-        uint8_t level = ((i & 1U) != 0U) ? 1U : 0U; /* odd = mark */
-        if ((uint16_t)n + u > 42U) {
-            return false;
-        }
-        while (u-- != 0U) {
-            units[n++] = level;
-        }
-    }
-    if (n != 42U) {
+    if (!expand_units(intervals, count, 3U, units, 42U, 42U,
+                      250U, 650U, 650U, 1250U)) {
         return false;
     }
     uint32_t value = 0UL;
-    for (uint32_t bit = 0U; bit < 21U; ++bit) {
-        uint8_t first = units[bit * 2U];
-        uint8_t second = units[bit * 2U + 1U];
-        if (first == 1U && second == 0U) {
-            value = (value << 1) | 1UL;
-        } else if (first == 0U && second == 1U) {
-            value = value << 1;
-        } else {
-            return false;
-        }
+    if (!decode_biphase(units, 21U, &value)) {
+        return false;
     }
     if (((value >> 20) & 1UL) != 1UL
         || ((value >> 17) & 7UL) != 0UL
@@ -308,41 +328,13 @@ static bool decode_rc5(const uint16_t *intervals, uint8_t count, ir_decoded_t *o
         return false;
     }
     uint8_t units[28];
-    uint8_t n = 0U;
-    for (uint32_t i = 1U; i < count; ++i) {
-        uint16_t dur = intervals[i];
-        uint8_t u;
-        if (in_range(dur, 550U, 1300U)) {
-            u = 1U;
-        } else if (in_range(dur, 1350U, 2350U)) {
-            u = 2U;
-        } else {
-            return false;
-        }
-        uint8_t level = ((i & 1U) != 0U) ? 1U : 0U; /* odd = mark */
-        if ((uint16_t)n + u > 28U) {
-            return false;
-        }
-        while (u-- != 0U) {
-            units[n++] = level;
-        }
-    }
-    if (n != 28U) {
+    if (!expand_units(intervals, count, 1U, units, 28U, 28U,
+                      550U, 1300U, 1350U, 2350U)) {
         return false;
     }
     uint32_t value = 0UL;
-    for (uint32_t bit = 0U; bit < 14U; ++bit) {
-        uint8_t first = units[bit * 2U];
-        uint8_t second = units[bit * 2U + 1U];
-        uint8_t b;
-        if (first == 1U && second == 0U) {
-            b = 1U; /* mark then space */
-        } else if (first == 0U && second == 1U) {
-            b = 0U; /* space then mark */
-        } else {
-            return false;
-        }
-        value = (value << 1) | b;
+    if (!decode_biphase(units, 14U, &value)) {
+        return false;
     }
     /* Two start bits are always 1 in RC5. */
     if (((value >> 12) & 0x3UL) != 0x3UL) {
