@@ -2,7 +2,7 @@
 
 All findings below are **static evidence** extracted from the stock image
 `APP_LCR-P1-EN_V1.2.0_261111.bin`. None replace physical hardware verification
-on the owner's unit or a matching spare.
+on the actual board.
 
 ---
 

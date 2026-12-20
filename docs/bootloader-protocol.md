@@ -1,7 +1,7 @@
 # Updater protocol review
 
-The supplied `BootTool.exe` was statically unpacked as a .NET single-file
-apphost. It was never executed in this session. The embedded `BootTool.dll`
+I unpacked `BootTool.exe` statically as a .NET single-file apphost; I did
+not execute it. The embedded `BootTool.dll`
 is 146,432 bytes at host file offset `0x34000` and has SHA-256
 `f9e7081ae838f7afce3b24a3dcce92bf97cdd416e3ae3918952b7afc1d90d89d`.
 The parser recovered the bundle marker at `0x21C70` and manifest at
@@ -9,7 +9,7 @@ The parser recovered the bundle marker at `0x21C70` and manifest at
 method metadata and selected CIL instructions.
 [ECMA-335 metadata and CIL standard](https://ecma-international.org/publications-and-standards/standards/ecma-335/)
 
-| Behavior | Independently inspected CIL | Linux implementation |
+| Behavior | Disassembled CIL | Linux implementation |
 | --- | --- | --- |
 | Baud and format | MethodDef 47 IL_004E and IL_0150 set 115200. MethodDef 37 IL_003E–IL_0069 sets 8 data bits, one stop, no parity. | Raw 115200 8N1 with flow control disabled. |
 | Start | MethodDef 47 IL_0065–IL_008E emits `AC 55 02 03`. IL_0099 closes COM. | Writes four bytes, drains, waits 2 ms and closes. The 2 ms dwell is a Linux adaptation. |
@@ -24,8 +24,8 @@ receive event. The Linux receive loop accumulates fragments. Linux lowers
 DTR/RTS and clears buffers on open to configure its transport. Actual
 modem-line transients, effective reopen time, first reply byte, total reply
 length, ACK meaning and response timing still need a USB or logic capture.
-The owner reports that the Linux updater previously communicated with
-the device. This session did not independently observe that exchange.
+The Linux updater has communicated with the device before, though I have
+not captured that exchange myself.
 
 For the known binary, data blocks are 115 full blocks plus a final block
 of 444 firmware bytes, 64 FF bytes and a 4-byte marker. The outbound stream
@@ -37,13 +37,14 @@ no match for the terminal marker.
 The inspected Windows transfer has no address field, per-block ACK, host
 hash, device read-back or verified CRC/signature exchange. An ACK alone
 does not establish the flash contents or the status of the calibration page.
-The Linux host's hash allowlist provides file identity only. The CH341
-match in sysfs identifies a bridge driver/vendor family, and interactive
-confirmation remains necessary for the existing stock flash path.
+The Linux host does not pin firmware hashes; it validates image layout and
+vectors and preserves the protected final packet. The CH341 match in sysfs
+identifies a bridge driver/vendor family, and interactive confirmation remains
+necessary for the existing stock flash path.
 
 The existing `lcrp1.py` is used directly for offline inspect and dry-run.
-The source is byte-identical to the supplied ZIP. `firmware/flash.py` builds
-the carrier, validates reviewed hashes and requires explicit port and
+The source is byte-identical to the vendor ZIP. `firmware/flash.py` builds
+the carrier, validates image structure and requires explicit port and
 confirmation for transfers. [Recovery prerequisites](recovery.md)
 
 ---

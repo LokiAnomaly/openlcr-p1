@@ -18,8 +18,8 @@ supply and wiring are still open.
 
 ## First connection milestone
 
-Compare USB enumeration in normal application and upgrade modes with the
-unit sealed. If the stock application exposes a serial interface, listen at
+Compare USB enumeration in normal application and upgrade modes without
+opening the unit. If the stock application exposes a serial interface, listen at
 115200 8N1 during a regular measurement while accounting for modem-line
 changes on open. The Check Pin banner and pin sequence would confirm the
 existing USB logging path. USB silence leaves the bridge's normal-mode
@@ -75,4 +75,4 @@ pinout rendering and inventory export once the record format is stable.
 Remote trigger requires separately validated RX, a strictly bounded
 command channel, an idle-state interlock, and confirmation that no command
 aliases the upgrade protocol. Keep existing stock update integration as
-a distinct operation with its current allowlist and confirmation.
+a distinct operation with its current validation and confirmation.

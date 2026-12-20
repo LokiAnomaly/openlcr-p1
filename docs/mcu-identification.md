@@ -3,8 +3,8 @@
 **High confidence** that this application targets the NSING N32G032
 peripheral and interrupt profile. **Probable** that the assembled unit has an
 N32G032 64 KiB part. The package, ordering code, silicon revision and physical
-SRAM size are **unknown**. This assessment applies to the supplied firmware
-and still needs confirmation for the owner's board revision.
+SRAM size are **unknown**. This assessment applies to the stock firmware
+and still needs confirmation for my board revision.
 
 | Firmware evidence | Reference comparison | Confidence |
 | --- | --- | --- |
@@ -32,9 +32,9 @@ ordering. The EWARM source labels IRQ9 TSC while the v2.5.0 manual reserves that
 the vendor UID, UCID or DBGMCU identity registers. Section 28 of the
 candidate manual describes those registers and the release pack lists
 device variants. The official pack archive and Keil startup source could
-not be fetched in this environment. The comparison used the reference
-manual, the vendor-origin system source and the EWARM startup published
-in an SDK mirror. No vendor source is stored in the workspace.
+not be fetched. The comparison used the reference manual, the vendor-origin
+system source and the EWARM startup published in an SDK mirror. No vendor
+source is stored in this repository.
 [N32G032 user manual v2.5.0](https://www.nsingtech.com/uploads/Microcontrollers/N32G032xx_V2.5.0/3-User_Manual/EN_UM_N32G032_Series_User_Manual_V2.5.0.pdf)
 [N32G032 DFP listing](https://www.keil.arm.com/packs/n32g032_dfp-nsing/devices/)
 [N32G032 SDK SystemInit](https://github.com/NationsTechCoreLib/N32G032xx/blob/main/firmware/CMSIS/device/system_n32g032.c)
@@ -42,6 +42,6 @@ in an SDK mirror. No vendor source is stored in the workspace.
 
 The clearest confirmation is a legible MCU marking and board revision, then
 a read-only chip identity check when electrical condition and debug access
-are established. See [owner checks](hardware-pinout.md#physical-investigations).
+are established. See [hardware checks](hardware-pinout.md#physical-investigations).
 
 ---
