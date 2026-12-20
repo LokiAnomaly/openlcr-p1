@@ -140,9 +140,9 @@ calls `startup_calibration_path` (`0x08003E60`):
 
 ### 4.2 Current OpenLCR calibration implementation
 
-- **Loading:** `calibration_load_read_only()` checks the stock record at
-  `0x0800FFD0` read-only first, then the safe same-layout record at
-  `0x0800FC00`. A valid record exposes `g_cal_valid`/`g_cal_payload`, restores
+- **Loading:** `calibration_load_read_only()` reads the calibration payload
+  from the combined persistence record at `0x0800FE00` through
+  `storage_read_calibration()`. A valid record exposes `g_cal_valid`/`g_cal_payload`, restores
   payload `+12` (ADC scale) to the live scale (a deliberate fix for the stock
   valid-path omission), and `measure.c` subtracts payload `+6/+7/+8` in the
   timed-probe path like stock. Records with an out-of-range scale are rejected.
@@ -156,12 +156,12 @@ calls `startup_calibration_path` (`0x08003E60`):
   previously valid payload on skip/failure. The stock short-connector wizard
   is intentionally replaced because only the open-probe measurements enter
   the persisted payload.
-- **Persistence:** the firmware writes the record to the reserved safe page
-  `0x0800FC00` using stock-equivalent flash unlock/erase/program/status
-  checks, guarded by a static assertion and build-size limit. The protected
-  page `0x0800FE00–0x08010000` is never erased or programmed. The official
-  updater overwrites the safe page on every flash, so a newly flashed image
-  runs calibration once.
+- **Persistence:** the firmware writes one 48-byte CRC-32 protected record
+  (calibration and settings) to the final page `0x0800FE00–0x08010000` using
+  stock-equivalent flash unlock/erase/program/status checks, guarded by static
+  assertions and the build-size limit. The rest of the page stays erased. The
+  updater writes `0xFF` to the final page on every flash, so a newly flashed
+  image runs calibration once.
 - **Recalibration:** available from Tools → Calibration and the IR-mode TEST
   trigger; TEST in component mode starts a measurement as usual.
 
@@ -356,8 +356,8 @@ three open-probe timed paths enter the payload. The wizard shows socket pads
 1/2/3, waits for three consecutive all-open checks, runs calibration with PB3
 bracketing, validates ADC scale (`3000..7000`) and timing bytes (`1..200`),
 and falls back to defaults (`scale 4940`, zero timing) on failure. Standard
-builds persist the record on the safe page `0x0800FC00`; the protected
-`0x0800FE00–0x08010000` page is never written.
+builds persist calibration and settings together in one CRC-32 protected
+record on the final page `0x0800FE00–0x08010000`.
 
 Raw ADC helpers expose stock conversion start/wait/data reads with bounded
 timeouts. `acquire_esr`/`acquire_voltage_loss` and `zener_sample_and_scale`

@@ -11,21 +11,21 @@ packaging/transfer helper. The active firmware lives under [c/](c/)
 | `c/include/config.h` | Firmware version (`0.12.0`), `__DATE__`-based build date, language selection, feature switches and factory defaults. |
 | `c/include/board/` | N32G032 register/board headers, ADC, inputs, LCD, probe and timing interfaces. |
 | `c/include/measure/` | Measurement, calibration, inductance tables, manual modes and DHT interfaces. |
-| `c/include/storage/` | Settings and safe-page flash storage interfaces. |
+| `c/include/storage/` | Settings and flash persistence interfaces. |
 | `c/include/ui/` | String IDs/i18n, menu and UI asset interfaces. |
 | `c/include/ir/` | IR capture, IR protocol decode and NEC interfaces. |
 | `c/include/system/` | Freestanding math/runtime interfaces. |
 | `c/src/main.c` | Boot sequence, calibration gate, main loop and state-machine routing. |
 | `c/src/board/` | Board/clock/power, inputs, ADC, probe, timing and ST7735 LCD drivers. |
 | `c/src/measure/` | Measurement engine, calibration, inductance tables, manual modes and experimental DHT11/DHT22. |
-| `c/src/storage/` | Settings validation/migration and safe-page flash persistence. |
+| `c/src/storage/` | Settings validation/migration and final-page flash persistence. |
 | `c/src/ui/` | i18n lookup, UI assets/fonts, renderers and Tools/Sensors menu. |
 | `c/src/ir/` | IR capture, multi-protocol decode and NEC decoder. |
 | `c/src/system/` | Vector table/reset startup, freestanding ABI runtime and integer math. |
 | `c/lang/lang_en.inc` | Data-only English string table. |
-| `c/lcrp1.ld` | Standard Cortex-M0 linker script; hard guard below the safe persistence page. |
+| `c/lcrp1.ld` | Standard Cortex-M0 linker script; hard guard below the persistence page. |
 | `build.py` | Clang + LLD build (no libc/libgcc). `build(directory, build_date=None)` can pin `OPENLCR_BUILD_DATE` for release tests. Sources are discovered recursively and sorted by basename so folder moves do not alter link order or the byte-identical image. |
-| `flash.py` | Validates image layout/vector table, builds the 59,324-byte carrier with the protected final packet preserved and performs explicit-port transfers. No port means no upload; no firmware hash allowlist is used. |
+| `flash.py` | Validates image layout/vector table, builds the 59,324-byte carrier with the final persistence page erased and performs explicit-port transfers. No port means no upload; no firmware hash allowlist is used. |
 
 ## Building and testing
 
@@ -40,34 +40,36 @@ python3 firmware/flash.py APP_LCR-P1-EN_V1.2.0_261111.bin \
 The build uses Clang (Xilinx Vivado 2025.2 Clang 16 auto-detected, or
 `OPENLCR_CLANG`) and `ld.lld` (`OPENLCR_LLD`). The image links at
 `0x08001800`; the linker and `build.py` reject any standard image reaching the
-safe calibration/settings page `0x0800FC00` or changing the vector-table
+persistence page `0x0800FE00` or changing the vector-table
 contract. Writable statics must be zero-initialized (`.bss` only); the linker
 asserts that `.data` is empty because the raw binary has no separate RAM load
 segment.
 
 Release artifact v29 (reproducible with `OPENLCR_BUILD_DATE="Dec 20 2026"`):
-raw `artifacts/v29/openlcr.bin` is 57,999 bytes, reset `0x0800DF55`, SHA-256
-`f2f3cf77d612aa921b15ae9d41ceb055aa0cf5d8f37992eff9ee2eeff5d622b1`;
+raw `artifacts/v29/openlcr.bin` is 57,775 bytes, reset `0x0800DED1`, SHA-256
+`a1cb5dcd3f7eb0f8459494b43d2c7c9d6c6b1fbeb72ad3789d738d0c18e19339`;
 carrier `artifacts/v29/openlcr-usb.bin` is 59,324 bytes, SHA-256
-`f1efabd5c28596f92e07579e3b1ca1937bf9b872ae87fd9044c1a79dbcfecc6f`.
-Usable app space is `58,368` bytes (`0x08001800–0x0800FC00`), leaving 369 bytes
-free before the safe page; `.bss` is 1,640 bytes. Without a pinned build date
+`de5b3ad72e38a971ae3727ddbf9809f6bf538b95a594b692e17dbebf04ffee21`.
+Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 1,105
+bytes free before the persistence page; `.bss` is 1,640 bytes. Without a pinned build date
 the `__DATE__` string changes the hash but not the layout or size.
 
 ## Safety boundaries and persistent storage
 
-- **Persistence:** the protected stock calibration page
-  `0x0800FE00–0x08010000` is never erased or programmed. The only persistent
-  record used by custom firmware is the safe 512-byte page at `0x0800FC00`.
-- **Safe-page layout:** calibration record at `0x00` (stock layout: magic
-  `0x4B6E4564` + 16-byte payload) and settings record at `0x20` (magic,
-  version `2`, payload length `8`, payload `{buzzer_on, auto_off_code,
-  averaging_code, test_mode, continuity_code, 0, 0, 0}`, CRC-32). The page
-  erases as a unit, so settings and calibration are always rewritten together
-  and verified.
-- **Migration:** version-1 records (4-byte payload) are still validated and
-  loaded; existing buzzer/auto-off/averaging choices survive, new fields take
-  defaults, and the next save writes version 2.
+- **Persistence:** calibration and settings live on the final 512-byte flash
+  page `0x0800FE00–0x08010000`. One 48-byte CRC-32 protected record starts at
+  `0x0800FE00`; the rest of the page stays erased (`0xFF`). The stock record at
+  `0x0800FFD0` is not read.
+- **Record layout:** at offset `0x00` magic `0x4F4C4350`, version `1`, payload
+  length `32`; at `0x0C` the 16-byte calibration payload (ADC scale at `+12`
+  and timed-path bytes); at `0x1C` the 8-byte settings payload `{buzzer_on,
+  auto_off_code, averaging_code, test_mode, continuity_code, 0, 0, 0}`; at
+  `0x24` eight reserved zero bytes; at `0x2C` CRC-32 over the first 44 bytes.
+  The page erases as a unit, so settings and calibration are always rewritten
+  together and verified.
+- **Settings compatibility:** the payload is fixed at 8 bytes; the legacy
+  4-byte v1 deserializer remains available for old payloads, and separate
+  DHT11/DHT22 modes collapse to the single auto-detecting DHT mode.
 - **Calibration validation:** ADC scale must be `3000..7000` and timing bytes
   `1..200`; implausible results restore defaults (scale `4940`, zero timing)
   and are never persisted. Records with an invalid scale are rejected on load.
@@ -81,7 +83,7 @@ the `__DATE__` string changes the hash but not the layout or size.
   release it on Hold/menu/mode change/low-battery/power-off.
 - **`PF6`:** Zener boost enable is driven low at boot and outside Zener mode.
 - **Transfer confirmation:** `flash.py` accepts any structurally valid image,
-  preserves the protected final packet, requires `--confirm-test-device` and
+  writes the final persistence page erased (`0xFF`), requires `--confirm-test-device` and
   validates the CH341 bridge (`1a86:7523`). Never transfer firmware without
   fresh explicit confirmation and port selection. A v29 standard carrier was
   previously transferred to `/dev/ttyUSB0` with bootloader ACK `ac 55 03 04`;
@@ -106,7 +108,7 @@ English table and should be extended for new languages.
 ## Runtime overview
 
 - **Boot:** settings defaults, board/clock/timers, inputs, ADC, read-only
-  calibration load, settings record load (v2 or migrated v1), splash (FNIRSI
+  calibration load, settings load from the persistence record, splash (FNIRSI
   logo + centered `OpenLCR v0.12.0`), then open-socket calibration if no valid
   record.
 - **Main loop:** TIM6-paced 5 ms ticks, 20 ms debounced button events, battery
@@ -164,7 +166,7 @@ English table and should be extended for new languages.
   decode (NEC, RC6 and others), waveform/Info screens, optional decode beep.
 - **Tools menu:** flat paged overlay with Sensors, Test mode, Averaging,
   Continuity threshold, Buzzer, Auto-off, Calibration, Diagnostics, Restore
-  defaults and About. Settings save to the safe page with CRC-32.
+  defaults and About. Settings save to the persistence page with CRC-32.
 - **Display refresh:** result screens reuse their title/diagram and clear only
   the value rows when the component/role layout is unchanged; identification
   backdrops are cached; IR result/info/history rows are patched only when

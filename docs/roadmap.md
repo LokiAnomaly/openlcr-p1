@@ -2,17 +2,17 @@
 
 ## Current state: OpenLCR v0.12.0 / build v29
 
-- **Single standard profile:** 57,999 B raw, reset `0x0800DF55`, SHA-256
-  `f2f3cf77d612aa921b15ae9d41ceb055aa0cf5d8f37992eff9ee2eeff5d622b1`
+- **Single standard profile:** 57,775 B raw, reset `0x0800DED1`, SHA-256
+  `a1cb5dcd3f7eb0f8459494b43d2c7c9d6c6b1fbeb72ad3789d738d0c18e19339`
   (reproducible with `OPENLCR_BUILD_DATE="Dec 20 2026"`); carrier 59,324 B
-  SHA-256 `f1efabd5c28596f92e07579e3b1ca1937bf9b872ae87fd9044c1a79dbcfecc6f`,
-  116 packets with the protected final packet matching stock. 369 B remain
-  free below the safe persistence page; `.bss` is 1,640 B.
-- **Persistence:** calibration and settings live on the safe page
-  `0x0800FC00`; the protected stock calibration page
-  `0x0800FE00–0x08010000` is never erased or programmed.
-- **Tooling:** `firmware/flash.py` validates image layout/vectors, preserves
-  the protected final packet and performs explicit-port transfers with
+  SHA-256 `de5b3ad72e38a971ae3727ddbf9809f6bf538b95a594b692e17dbebf04ffee21`,
+  116 packets with the final persistence page erased. 1,105 B remain free
+  below the persistence page; `.bss` is 1,640 B.
+- **Persistence:** calibration and settings share one 48-byte CRC-32 record
+  on the final flash page `0x0800FE00–0x08010000`; the application occupies
+  `0x08001800–0x0800FE00`.
+- **Tooling:** `firmware/flash.py` validates image layout/vectors, writes the
+  final persistence page as `0xFF` and performs explicit-port transfers with
   confirmation; it does not pin firmware hashes.
 - **Tests:** host logic, build reproducibility, updater framing, packaging and
   measurement-parser tests (`make test`).

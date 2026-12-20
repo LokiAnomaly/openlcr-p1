@@ -253,8 +253,8 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   abortable.
 - **Calibration:** open-socket flow (socket pads 1/2/3, MODE skip), PB3
   bracketing, validation of ADC scale and timing bytes with defaults fallback.
-  Standard builds persist on safe page `0x0800FC00`; the protected stock page
-  is never written.
+  Standard builds persist calibration and settings together in one CRC-32
+  protected record on the final flash page `0x0800FE00–0x08010000`.
 - **Manual modes:** Continuity, Live-R and Potentiometer use
   `measure_manual_resistance(r0, r1, r2)` with bounded settling, direct scaled
   ADC averages and cooperative TEST cancellation, one pair per main-loop tick.
@@ -266,9 +266,10 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
 - **DHT11/DHT22 (experimental):** six 3-pin permutations with strong-pull-up
   retry, 20 ms start and adaptive pulse thresholds; DHT Info shows type,
   pinout, raw bytes, checksum, frames/errors and last status.
-- **Persistence:** settings record version 2 (8-byte payload with CRC-32);
-  version 1 migrates on load. Calibration and settings are rewritten together
-  because the page erases as a unit.
+- **Persistence:** one 48-byte CRC-32 protected record on the final flash
+  page holds the 16-byte calibration payload and the 8-byte settings payload.
+  Calibration and settings are rewritten together because the page erases as
+  a unit; the updater leaves the page erased, so first boot calibrates once.
 
 Absolute analog accuracy, probe resistor values and calibration reference
 units remain hardware-characterization questions.

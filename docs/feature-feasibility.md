@@ -13,9 +13,9 @@
 > reference) and forced component-class Test modes are deferred as
 > measurement-path/hardware work. DHT remains experimental (external
 > 4.7k–10k DATA pull-up recommended, wrong candidates briefly bias through
-> frontend resistors, pin current/voltage unverified). The firmware keeps the
-> protected calibration page `0x0800FE00–0x08010000` untouched and uses safe
-> page `0x0800FC00`. Remaining deferred: forced classes, curve/discharge
+> frontend resistors, pin current/voltage unverified). The firmware stores calibration and settings on the final
+> flash page `0x0800FE00–0x08010000`; the application window is
+> `0x08001800–0x0800FE00`. Remaining deferred: forced classes, curve/discharge
 > graphs, pot taper auto, extra languages/glyphs, USB companion, further IR
 > protocols/RC6 modes, 433 MHz, auto-scan multi-pass averaging and bench
 > verification. The estimates below are planning guidance, not a commitment

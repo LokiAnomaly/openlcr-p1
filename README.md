@@ -9,8 +9,8 @@ IR decoding, Zener/voltage mode, manual Continuity/Live-R/Potentiometer modes
 and experimental DHT11/DHT22 support.
 
 > **Status:** OpenLCR v0.12.0 / build v29. Single standard profile:
-> **57,999 B** raw (`SHA-256 f2f3cf77…d622b1`, reset `0x0800DF55`), leaving
-> 369 B below the safe persistence page (`0x0800FC00`). Flashing is always an
+> **57,775 B** raw (`SHA-256 a1cb5dcd…e19339`, reset `0x0800DED1`), leaving
+> 1,105 B below the persistence page (`0x0800FE00`). Flashing is always an
 > explicit, port-selected, confirmed operation.
 
 ## Repository layout
@@ -50,8 +50,8 @@ python3 firmware/flash.py APP_LCR-P1-EN_V1.2.0_261111.bin \
 
 An explicit transfer additionally requires a serial port and
 `--confirm-test-device`; the helper accepts any structurally valid image,
-preserves the protected final packet and verifies the CH341 bridge
-(`1a86:7523`):
+writes the final persistence page as erased (`0xFF`) and verifies the CH341
+bridge (`1a86:7523`):
 
 ```bash
 python3 firmware/flash.py APP_LCR-P1-EN_V1.2.0_261111.bin \
@@ -79,9 +79,10 @@ Only run this on a confirmed test device after reading
 
 ## Safety
 
-- The firmware never erases or programs the stock calibration page
-  `0x0800FE00–0x08010000`; custom calibration/settings live on the safe page
-  `0x0800FC00`.
+- Calibration and settings live in one CRC-32 protected record on the final
+  flash page `0x0800FE00–0x08010000`; the application occupies
+  `0x08001800–0x0800FE00`. Each reflash leaves that page erased, so
+  calibration runs once on first boot.
 - Always keep a known-good stock BIN and follow
   [docs/recovery.md](docs/recovery.md) before flashing a modified image.
 
