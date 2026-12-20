@@ -3,7 +3,8 @@
  * Everything that selects a build profile lives here: firmware version,
  * build date, localization, optional features and factory defaults.  Runtime
  * user settings (buzzer, auto-off, averaging, test mode, continuity threshold)
- * are stored in the safe flash record; defaults apply on a fresh/restored device.
+ * are stored in the final-page persistence record; defaults apply on a
+ * fresh/restored device.
  *
  * Override any setting from the compiler command line with -DNAME=value.
  */
@@ -55,7 +56,7 @@
 #endif
 
 /* Flat Tools overlay opened by holding MODE/ZENER while idle.  Every entry is
- * functional; settings save together with calibration on the safe flash page. */
+ * functional; settings save together with calibration on the final flash page. */
 #ifndef OPENLCR_FEATURE_MENU
 #define OPENLCR_FEATURE_MENU 1
 #endif

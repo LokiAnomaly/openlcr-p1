@@ -1,4 +1,4 @@
-/* Runtime user settings (RAM copy; persisted in the safe flash record).
+/* Runtime user settings (RAM copy; persisted in the flash persistence record).
  *
  * Only user-changeable preferences live here.  Measurement/calibration
  * constants and feature switches belong in config.h.  Settings are loaded at
