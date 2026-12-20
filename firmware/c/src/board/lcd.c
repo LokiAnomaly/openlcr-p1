@@ -200,6 +200,21 @@ void lcr_lcd_fill_rect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint16_t rgb5
     lcd_fill_pixels((uint32_t)w * (uint32_t)h, rgb565);
 }
 
+/* Emit one RGB565 pixel.  Always inlined so every pixel stream keeps the
+ * same store order and timing as the original per-loop code. */
+static inline __attribute__((always_inline))
+void lcd_emit_pixel(bool on, uint8_t hi_fg, uint8_t lo_fg,
+                    uint8_t hi_bg, uint8_t lo_bg)
+{
+    if (on) {
+        lcd_raw_byte(hi_fg);
+        lcd_raw_byte(lo_fg);
+    } else {
+        lcd_raw_byte(hi_bg);
+        lcd_raw_byte(lo_bg);
+    }
+}
+
 /* Draw one pre-resolved 6x12 glyph at an already validated position. */
 static void lcd_draw_glyph(uint8_t x, uint8_t y, const uint8_t *glyph,
                            uint16_t fg, uint16_t bg)
@@ -214,13 +229,8 @@ static void lcd_draw_glyph(uint8_t x, uint8_t y, const uint8_t *glyph,
     for (uint8_t row = 0U; row < UI_FONT_HEIGHT; ++row) {
         uint8_t bits = glyph[row];
         for (uint8_t col = 0U; col < UI_FONT_WIDTH; ++col) {
-            if ((bits & (uint8_t)(1U << col)) != 0U) {
-                lcd_raw_byte(hi_fg);
-                lcd_raw_byte(lo_fg);
-            } else {
-                lcd_raw_byte(hi_bg);
-                lcd_raw_byte(lo_bg);
-            }
+            lcd_emit_pixel((bits & (uint8_t)(1U << col)) != 0U,
+                           hi_fg, lo_fg, hi_bg, lo_bg);
         }
     }
 }
@@ -268,13 +278,8 @@ void lcr_lcd_draw_text12(uint8_t x, uint8_t y, const char *text, uint16_t fg, ui
         for (uint8_t i = 0U; i < cells; ++i) {
             uint8_t bits = glyphs[i][row];
             for (uint8_t col = 0U; col < UI_FONT_WIDTH; ++col) {
-                if ((bits & (uint8_t)(1U << col)) != 0U) {
-                    lcd_raw_byte(hi_fg);
-                    lcd_raw_byte(lo_fg);
-                } else {
-                    lcd_raw_byte(hi_bg);
-                    lcd_raw_byte(lo_bg);
-                }
+                lcd_emit_pixel((bits & (uint8_t)(1U << col)) != 0U,
+                               hi_fg, lo_fg, hi_bg, lo_bg);
             }
         }
     }
@@ -301,13 +306,7 @@ void lcr_lcd_draw_bitmap(uint8_t x, uint8_t y, const uint8_t *bits,
         for (uint8_t col = 0U; col < width; ++col) {
             uint8_t bit = (uint8_t)((line[col >> 3] >> (7U - (col & 7U))) & 1U);
             bool on = zero_fg ? (bit == 0U) : (bit != 0U);
-            if (on) {
-                lcd_raw_byte(hi_fg);
-                lcd_raw_byte(lo_fg);
-            } else {
-                lcd_raw_byte(hi_bg);
-                lcd_raw_byte(lo_bg);
-            }
+            lcd_emit_pixel(on, hi_fg, lo_fg, hi_bg, lo_bg);
         }
     }
 }
