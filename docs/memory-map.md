@@ -30,8 +30,7 @@ in stock and the persistent record.
 
 | Interval | Length | Use |
 | --- | ---: | --- |
-| `[0x08001800, 0x0800FC00)` | 58,368 B | Application image (v29 uses 57,999 B, leaving 369 B). |
-| `[0x0800FC00, 0x0800FE00)` | 512 B | OpenLCR safe page: calibration at `+0x00`, settings at `+0x20`. |
-| `[0x0800FE00, 0x08010000)` | 512 B | Protected stock calibration page; never erased or programmed by standard builds. |
+| `[0x08001800, 0x0800FE00)` | 58,880 B | Application image (v29 uses 57,775 B, leaving 1,105 B). |
+| `[0x0800FE00, 0x08010000)` | 512 B | OpenLCR persistence page: one 48-byte CRC-32 record at `+0x00`, rest erased (`0xFF`). |
 
 See [N32G032 part and memory options](https://nsing.com.sg/uploads/Microcontrollers/N32G032xx_V2.5.0/2-Datasheet/EN_DS_N32G032_Series_Datasheet_V2.4.1.pdf).
