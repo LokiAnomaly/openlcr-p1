@@ -37,7 +37,7 @@ SECTIONS
         __data_end = .;
     } > RAM AT > FLASH
     __data_load = LOADADDR(.data);
-    /* The raw binary image built by firmware/build.py cannot represent a separate
+    /* The raw binary image built by tools/builder.py cannot represent a separate
      * RAM VMA .data segment; all writable statics must be zero-initialized
      * (they live in .bss and are cleared by startup). */
     ASSERT(__data_end == __data_start,
