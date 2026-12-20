@@ -13,8 +13,7 @@ import tempfile
 
 BASE = 0x08001800
 MSP_TOP = 0x200018C8
-SAFE_CAL_PAGE = 0x0800FC00
-PROTECTED_PAGE = 0x0800FE00
+APP_LIMIT = 0x0800FE00
 VECTOR_WORDS = 48
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -172,8 +171,8 @@ def build(directory, verbose=False, build_date=None):
         subprocess.run(link_raw, check=True, env=env)
         raw = raw_tmp.read_bytes()
 
-    if len(raw) < VECTOR_WORDS * 4 or BASE + len(raw) > SAFE_CAL_PAGE:
-        raise ValueError("firmware overlaps or leaves no room before safe calibration page")
+    if len(raw) < VECTOR_WORDS * 4 or BASE + len(raw) > APP_LIMIT:
+        raise ValueError("firmware exceeds the application window before the persistence page")
     vectors = list(struct.unpack_from(f"<{VECTOR_WORDS}I", raw, 0))
     if vectors[0] != MSP_TOP:
         raise ValueError(f"unexpected initial SP 0x{vectors[0]:08X}")

@@ -144,7 +144,7 @@ class CFirmwareBuildTests(unittest.TestCase):
             self.assertIn(b"Remove all parts", raw)
             self.assertIn(b"Calibration done", raw)
             self.assertIn(b"Low power", raw)
-            self.assertLessEqual(build.BASE + len(raw), build.SAFE_CAL_PAGE)
+            self.assertLessEqual(build.BASE + len(raw), build.APP_LIMIT)
             self.assertNotIn(b"Check Pin", raw)
             self.assertNotIn(b"cal:valid", raw)
             self.assertLessEqual(build.BASE + len(raw), CALIBRATION_PAGE_START)
@@ -523,7 +523,7 @@ class CFirmwareBuildTests(unittest.TestCase):
             self.assertEqual(modified_packaged[:-512], bytes(modified[:58880]) + packaged[len(modified):-512])
             self.assertEqual(lcrp1.wire_plan(modified_packaged)[-1], stock_blocks[-1])
 
-            # Layout safety still rejects an image reaching the safe page.
+            # Layout safety rejects an image overlapping the persistence page.
             oversized = tmpdir / "oversized.bin"
             oversized.write_bytes(bytes(raw) + b"\x00" * (CALIBRATION_PAGE_START - build.BASE - len(raw) + 1))
             rejected = subprocess.run([
@@ -531,7 +531,7 @@ class CFirmwareBuildTests(unittest.TestCase):
                 str(stock), str(oversized),
             ], capture_output=True, text=True)
             self.assertNotEqual(rejected.returncode, 0)
-            self.assertIn("safe persistence page", rejected.stderr)
+            self.assertIn("application window", rejected.stderr)
 
     def test_ascii_ohm_units_replaced_omega_glyph(self):
         render = src("render.c").read_text()

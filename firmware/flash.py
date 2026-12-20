@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Package OpenLCR-P1 firmware images for the FNIRSI USB update protocol.
 
-Any structurally valid OpenLCR application image may be packaged.  The
-standard layout keeps the application below the safe persistence page
-(0x0800FC00), preserves the protected stock calibration page
-(0x0800FE00-0x08010000) and requires the final USB packet to match stock byte
-for byte.  A transfer never starts unless --port and --confirm-test-device are
-both supplied.
+Any structurally valid OpenLCR application image may be packaged. The
+application occupies 0x08001800-0x0800FE00 and the final 512-byte flash page
+at 0x0800FE00-0x08010000 is OpenLCR's persistence page. A transfer never
+starts unless --port and --confirm-test-device are both supplied.
 """
 
 import argparse
@@ -21,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import lcrp1
 
-APP_LIMIT = 0x0800FC00
+APP_LIMIT = 0x0800FE00
 CALIBRATION_PAGE_START = 0x0800FE00
 VECTOR_WORDS = 48
 MSP_TOP = 0x200018C8
@@ -54,7 +52,7 @@ def validate_image(image):
     if len(image) < VECTOR_WORDS * 4:
         raise ValueError("firmware image is too small for the vector table")
     if lcrp1.APP_BASE + len(image) > APP_LIMIT:
-        raise ValueError("firmware image overlaps or exceeds the safe persistence page")
+        raise ValueError("firmware image overlaps or exceeds the application window")
     vectors = list(struct.unpack_from(f"<{VECTOR_WORDS}I", image, 0))
     if vectors[0] != MSP_TOP or (vectors[1] & 1) == 0:
         raise ValueError("invalid vector table")

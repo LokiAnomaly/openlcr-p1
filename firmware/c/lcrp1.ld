@@ -1,7 +1,8 @@
 /* OpenLCR-P1 C firmware linker script.
- * Application starts at 0x08001800 and the calibration erase page beginning at
- * 0x0800FE00 is outside the FLASH memory region, so any overflow is a link
- * error. The proven SRAM window ends at 0x200018C8 (downward-growing stack).
+ * Application starts at 0x08001800 and ends below the persistence page at
+ * 0x0800FE00, which is outside the FLASH memory region, so any overflow is a
+ * link error. The proven SRAM window ends at 0x200018C8 (downward-growing
+ * stack).
  */
 OUTPUT_FORMAT("elf32-littlearm")
 OUTPUT_ARCH(arm)

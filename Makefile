@@ -6,7 +6,7 @@ STOCK ?= APP_LCR-P1-EN_V1.2.0_261111.bin
 
 all: build
 
-# Standard OpenLCR v29 image (application 0x08001800-0x0800FC00, safe persistence page 0x0800FC00).
+# Standard OpenLCR v29 image (application 0x08001800-0x0800FE00, persistence page 0x0800FE00).
 build:
 	$(PYTHON) firmware/build.py "$(OUT)/v29"
 
