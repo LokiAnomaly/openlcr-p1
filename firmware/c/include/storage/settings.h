@@ -23,15 +23,6 @@ typedef enum {
 } settings_auto_off_t;
 
 typedef enum {
-    SETTINGS_TEST_AUTO = 0,
-    SETTINGS_TEST_CONTINUITY = 1,
-    SETTINGS_TEST_LIVE_R = 2,
-    SETTINGS_TEST_POT = 3,
-    SETTINGS_TEST_DHT = 4, /* auto-detects DHT11/DHT22 */
-    SETTINGS_TEST_COUNT = 5
-} settings_test_mode_t;
-
-typedef enum {
     SETTINGS_CONT_5OHM = 0,
     SETTINGS_CONT_10OHM = 1,
     SETTINGS_CONT_50OHM = 2,
@@ -46,13 +37,15 @@ typedef enum {
     SETTINGS_AVG_COUNT = 3
 } settings_averaging_t;
 
+/* Serialized payload layout: buzzer_on, auto_off_code, averaging_code,
+ * reserved byte 3 (legacy test_mode, ignored), continuity_code, then three
+ * reserved zero bytes.  Manual functions are transient and not stored. */
 typedef struct {
     uint8_t buzzer_on;         /* 0/1 */
     uint8_t auto_off_code;     /* settings_auto_off_t */
     uint8_t averaging_code;    /* settings_averaging_t (Zener + manual scans) */
-    uint8_t test_mode;         /* settings_test_mode_t */
     uint8_t continuity_code;   /* settings_continuity_t */
-    uint8_t reserved[3];       /* must be 0 */
+    uint8_t reserved[4];       /* must be 0 */
 } openlcr_settings_t;
 
 /* Reset the RAM settings to the compile-time factory defaults from config.h. */
@@ -67,7 +60,6 @@ void settings_set_buzzer(bool on);
 void settings_toggle_buzzer(void);
 void settings_step_auto_off(void);
 void settings_step_averaging(void);
-void settings_step_test_mode(void);
 void settings_step_continuity(void);
 
 /* Upgrade a v23 4-byte settings payload (buzzer, auto-off, averaging) to the

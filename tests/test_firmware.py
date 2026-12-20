@@ -133,7 +133,7 @@ class CFirmwareBuildTests(unittest.TestCase):
                          b"No response", b"Checksum err", b"TEST: Recheck",
                          b"Sensors", b"Potentiometer", b"DHT Info", b"Pot Info",
                          b"ZENER:Back", b"TEST:Hold ZENER:Info",
-                         b"TEST:Set ZENER:Next", b"Track:", b"Span:",
+                         b"TEST:Open ZENER:Next", b"Track:", b"Span:",
                          b"Frames/Err:", b"Capacitor", b"Resistor"):
                 self.assertIn(item, raw)
             self.assertIn(b"OHM", raw)
@@ -234,7 +234,9 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("RECORD_VERSION 1UL", storage)
         self.assertIn("RECORD_SIZE 48UL", storage)
         self.assertIn("RECORD_PAYLOAD_LEN 32UL", storage)
-        self.assertIn("settings_step_test_mode", settings)
+        self.assertNotIn("settings_step_test_mode", settings)
+        self.assertNotIn("g_settings.test_mode", settings)
+        self.assertNotIn("SETTINGS_TEST", settings + header("settings.h").read_text())
         self.assertIn("settings_step_continuity", settings)
         self.assertIn("settings_continuity_ohms", settings)
 
@@ -258,21 +260,26 @@ class CFirmwareBuildTests(unittest.TestCase):
                      "STR_CAL_HINT", "STR_CONFIRM_RESET",
                      "STR_DIAG_SCALE", "STR_ABOUT_AUTHOR", "STR_ABOUT_GITHUB",
                      "STR_ABOUT_BUILT", "STR_TEST_CONT", "STR_TEST_LIVER",
-                     "STR_TEST_POT", "STR_TEST_DHT", "STR_POT_TITLE",
+                     "STR_TEST_DHT", "STR_POT_TITLE",
                      "STR_CONT_5", "STR_CONT_10", "STR_CONT_50", "STR_CONT_100"):
             self.assertIn(item, menu)
         self.assertNotIn("STR_PLACEHOLDER", menu)
         self.assertNotIn("draw_placeholder", menu)
+        self.assertIn("STR_OPEN_HINT", menu)
+        self.assertNotIn("STR_ON", menu)
         for fn in ("settings_step_averaging", "settings_toggle_buzzer",
-                   "settings_step_auto_off", "settings_step_test_mode",
-                   "settings_step_continuity", "settings_reset_defaults",
-                   "storage_save_all", "MENU_RESULT_RECALIBRATE", "draw_page_rows",
-                   "format_iso_date", "menu_tick_5ms", "g_nav_repeat",
-                   "draw_battery_icon", "SCREEN_SENSORS", "draw_sensors_detail"):
+                   "settings_step_auto_off", "settings_step_continuity",
+                   "settings_reset_defaults", "storage_save_all",
+                   "MENU_RESULT_RECALIBRATE", "MENU_RESULT_OPEN",
+                   "menu_open_mode", "draw_page_rows", "format_iso_date",
+                   "menu_tick_5ms", "g_nav_repeat", "draw_battery_icon",
+                   "SCREEN_SENSORS", "SCREEN_TEST_MODE", "draw_choice_detail",
+                   "draw_choice_rows"):
             self.assertIn(fn, menu + menu_h)
-        # Manual modes: state, hold, averaging, relay control, DHT pins/timing.
-        for fn in ("manual_mode_selected", "manual_service", "manual_toggle_hold",
-                   "manual_stop", "manual_request_redraw", "parse_pairs",
+        # Manual functions: transient open/stop, hold, averaging, relay, DHT.
+        for fn in ("manual_mode_active", "manual_start", "manual_service",
+                   "manual_toggle_hold", "manual_stop", "manual_request_redraw",
+                   "parse_pairs",
                    "accumulate_sample", "service_dht", "frontend_enable",
                    "frontend_release", "manual_handle_mode_short",
                    "pot_screen_update", "pot_info_screen_update",
@@ -312,9 +319,9 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn('[STR_TEST_DHT] = "DHT"', lang)
         settings_h = header("settings.h").read_text()
         settings_c = src("settings.c").read_text()
-        self.assertIn("SETTINGS_TEST_DHT = 4", settings_h)
-        self.assertNotIn("SETTINGS_TEST_DHT22", settings_h)
-        self.assertIn("candidate.test_mode == 5U", settings_c)
+        self.assertIn("MANUAL_MODE_DHT = 4", header("manual.h").read_text())
+        self.assertNotIn("SETTINGS_TEST", settings_h)
+        self.assertNotIn("candidate.test_mode == 5U", settings_c)
         self.assertNotIn("STR_TEST_DHT22", menu)
         self.assertIn("dht_screen_update", manual)
         self.assertIn("dht_update_values", manual)
@@ -377,13 +384,13 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("settings_averaging_factor", manual)
         self.assertIn("settings_continuity_ohms", manual)
         self.assertIn("lcr_buzzer_hold", manual)
-        self.assertIn("test_mode", settings)
         self.assertIn("continuity_code", settings)
-        # Manual mode hook in main + TEST hold/resume + auto-off reset on user action.
+        # Manual function hook in main + TEST hold/resume + auto-off reset.
         self.assertIn("manual_service(now)", main)
         self.assertIn("manual_stop();", main)
+        self.assertIn("manual_start(menu_open_mode())", main)
         self.assertIn("manual_toggle_hold();", main)
-        self.assertIn("if (manual_mode_selected()) {\n                g_idle_ticks = 0UL;\n                g_auto_expired = 0U;\n                manual_toggle_hold();", main)
+        self.assertIn("if (manual_mode_active()) {\n                g_idle_ticks = 0UL;\n                g_auto_expired = 0U;\n                manual_toggle_hold();", main)
         # Mapping: ZENER/MODE short/long = next/scroll; TEST short = OK; long TEST exits to home.
         self.assertIn("case INPUT_EVENT_MODE_SHORT:\n        g_nav_repeat = false;\n        advance_selection();", menu)
         self.assertIn("case INPUT_EVENT_MODE_LONG:", menu)

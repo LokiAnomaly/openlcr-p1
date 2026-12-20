@@ -1,17 +1,31 @@
-/* Continuous/manual test modes: Continuity, Live R, Potentiometer and
- * experimental DHT11/DHT22 sensor test.  All are driven from the main loop
- * only while the tester is idle in component mode (PC14 low, Zener off). */
+/* Transient manual functions: Continuity, Live R, Potentiometer and
+ * experimental DHT11/DHT22 sensor test.  They are opened from the Tools menu,
+ * are active only until stopped or until the menu/Zener/IR/low-power path
+ * takes over, and are never stored in settings.  All are driven from the main
+ * loop only while the tester is idle in component mode (PC14 low, Zener off). */
 #ifndef OPENLCR_C_MANUAL_H
 #define OPENLCR_C_MANUAL_H
 
 #include <stdbool.h>
 #include <stdint.h>
 
-/* True when the persisted Test mode is anything other than Auto. */
-bool manual_mode_selected(void);
+typedef enum {
+    MANUAL_MODE_NONE = 0,
+    MANUAL_MODE_CONTINUITY = 1,
+    MANUAL_MODE_LIVE_R = 2,
+    MANUAL_MODE_POT = 3,
+    MANUAL_MODE_DHT = 4
+} manual_mode_t;
 
-/* Called once per main-loop tick when idle and in component mode.  Manages
- * periodic measurement, PB3 relay hold, buzzer tone (continuity) and drawing. */
+/* Open a manual function directly; replaces any active function. */
+void manual_start(uint8_t mode);
+
+/* True while a manual function is open. */
+bool manual_mode_active(void);
+
+/* Called once per main-loop tick when a function is active, idle and in
+ * component mode.  Manages periodic measurement, PB3 relay hold, buzzer tone
+ * (continuity) and drawing. */
 void manual_service(uint32_t now_ticks_5ms);
 
 /* TEST short in manual mode toggles Hold/Resume. */

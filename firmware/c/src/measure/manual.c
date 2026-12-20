@@ -1,5 +1,5 @@
-/* Manual/continuous test modes: Continuity, Live R, Potentiometer and
- * experimental DHT11/DHT22 sensor test.
+/* Transient manual functions: Continuity, Live R, Potentiometer and
+ * experimental DHT11/DHT22 sensor test, opened directly from Tools.
  *
  * Resistance modes use the fast bounded measure_manual_resistance() primitive
  * (one socket pair per main-loop tick) with TEST cancellation polling, so the
@@ -191,7 +191,7 @@ static void text_centered(uint8_t y, const char *s, uint16_t fg)
 
 static bool mode_is_dht(uint8_t mode)
 {
-    return mode == (uint8_t)SETTINGS_TEST_DHT;
+    return mode == (uint8_t)MANUAL_MODE_DHT;
 }
 
 static void append_str(char *out, uint8_t *n, const char *s, uint8_t limit)
@@ -665,10 +665,10 @@ static void resistance_screen_update(void)
         || (g_res_drawn_valid != valid)
         || (valid != 0U && (g_res_drawn_ra != ra || g_res_drawn_rb != rb));
     if (bg_changed) {
-        ui_draw_resistance_backdrop((g_mode == (uint8_t)SETTINGS_TEST_CONTINUITY) ? 0U : 1U,
+        ui_draw_resistance_backdrop((g_mode == (uint8_t)MANUAL_MODE_CONTINUITY) ? 0U : 1U,
                                     valid, ra, rb);
         draw_badge();
-        if (g_mode == (uint8_t)SETTINGS_TEST_CONTINUITY) {
+        if (g_mode == (uint8_t)MANUAL_MODE_CONTINUITY) {
             char line[24];
             build_labeled(line, LCR_TR(STR_MANUAL_THRESH), threshold_text());
             text_centered(70U, line, MANUAL_DIM);
@@ -692,7 +692,7 @@ static void resistance_screen_update(void)
     patch_field(g_res_drawn_value, sizeof(g_res_drawn_value), val, 42U, 86U, 82U);
     char status[24];
     uint16_t fg = MANUAL_DIM;
-    if (g_mode == (uint8_t)SETTINGS_TEST_CONTINUITY) {
+    if (g_mode == (uint8_t)MANUAL_MODE_CONTINUITY) {
         if (valid != 0U
             && g_res_deci <= (uint64_t)settings_continuity_ohms() * 10ULL) {
             ui_text_copy(status, LCR_TR(STR_MANUAL_CONT_OK), sizeof(status));
@@ -1053,7 +1053,7 @@ static void refresh_screen(void)
     }
     if (mode_is_dht(g_mode)) {
         dht_screen_update();
-    } else if (g_mode == (uint8_t)SETTINGS_TEST_POT) {
+    } else if (g_mode == (uint8_t)MANUAL_MODE_POT) {
         pot_screen_update();
     } else {
         resistance_screen_update();
@@ -1232,7 +1232,7 @@ void manual_stop(void)
     g_dht_bg_valid = 0U;
     frontend_release();
     g_active = 0U;
-    g_mode = (uint8_t)SETTINGS_TEST_AUTO;
+    g_mode = (uint8_t)MANUAL_MODE_NONE;
     g_hold = 0U;
     g_redraw = 0U;
     g_info_page = 0U;
@@ -1250,7 +1250,7 @@ bool manual_handle_mode_short(void)
     if (g_active == 0U) {
         return false;
     }
-    if (!(mode_is_dht(g_mode) || g_mode == (uint8_t)SETTINGS_TEST_POT)) {
+    if (!(mode_is_dht(g_mode) || g_mode == (uint8_t)MANUAL_MODE_POT)) {
         return false;
     }
     g_info_page = (g_info_page != 0U) ? 0U : 1U;
@@ -1302,25 +1302,26 @@ void manual_toggle_hold(void)
     refresh_screen();
 }
 
-bool manual_mode_selected(void)
+bool manual_mode_active(void)
 {
-    return settings_const()->test_mode != (uint8_t)SETTINGS_TEST_AUTO;
+    return g_active != 0U;
+}
+
+void manual_start(uint8_t mode)
+{
+    if (mode <= (uint8_t)MANUAL_MODE_NONE || mode > (uint8_t)MANUAL_MODE_DHT) {
+        return;
+    }
+    manual_stop();
+    activate(mode, board_tick_5ms());
 }
 
 void manual_service(uint32_t now)
 {
-    if (!manual_mode_selected()) {
-        manual_stop();
+    if (g_active == 0U) {
         return;
     }
-    uint8_t mode = settings_const()->test_mode;
-    if (mode >= (uint8_t)SETTINGS_TEST_COUNT) {
-        mode = (uint8_t)SETTINGS_TEST_AUTO;
-    }
-    if (g_active == 0U || g_mode != mode) {
-        manual_stop();
-        activate(mode, now);
-    }
+    uint8_t mode = g_mode;
     if (g_redraw != 0U) {
         g_redraw = 0U;
         refresh_screen();
@@ -1370,14 +1371,14 @@ void manual_service(uint32_t now)
         return;
     }
     g_pair_step = PAIR_COUNT;
-    bool potentiometer = (mode == (uint8_t)SETTINGS_TEST_POT);
+    bool potentiometer = (mode == (uint8_t)MANUAL_MODE_POT);
     manual_sample_t sample;
     parse_pairs(potentiometer, &sample);
     bool cleared = false;
     bool updated = accumulate_sample(potentiometer, &sample, &cleared);
     if (updated) {
         refresh_screen();
-        if (mode == (uint8_t)SETTINGS_TEST_CONTINUITY) {
+        if (mode == (uint8_t)MANUAL_MODE_CONTINUITY) {
             bool continuity = (g_res_valid != 0U) && !cleared
                            && g_res_deci <= (uint64_t)settings_continuity_ohms() * 10ULL;
             lcr_buzzer_hold(continuity && settings_const()->buzzer_on != 0U);

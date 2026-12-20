@@ -1,9 +1,10 @@
 /* Flat Tools overlay opened by holding MODE/ZENER while idle.
  *
- * Implemented entries: Test mode (Auto / Cont / Live R / Pot / DHT11 / DHT22),
- * Averaging (1x/2x/4x), Continuity threshold (5/10/50/100 OHM), Buzzer,
- * Auto-off, Calibration (status and recalibrate action), Diagnostics,
- * Restore defaults and About.
+ * Implemented entries: Sensors (DHT / Potentiometer), Test mode (Cont /
+ * Live R), Averaging (1x/2x/4x), Continuity threshold (5/10/50/100 OHM),
+ * Buzzer, Auto-off, Calibration (status and recalibrate action), Diagnostics,
+ * Restore defaults and About.  Sensors and Test mode open transient manual
+ * functions directly; they have no On/Off state.
  *
  * Controls:
  *   list   : TEST short = OK/edit/open, ZENER short = next item,
@@ -24,7 +25,8 @@
 typedef enum {
     MENU_RESULT_CONTINUE = 0,
     MENU_RESULT_EXIT = 1,
-    MENU_RESULT_RECALIBRATE = 2
+    MENU_RESULT_RECALIBRATE = 2,
+    MENU_RESULT_OPEN = 3
 } menu_result_t;
 
 /* Start the menu on a fresh list page. */
@@ -32,6 +34,9 @@ void menu_open(void);
 
 /* Consume one input event and return the next menu action for the caller. */
 menu_result_t menu_handle_event(uint8_t event);
+
+/* Manual mode requested by the last MENU_RESULT_OPEN result. */
+uint8_t menu_open_mode(void);
 
 /* Called once per 5 ms main-loop tick while the menu is open.  Drives the
  * ZENER-hold continuous list scrolling. */

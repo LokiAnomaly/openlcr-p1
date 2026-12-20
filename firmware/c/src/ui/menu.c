@@ -1,6 +1,7 @@
-/* Flat Tools overlay: Sensors, settings, diagnostics, calibration and about.
- * Dedicated Sensors page hosts DHT and Potentiometer modules; the Test mode
- * row cycles manual Auto/Continuity/Live R modes.
+/* Flat Tools overlay: Sensors, Test mode, settings, diagnostics, calibration
+ * and about.  Sensors opens DHT or Potentiometer directly; Test mode opens
+ * Continuity or Live R directly.  Manual functions are transient: they have
+ * no On/Off state and are never stored in settings.
  *
  * Layout is a single vertical list with six visible rows per page (10 items ->
  * two pages).  Moving within a page repaints only the two affected rows; a
@@ -21,6 +22,7 @@
 #include "i18n.h"
 #include "inputs.h"
 #include "lcd.h"
+#include "manual.h"
 #include "measure_extra.h"
 #include "settings.h"
 #include "storage.h"
@@ -54,6 +56,7 @@ enum {
 typedef enum {
     SCREEN_LIST = 0,
     SCREEN_SENSORS,
+    SCREEN_TEST_MODE,
     SCREEN_CALIBRATION,
     SCREEN_DIAGNOSTICS,
     SCREEN_CONFIRM_RESET,
@@ -79,7 +82,8 @@ static const text_id_t kMenuItems[ITEM_COUNT] = {
 
 static uint8_t g_selected;
 static uint8_t g_page;
-static uint8_t g_sensors_sel;
+static uint8_t g_choice_sel;
+static uint8_t g_open_mode;
 static menu_screen_t g_screen;
 static bool g_dirty;
 static bool g_nav_repeat;
@@ -133,21 +137,6 @@ static const char *item_value_text(uint8_t item)
 {
     const openlcr_settings_t *s = settings_const();
     switch (item) {
-    case ITEM_SENSORS:
-        if (s->test_mode == (uint8_t)SETTINGS_TEST_DHT) {
-            return LCR_TR(STR_TEST_DHT);
-        }
-        if (s->test_mode == (uint8_t)SETTINGS_TEST_POT) {
-            return LCR_TR(STR_TEST_POT);
-        }
-        return 0;
-    case ITEM_TEST_MODE:
-        switch ((settings_test_mode_t)s->test_mode) {
-        case SETTINGS_TEST_CONTINUITY: return LCR_TR(STR_TEST_CONT);
-        case SETTINGS_TEST_LIVE_R: return LCR_TR(STR_TEST_LIVER);
-        case SETTINGS_TEST_AUTO:
-        default: return LCR_TR(STR_TEST_AUTO);
-        }
     case ITEM_CONT_THRESH:
         switch ((settings_continuity_t)s->continuity_code) {
         case SETTINGS_CONT_5OHM: return LCR_TR(STR_CONT_5);
@@ -264,44 +253,38 @@ static void advance_selection(void)
     }
 }
 
-static void draw_sensor_row(uint8_t slot, text_id_t label_id, bool active,
-                            bool selected)
+static const text_id_t kSensorChoices[2] = { STR_TEST_DHT, STR_POT_TITLE };
+static const text_id_t kTestChoices[2] = { STR_TEST_CONT, STR_TEST_LIVER };
+
+static const text_id_t *choice_items(void)
+{
+    return (g_screen == SCREEN_SENSORS) ? kSensorChoices : kTestChoices;
+}
+
+static void draw_choice_row(uint8_t slot)
 {
     uint8_t y = (uint8_t)(34U + slot * 16U);
+    bool selected = (g_choice_sel == slot);
     uint16_t fg = selected ? MENU_BG : MENU_FG;
     uint16_t bg = selected ? MENU_FG : MENU_BG;
     lcr_lcd_fill_rect(0U, (uint8_t)(y - 1U), 128U, 14U, bg);
-    text_at(4U, y, LCR_TR(label_id), fg, bg);
-    const char *v = LCR_TR(active ? STR_ON : STR_OFF);
-    uint8_t cells = i18n_text_cells(v);
-    text_at((uint8_t)(128U - 4U - cells * 6U), y, v, fg, bg);
+    text_at(4U, y, LCR_TR(choice_items()[slot]), fg, bg);
 }
 
-static void draw_sensors_row(uint8_t slot)
+static void draw_choice_rows(void)
 {
-    const openlcr_settings_t *cfg = settings_const();
-    bool dht_active = cfg->test_mode == (uint8_t)SETTINGS_TEST_DHT;
-    if (slot == 0U) {
-        draw_sensor_row(0U, STR_TEST_DHT, dht_active, g_sensors_sel == 0U);
-    } else {
-        draw_sensor_row(1U, STR_POT_TITLE,
-                        cfg->test_mode == (uint8_t)SETTINGS_TEST_POT,
-                        g_sensors_sel == 1U);
-    }
+    draw_choice_row(0U);
+    draw_choice_row(1U);
 }
 
-static void draw_sensors_rows(void)
+static void draw_choice_detail(menu_screen_t screen, text_id_t title)
 {
-    draw_sensors_row(0U);
-    draw_sensors_row(1U);
-}
-
-static void draw_sensors_detail(void)
-{
+    g_screen = screen;
+    g_choice_sel = 0U;
     screen_begin();
-    draw_title_divider(STR_MENU_SENSORS);
-    draw_sensors_rows();
-    text_centered(112U, LCR_TR(STR_SENSOR_HINT), MENU_FG);
+    draw_title_divider(title);
+    draw_choice_rows();
+    text_centered(112U, LCR_TR(STR_OPEN_HINT), MENU_FG);
 }
 
 static void draw_calibration_detail(void)
@@ -449,7 +432,8 @@ void menu_open(void)
 {
     g_selected = 0U;
     g_page = 0U;
-    g_sensors_sel = 0U;
+    g_choice_sel = 0U;
+    g_open_mode = (uint8_t)MANUAL_MODE_NONE;
     g_screen = SCREEN_LIST;
     g_nav_repeat = false;
     g_nav_repeat_ticks = 0U;
@@ -500,14 +484,10 @@ static menu_result_t handle_list_event(uint8_t event)
     case INPUT_EVENT_TEST_SHORT:
         switch (g_selected) {
         case ITEM_SENSORS:
-            g_screen = SCREEN_SENSORS;
-            g_sensors_sel = (settings_const()->test_mode == (uint8_t)SETTINGS_TEST_POT) ? 1U : 0U;
-            draw_sensors_detail();
+            draw_choice_detail(SCREEN_SENSORS, STR_MENU_SENSORS);
             break;
         case ITEM_TEST_MODE:
-            settings_step_test_mode();
-            g_dirty = true;
-            draw_row(g_selected, true);
+            draw_choice_detail(SCREEN_TEST_MODE, STR_MENU_TEST_MODE);
             break;
         case ITEM_CONT_THRESH:
             settings_step_continuity();
@@ -557,6 +537,11 @@ static menu_result_t handle_list_event(uint8_t event)
     }
 }
 
+uint8_t menu_open_mode(void)
+{
+    return g_open_mode;
+}
+
 menu_result_t menu_handle_event(uint8_t event)
 {
     if (event == INPUT_EVENT_MODE_REL) {
@@ -573,25 +558,24 @@ menu_result_t menu_handle_event(uint8_t event)
         draw_list_full();
         return MENU_RESULT_CONTINUE;
     }
-    if (g_screen == SCREEN_SENSORS) {
+    if (g_screen == SCREEN_SENSORS || g_screen == SCREEN_TEST_MODE) {
         switch (event) {
         case INPUT_EVENT_MODE_SHORT: {
-            uint8_t old_sel = g_sensors_sel;
-            g_sensors_sel = (g_sensors_sel != 0U) ? 0U : 1U;
-            draw_sensors_row(old_sel);
-            draw_sensors_row(g_sensors_sel);
+            uint8_t old_sel = g_choice_sel;
+            g_choice_sel = (g_choice_sel != 0U) ? 0U : 1U;
+            draw_choice_row(old_sel);
+            draw_choice_row(g_choice_sel);
             return MENU_RESULT_CONTINUE;
         }
-        case INPUT_EVENT_TEST_SHORT: {
-            openlcr_settings_t *cfg = settings_get();
-            uint8_t desired = (g_sensors_sel == 0U) ? (uint8_t)SETTINGS_TEST_DHT
-                                                    : (uint8_t)SETTINGS_TEST_POT;
-            cfg->test_mode = (cfg->test_mode == desired) ? (uint8_t)SETTINGS_TEST_AUTO
-                                                         : desired;
-            g_dirty = true;
-            draw_sensors_rows();
-            return MENU_RESULT_CONTINUE;
-        }
+        case INPUT_EVENT_TEST_SHORT:
+            if (g_screen == SCREEN_SENSORS) {
+                g_open_mode = (g_choice_sel == 0U) ? (uint8_t)MANUAL_MODE_DHT
+                                                   : (uint8_t)MANUAL_MODE_POT;
+            } else {
+                g_open_mode = (g_choice_sel == 0U) ? (uint8_t)MANUAL_MODE_CONTINUITY
+                                                   : (uint8_t)MANUAL_MODE_LIVE_R;
+            }
+            return MENU_RESULT_OPEN;
         default:
             return MENU_RESULT_CONTINUE;
         }

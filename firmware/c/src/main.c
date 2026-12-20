@@ -364,7 +364,7 @@ static void update_mode_and_screen(void)
         ir_handle_poll();
     } else {
         if (g_screen_state == 0U) {
-            if (manual_mode_selected()) {
+            if (manual_mode_active()) {
                 manual_request_redraw();
             } else {
                 render_identification_status(0U, 1U);
@@ -447,7 +447,7 @@ static void state_idle(uint8_t event)
         if (zener_enabled()) {
             start_measure = true;
         } else if (!input_ir_switch_high()) {
-            if (manual_mode_selected()) {
+            if (manual_mode_active()) {
                 g_idle_ticks = 0UL;
                 g_auto_expired = 0U;
                 manual_toggle_hold();
@@ -703,6 +703,7 @@ int main(void)
                 g_auto_expired = 0U;
                 menu_result_t result = menu_handle_event(event);
                 if (result != MENU_RESULT_CONTINUE) {
+                    menu_flush_settings();
                     g_menu_active = 0U;
                     g_screen_state = 0U;
                     if (result == MENU_RESULT_RECALIBRATE) {
@@ -714,6 +715,8 @@ int main(void)
                         g_idle_ticks = 0UL;
                         g_auto_expired = 0U;
                         g_bat_last_tick = board_tick_5ms();
+                    } else if (result == MENU_RESULT_OPEN) {
+                        manual_start(menu_open_mode());
                     }
                 }
             }
@@ -753,7 +756,7 @@ int main(void)
 #endif
         {
             if (g_state == (uint8_t)APP_STATE_IDLE && !zener_enabled()
-                && !input_ir_switch_high() && manual_mode_selected()) {
+                && !input_ir_switch_high() && manual_mode_active()) {
                 manual_service(now);
             }
         }

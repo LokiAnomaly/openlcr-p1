@@ -24,11 +24,11 @@ void settings_reset_defaults(void)
     g_settings.buzzer_on = (uint8_t)(OPENLCR_DEFAULT_BUZZER_ON ? 1U : 0U);
     g_settings.auto_off_code = default_auto_off_code();
     g_settings.averaging_code = (uint8_t)SETTINGS_AVG_1X;
-    g_settings.test_mode = (uint8_t)SETTINGS_TEST_AUTO;
     g_settings.continuity_code = (uint8_t)SETTINGS_CONT_10OHM;
     g_settings.reserved[0] = 0U;
     g_settings.reserved[1] = 0U;
     g_settings.reserved[2] = 0U;
+    g_settings.reserved[3] = 0U;
 }
 
 openlcr_settings_t *settings_get(void)
@@ -55,13 +55,11 @@ bool settings_validate(const openlcr_settings_t *s)
     if (s->averaging_code >= (uint8_t)SETTINGS_AVG_COUNT) {
         return false;
     }
-    if (s->test_mode >= (uint8_t)SETTINGS_TEST_COUNT) {
-        return false;
-    }
     if (s->continuity_code >= (uint8_t)SETTINGS_CONT_COUNT) {
         return false;
     }
-    if (s->reserved[0] != 0U || s->reserved[1] != 0U || s->reserved[2] != 0U) {
+    if (s->reserved[0] != 0U || s->reserved[1] != 0U || s->reserved[2] != 0U
+        || s->reserved[3] != 0U) {
         return false;
     }
     return true;
@@ -87,18 +85,6 @@ void settings_step_averaging(void)
 {
     g_settings.averaging_code =
         (uint8_t)((g_settings.averaging_code + 1U) % (uint8_t)SETTINGS_AVG_COUNT);
-}
-
-void settings_step_test_mode(void)
-{
-    /* Test mode row carries manual Auto/Cont/Live R only; sensors and
-     * potentiometer are selected from the dedicated Sensors section. */
-    if (g_settings.test_mode >= (uint8_t)SETTINGS_TEST_POT) {
-        g_settings.test_mode = (uint8_t)SETTINGS_TEST_AUTO;
-        return;
-    }
-    g_settings.test_mode =
-        (uint8_t)((g_settings.test_mode + 1U) % (uint8_t)SETTINGS_TEST_POT);
 }
 
 void settings_step_continuity(void)
@@ -162,7 +148,7 @@ bool settings_serialize(uint8_t out[SETTINGS_PAYLOAD_SIZE])
     out[0] = g_settings.buzzer_on;
     out[1] = g_settings.auto_off_code;
     out[2] = g_settings.averaging_code;
-    out[3] = g_settings.test_mode;
+    out[3] = 0U; /* legacy test_mode byte; manual functions are transient */
     out[4] = g_settings.continuity_code;
     out[5] = 0U;
     out[6] = 0U;
@@ -179,11 +165,11 @@ bool settings_deserialize_v1(const uint8_t in[4])
     candidate.buzzer_on = in[0];
     candidate.auto_off_code = in[1];
     candidate.averaging_code = in[2];
-    candidate.test_mode = (uint8_t)SETTINGS_TEST_AUTO;
     candidate.continuity_code = (uint8_t)SETTINGS_CONT_10OHM;
     candidate.reserved[0] = 0U;
     candidate.reserved[1] = 0U;
     candidate.reserved[2] = 0U;
+    candidate.reserved[3] = 0U;
     if (!settings_validate(&candidate)) {
         return false;
     }
@@ -200,16 +186,12 @@ bool settings_deserialize(const uint8_t in[SETTINGS_PAYLOAD_SIZE])
     candidate.buzzer_on = in[0];
     candidate.auto_off_code = in[1];
     candidate.averaging_code = in[2];
-    candidate.test_mode = in[3];
-    /* v24-v26 stored separate DHT11 (4) / DHT22 (5) modes; both collapse to
-     * the single auto-detecting DHT mode. */
-    if (candidate.test_mode == 5U) {
-        candidate.test_mode = (uint8_t)SETTINGS_TEST_DHT;
-    }
     candidate.continuity_code = in[4];
-    candidate.reserved[0] = in[5];
-    candidate.reserved[1] = in[6];
-    candidate.reserved[2] = in[7];
+    /* Byte 3 held the legacy test mode; manual functions are transient now. */
+    candidate.reserved[0] = 0U;
+    candidate.reserved[1] = in[5];
+    candidate.reserved[2] = in[6];
+    candidate.reserved[3] = in[7];
     if (!settings_validate(&candidate)) {
         return false;
     }

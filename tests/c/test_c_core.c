@@ -383,7 +383,6 @@ int main(void)
     check(settings_const()->buzzer_on == 1U, "settings default buzzer on");
     check(settings_const()->auto_off_code == SETTINGS_AUTO_OFF_60S, "settings default auto-off 60s");
     check(settings_const()->averaging_code == SETTINGS_AVG_1X, "settings default 1x averaging");
-    check(settings_const()->test_mode == SETTINGS_TEST_AUTO, "settings default auto test mode");
     check(settings_const()->continuity_code == SETTINGS_CONT_10OHM, "settings default continuity 10 ohm");
     check(settings_continuity_ohms() == 10U, "settings continuity ohms 10");
     check(settings_auto_off_ticks() == 12000UL, "settings auto-off ticks 60s");
@@ -391,20 +390,12 @@ int main(void)
     settings_toggle_buzzer();
     settings_step_auto_off();
     settings_step_averaging();
-    settings_step_test_mode();
     settings_step_continuity();
     check(settings_const()->buzzer_on == 0U, "settings buzzer toggles off");
     check(settings_const()->auto_off_code == SETTINGS_AUTO_OFF_120S, "settings auto-off steps");
     check(settings_auto_off_ticks() == 24000UL, "settings auto-off ticks 120s");
     check(settings_averaging_factor() == 2U, "settings averaging factor 2x");
-    check(settings_const()->test_mode == SETTINGS_TEST_CONTINUITY, "settings test mode steps");
     check(settings_continuity_ohms() == 50U, "settings continuity steps to 50 ohm");
-    settings_step_test_mode();
-    check(settings_const()->test_mode == SETTINGS_TEST_LIVE_R, "settings test mode to Live R");
-    settings_step_test_mode();
-    check(settings_const()->test_mode == SETTINGS_TEST_AUTO, "settings test mode wraps to Auto");
-    settings_step_test_mode();
-    check(settings_const()->test_mode == SETTINGS_TEST_CONTINUITY, "settings test mode cycles manual only");
     for (uint32_t i = 0U; i < (uint32_t)SETTINGS_CONT_COUNT; ++i) {
         settings_step_continuity();
     }
@@ -412,12 +403,11 @@ int main(void)
     uint8_t blob[SETTINGS_PAYLOAD_SIZE] = {0};
     check(settings_serialize(blob), "settings serialize");
     check(blob[0] == 0U && blob[1] == SETTINGS_AUTO_OFF_120S && blob[2] == SETTINGS_AVG_2X
-          && blob[3] == SETTINGS_TEST_CONTINUITY && blob[4] == SETTINGS_CONT_50OHM,
+          && blob[3] == 0U && blob[4] == SETTINGS_CONT_50OHM,
           "settings serialized bytes");
     settings_reset_defaults();
     check(settings_deserialize(blob), "settings deserialize");
     check(settings_const()->buzzer_on == 0U && settings_const()->auto_off_code == SETTINGS_AUTO_OFF_120S
-          && settings_const()->test_mode == SETTINGS_TEST_CONTINUITY
           && settings_continuity_ohms() == 50U,
           "settings deserialized values");
     uint8_t bad_settings[SETTINGS_PAYLOAD_SIZE] = {2U, 0U, 0U, 0U, 0U, 0U, 0U, 0U};
@@ -426,23 +416,20 @@ int main(void)
     check(!settings_deserialize(bad_settings), "settings reject invalid auto-off value");
     bad_settings[1] = 0U; bad_settings[2] = SETTINGS_AVG_COUNT;
     check(!settings_deserialize(bad_settings), "settings reject invalid averaging value");
-    bad_settings[2] = 0U; bad_settings[3] = (uint8_t)(SETTINGS_TEST_COUNT + 1U);
-    check(!settings_deserialize(bad_settings), "settings reject invalid test mode value");
-    uint8_t legacy_settings[SETTINGS_PAYLOAD_SIZE] = {1U, 0U, 0U, 5U, 0U, 0U, 0U, 0U};
-    settings_reset_defaults();
-    check(settings_deserialize(legacy_settings), "settings legacy DHT22 mode accepted");
-    check(settings_const()->test_mode == SETTINGS_TEST_DHT, "settings legacy DHT22 maps to auto DHT");
-    bad_settings[3] = 0U; bad_settings[4] = SETTINGS_CONT_COUNT;
+    bad_settings[2] = 0U; bad_settings[4] = SETTINGS_CONT_COUNT;
     check(!settings_deserialize(bad_settings), "settings reject invalid continuity value");
     bad_settings[4] = 0U; bad_settings[5] = 1U;
     check(!settings_deserialize(bad_settings), "settings reject nonzero reserved byte");
+    uint8_t legacy_settings[SETTINGS_PAYLOAD_SIZE] = {1U, 0U, 0U, 5U, 0U, 0U, 0U, 0U};
+    settings_reset_defaults();
+    check(settings_deserialize(legacy_settings), "settings legacy test mode byte accepted");
+    check(settings_continuity_ohms() == 5U, "settings legacy test mode byte ignored");
     /* v23 (version 1) 4-byte payload migration. */
     uint8_t old_blob[4] = {0U, SETTINGS_AUTO_OFF_120S, SETTINGS_AVG_2X, 0U};
     check(settings_deserialize_v1(old_blob), "settings v1 migration accepted");
     check(settings_const()->buzzer_on == 0U
           && settings_const()->auto_off_code == SETTINGS_AUTO_OFF_120S
           && settings_const()->averaging_code == SETTINGS_AVG_2X
-          && settings_const()->test_mode == SETTINGS_TEST_AUTO
           && settings_continuity_ohms() == 10U, "settings v1 migration fields");
     old_blob[3] = 1U;
     check(!settings_deserialize_v1(old_blob), "settings v1 rejects nonzero reserved");

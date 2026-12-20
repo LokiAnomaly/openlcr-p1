@@ -138,10 +138,8 @@ typedef enum {
     STR_IR_REPEAT_FRAME,     /* Repeat frame */
     STR_IR_DECODE_FAILED,    /* Decode failed */
 
-    STR_TEST_AUTO,           /* Auto */
     STR_TEST_CONT,           /* Cont */
     STR_TEST_LIVER,          /* Live R */
-    STR_TEST_POT,            /* Pot */
     STR_TEST_DHT,            /* DHT */
     STR_TEST_DHT11,          /* DHT11 */
     STR_TEST_DHT22,          /* DHT22 */
@@ -164,7 +162,7 @@ typedef enum {
     STR_DHT_RECHECK_HINT,    /* TEST: Recheck */
     STR_POT_TITLE,           /* Potentiometer */
     STR_POT_INFO,            /* Pot Info */
-    STR_SENSOR_HINT,         /* TEST:Set ZENER:Next */
+    STR_OPEN_HINT,           /* TEST:Open ZENER:Next */
     STR_POT_TRACK_LABEL,     /* Track: */
     STR_POT_SPAN_LABEL,      /* Span: */
     STR_POT_WEAR,            /* WEAR */
