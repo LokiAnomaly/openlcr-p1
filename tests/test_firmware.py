@@ -7,8 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from firmware import build, flash
-import lcrp1
+from tools import builder as build, flasher
 
 ROOT = Path(__file__).resolve().parents[1]
 C_DIR = ROOT / "firmware" / "c"
@@ -76,13 +75,13 @@ class CFirmwareBuildTests(unittest.TestCase):
         makefile = (ROOT / "Makefile").read_text()
         self.assertNotIn("full-flash", makefile)
         self.assertNotIn("--full-flash", makefile)
-        flash_src = (ROOT / "firmware" / "flash.py").read_text()
+        flash_src = (ROOT / "tools" / "flasher.py").read_text()
         self.assertNotIn("FIRMWARE_SHA256", flash_src)
         self.assertNotIn("FULL_FLASH_SHA256", flash_src)
         self.assertNotIn("--full-flash", flash_src)
-        self.assertFalse(hasattr(flash, "FIRMWARE_SHA256"))
-        self.assertFalse(hasattr(flash, "FULL_FLASH_SHA256"))
-        self.assertNotIn("full_flash", (ROOT / "firmware" / "build.py").read_text())
+        self.assertFalse(hasattr(flasher, "FIRMWARE_SHA256"))
+        self.assertFalse(hasattr(flasher, "FULL_FLASH_SHA256"))
+        self.assertNotIn("full_flash", (ROOT / "tools" / "builder.py").read_text())
 
     def test_v29_build_is_reproducible_and_valid(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -480,7 +479,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("g_dht_checksum_ok", manual)
         self.assertIn("strong_pullup", dht)
         self.assertIn("STR_POT_TITLE", render)
-        self.assertIn("oz_files", (ROOT / "firmware" / "build.py").read_text())
+        self.assertIn("oz_files", (ROOT / "tools" / "builder.py").read_text())
 
 
     def test_v29_packaging_erases_final_persistence_page(self):
@@ -493,8 +492,8 @@ class CFirmwareBuildTests(unittest.TestCase):
             raw, _ = build.build(out_dir, build_date="Dec 20 2026")
             usb = tmpdir / "usb.bin"
             result = subprocess.run([
-                sys.executable, str(ROOT / "firmware" / "flash.py"),
-                str(stock), str(out_dir / "openlcr.bin"),
+                sys.executable, str(ROOT / "tools" / "openlcr.py"), "package",
+                str(out_dir / "openlcr.bin"), "--stock", str(stock),
                 "--output", str(usb),
             ], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -502,9 +501,9 @@ class CFirmwareBuildTests(unittest.TestCase):
             self.assertIn("Final persistence page erased (0xFF)", result.stdout)
             packaged = usb.read_bytes()
             self.assertEqual(len(packaged), 59324)
-            blocks = lcrp1.wire_plan(packaged)
-            stock_blocks = lcrp1.wire_plan(stock.read_bytes())
-            erased_final = b"\xff" * (lcrp1.BLOCK_SIZE - len(lcrp1.END)) + lcrp1.END
+            blocks = flasher.wire_plan(packaged)
+            stock_blocks = flasher.wire_plan(stock.read_bytes())
+            erased_final = b"\xff" * (flasher.BLOCK_SIZE - len(flasher.END)) + flasher.END
             self.assertEqual(len(blocks), len(stock_blocks))
             self.assertEqual(blocks[-1], erased_final)
             self.assertEqual(packaged[58880:], b"\xff" * (len(packaged) - 58880))
@@ -516,8 +515,8 @@ class CFirmwareBuildTests(unittest.TestCase):
             modified_path.write_bytes(modified)
             usb_modified = tmpdir / "modified-usb.bin"
             accepted = subprocess.run([
-                sys.executable, str(ROOT / "firmware" / "flash.py"),
-                str(stock), str(modified_path),
+                sys.executable, str(ROOT / "tools" / "openlcr.py"), "package",
+                str(modified_path), "--stock", str(stock),
                 "--output", str(usb_modified),
             ], capture_output=True, text=True)
             self.assertEqual(accepted.returncode, 0, accepted.stderr)
@@ -526,14 +525,14 @@ class CFirmwareBuildTests(unittest.TestCase):
             self.assertEqual(modified_packaged[:len(modified)], bytes(modified))
             self.assertEqual(modified_packaged[len(modified):],
                              b"\xff" * (len(modified_packaged) - len(modified)))
-            self.assertEqual(lcrp1.wire_plan(modified_packaged)[-1], erased_final)
+            self.assertEqual(flasher.wire_plan(modified_packaged)[-1], erased_final)
 
             # Layout safety rejects an image overlapping the persistence page.
             oversized = tmpdir / "oversized.bin"
             oversized.write_bytes(bytes(raw) + b"\x00" * (CALIBRATION_PAGE_START - build.BASE - len(raw) + 1))
             rejected = subprocess.run([
-                sys.executable, str(ROOT / "firmware" / "flash.py"),
-                str(stock), str(oversized),
+                sys.executable, str(ROOT / "tools" / "openlcr.py"),
+                "inspect", str(oversized),
             ], capture_output=True, text=True)
             self.assertNotEqual(rejected.returncode, 0)
             self.assertIn("application window", rejected.stderr)

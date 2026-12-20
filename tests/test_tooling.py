@@ -10,7 +10,8 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-import lcrp1 as u
+from tools import flasher as u
+from tools import openlcr
 
 
 class FirmwareTests(unittest.TestCase):
@@ -28,10 +29,10 @@ class FirmwareTests(unittest.TestCase):
             with zipfile.ZipFile(z, "w") as archive:
                 archive.writestr("a/b/firmware.bin", data)
             with patch.object(u, "FW_SHA", expected):
-                self.assertEqual(u.read_firmware(f).data, data)
-                self.assertEqual(u.read_firmware(z).data, data)
+                self.assertEqual(u.read_stock_firmware(f).data, data)
+                self.assertEqual(u.read_stock_firmware(z).data, data)
             with self.assertRaisesRegex(u.UpdaterError, "exact analyzed"):
-                u.read_firmware(f)
+                u.read_stock_firmware(f)
 
     def test_zip_ambiguity(self):
         with tempfile.TemporaryDirectory() as d:
@@ -40,7 +41,7 @@ class FirmwareTests(unittest.TestCase):
                 z.writestr("a.bin", b"a")
                 z.writestr("b.bin", b"b")
             with self.assertRaisesRegex(u.UpdaterError, "exactly one"):
-                u.read_firmware(f)
+                u.read_stock_firmware(f)
 
     def test_invalid_vector_even_if_hash_matches(self):
         data = bytes(u.FW_LEN)
@@ -50,7 +51,7 @@ class FirmwareTests(unittest.TestCase):
             f = Path(d) / "bad.bin"
             f.write_bytes(data)
             with self.assertRaisesRegex(u.UpdaterError, "vector"):
-                u.read_firmware(f)
+                u.read_stock_firmware(f)
 
 
 class FramingTests(unittest.TestCase):
@@ -146,7 +147,24 @@ class ProtocolTests(unittest.TestCase):
             f = Path(d)/"fw.bin"
             f.write_bytes(data)
             with patch("sys.stdout", new=io.StringIO()):
-                self.assertEqual(u.main(["flash", str(f), "--dry-run"]), 0)
+                self.assertEqual(openlcr.main(["flash", str(f), "--dry-run"]), 0)
+
+    def test_openlcr_image_validation_and_carrier(self):
+        vector = u.APP_BASE + 0x101
+        vectors = [u.MSP_TOP, vector] + [0] * 14 + [vector] * 32
+        image_data = struct.pack("<48I", *vectors) + b"\x00" * 64
+        image = u.Image("openlcr", "test.bin", image_data)
+        carrier = u.build_carrier(image, b"\xff" * u.FW_LEN)
+        self.assertTrue(carrier.final_page_erased)
+        self.assertEqual(len(carrier.data), u.FW_LEN)
+        self.assertEqual(carrier.data[len(image_data):],
+                         b"\xff" * (u.FW_LEN - len(image_data)))
+        self.assertEqual(carrier.blocks[-1],
+                         b"\xff" * (u.BLOCK_SIZE - 4) + u.END)
+        bad = bytearray(image_data)
+        bad[0:4] = struct.pack("<I", 0x20000000)
+        with self.assertRaisesRegex(u.UpdaterError, "vector"):
+            u.validate_openlcr_image(bytes(bad))
 
 
 class TransportTests(unittest.TestCase):
