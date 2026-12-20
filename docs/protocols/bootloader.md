@@ -44,8 +44,8 @@ necessary for the existing stock flash path.
 
 `tools/openlcr.py` implements the same framing, inspect/dry-run, packaging
 and explicit transfer flow for both the hash-pinned stock v1.2.0 image and
-OpenLCR images. See [Tooling](tooling.md) and
-[Recovery prerequisites](recovery.md).
+OpenLCR images. See [Tooling](../../tools/README.md) and
+[Recovery prerequisites](../recovery.md).
 
 ---
 

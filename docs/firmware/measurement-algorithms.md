@@ -5,7 +5,7 @@ anchors. Full formulas and analog behavior remain open where a recovered
 result field cannot yet be tied to a validated stimulus or resistor value.
 The stock byte and control flow were recovered from the annotated disassembly;
 the original reverse-engineering notes are not part of this repository.
-[Provisional pin map](hardware-pinout.md)
+[Provisional pin map](../hardware/pinout.md)
 
 ## Common measurement flow
 

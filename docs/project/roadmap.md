@@ -39,7 +39,7 @@
 ## Future: UART telemetry and Linux companion
 
 The proposed serial protocol (`OpenLCR/1` JSON lines) and Python capture parser
-are documented in [usb-companion.md](usb-companion.md). UART remains compiled
+are documented in [usb-companion.md](../protocols/usb-companion.md). UART remains compiled
 out of the default standalone build.
 
 Recommended repository split:
@@ -60,6 +60,6 @@ Recommended repository split:
 - Automated flash read-back, a formal known-reference stock baseline and
   interrupted-transfer behavior remain open verification items.
 - Recovery relies on the stock updater workflow; see
-  [recovery.md](recovery.md).
+  [recovery.md](../recovery.md).
 - MCU package/revision, probe resistor values and board-level pin continuity
   require a matching spare or manufacturer evidence.

@@ -34,8 +34,8 @@ The build script enforces `BASE + len(image) <= 0x0800FE00`.
 Headers are included by basename across the domain folders;
 `tools/builder.py` adds every include directory and discovers sources
 recursively sorted by basename to keep link order deterministic. See
-[firmware/README.md](../firmware/README.md) for firmware details and
-[tooling.md](tooling.md) for the build/package/flash workflow.
+[firmware/README.md](../../firmware/README.md) for firmware details and
+[tools/README.md](../../tools/README.md) for the build/package/flash workflow.
 
 ## Boot and main loop
 
@@ -85,5 +85,5 @@ switches (`SERIAL_DIAG`, `CAL_REPORT`, `TEST_BEEP`, `MENU`) and defaults.
 Translations live in data-only files under `firmware/c/lang/`; visible strings
 use `text_id_t` IDs and `LCR_TR(id)`.
 
-See [firmware/README.md](../firmware/README.md) for build commands, runtime
-details and safety boundaries, and [roadmap.md](roadmap.md) for deferred work.
+See [firmware/README.md](../../firmware/README.md) for build commands, runtime
+details and safety boundaries, and [roadmap.md](../project/roadmap.md) for deferred work.

@@ -22,7 +22,7 @@ The single standard profile uses the final flash page
 - Upgrade entry: power off, hold Zener, press TEST, then connect USB. The
   updater sends 512-byte blocks with `78 56 34 12` end markers and expects
   bootloader ACK bytes with `55 03` at indices 1–2. See
-  [bootloader-protocol.md](bootloader-protocol.md).
+  [bootloader protocol](protocols/bootloader.md).
 - The Linux helper verifies the CH341 bridge (`1a86:7523`), requires an
   explicit port and confirmation, and never uploads without `--port`.
 - Stock recovery can package or flash the bundled v1.2.0 image unchanged

@@ -42,6 +42,6 @@ source is stored in this repository.
 
 The clearest confirmation is a legible MCU marking and board revision, then
 a read-only chip identity check when electrical condition and debug access
-are established. See [hardware checks](hardware-pinout.md#physical-investigations).
+are established. See [hardware checks](pinout.md#physical-investigations).
 
 ---

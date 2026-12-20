@@ -199,4 +199,4 @@ v10 fixes this in clean C:
 - **Persistence:** standard builds write only the final persistence page
   `0x0800FE00–0x08010000`, holding one 48-byte CRC-32 protected record for
   calibration and settings; the rest of the page stays erased. See
-  [recovery.md](recovery.md).
+  [recovery.md](../recovery.md).

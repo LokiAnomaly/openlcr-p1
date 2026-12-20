@@ -22,10 +22,11 @@ and experimental DHT11/DHT22 support.
 | `tools/openlcr.py` | Unified CLI for building, inspecting, packaging, port discovery and flashing. |
 | `tools/builder.py` | Clang + LLD firmware builder backend for the single standard profile. |
 | `tools/flasher.py` | Image validation, FNIRSI update framing, carrier packaging and USB transfer. |
-| `docs/tooling.md` | Tooling guide: commands, requirements, hashes and safety behavior. |
+| `tools/README.md` | Tooling guide: commands, requirements, hashes and safety behavior. |
+| `docs/` | Firmware, hardware, protocol and project reference documents grouped by topic. |
+| `docs/README.md` | Documentation index grouped by firmware, hardware, protocols and project topics. |
 | `companion/measurements.py` | Parser/CSV exporter for the proposed `OpenLCR/1` serial record format. |
 | `tests/` | Host logic, build-reproducibility, updater, packaging and parser tests. |
-| `docs/` | Architecture, hardware/RE notes, measurement algorithms, recovery, roadmap and companion protocol. |
 | `artifacts/` | Generated build outputs (git-ignored). |
 | `APP_LCR-P1-EN_V1.2.0_261111.bin` | Official FNIRSI stock v1.2.0 firmware sample bundled for the update carrier baseline, offline packaging and tests. |
 
@@ -63,25 +64,15 @@ python3 tools/openlcr.py flash artifacts/v29/openlcr.bin \
 ```
 
 Only run this on a confirmed test device after reading
-[docs/recovery.md](docs/recovery.md). See [docs/tooling.md](docs/tooling.md)
+[docs/recovery.md](docs/recovery.md). See [tools/README.md](tools/README.md)
 for the full command reference.
 
 ## Documentation
 
-- [Firmware architecture](docs/architecture.md) and
-  [memory map](docs/memory-map.md)
+- [Documentation index](docs/README.md) — full index by topic
 - [Firmware developer guide](firmware/README.md)
-- [Tooling guide](docs/tooling.md)
+- [Tooling guide](tools/README.md)
 - [Recovery and calibration safety](docs/recovery.md)
-- [Hardware pinout](docs/hardware-pinout.md) and
-  [MCU identification](docs/mcu-identification.md)
-- [Measurement algorithms](docs/measurement-algorithms.md)
-- [Input, power and display](docs/input-and-power.md)
-- [RAM map and diagnostics](docs/ram-and-diagnostics.md)
-- [Updater/bootloader protocol](docs/bootloader-protocol.md)
-- [USB companion protocol](docs/usb-companion.md)
-- [Feature feasibility](docs/feature-feasibility.md)
-- [Roadmap](docs/roadmap.md)
 
 ## Safety
 

@@ -47,7 +47,7 @@ stock v1.2.0 binary: `pin_check_diagnostics` (`0x08002454`).
   - This confirms why `backlight_pwm_init(0x0A8C)` (`0x08005384`) also uses
     `ARR = 369` on the same shared `TIM8` timer — `0x0A8C` is **2,700 Hz**!
     (The `min(level, 10) × 270` write to `TIM8_CH2` at `+0x38` still saturates
-    above level 1–2; see [input-and-power.md](input-and-power.md#5-backlight-pwm-0x08005384-0x08005414-0x08008434).)
+    above level 1–2; see [input-and-power.md](../hardware/input-and-power.md#5-backlight-pwm-0x08005384-0x08005414-0x08008434).)
 - Scheduler `0x080028E8(on_ms, off_ms, mode, channel)` writes into `0x200008B0`:
   - `u8[+0x00]`: active channel bitmask
   - `u32[+0x04 + 4*ch]`: elapsed tick counter (multiplied by `5` in `0x08002858` to compare in ms)

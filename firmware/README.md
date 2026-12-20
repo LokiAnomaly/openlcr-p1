@@ -3,7 +3,7 @@
 This directory contains the OpenLCR-P1 C11 firmware sources and linker script.
 The active firmware lives under [c/](c/) (OpenLCR v0.12.0 / build v29). The
 builder, packager and flasher live in [../tools/](../tools/) and are documented
-in [../docs/tooling.md](../docs/tooling.md).
+in [tools/README.md](../tools/README.md).
 
 ## Layout
 
@@ -101,14 +101,32 @@ the `__DATE__` string changes the hash but not the layout or size.
 (defaults to `__DATE__`; About converts it to ISO `yyyy-mm-dd`), `OPENLCR_LANG`
 (one language per image, default English), feature switches (`SERIAL_DIAG`,
 `CAL_REPORT`, `TEST_BEEP`, `MENU`) and factory defaults. Every visible label
-uses a `text_id_t` ID and `LCR_TR(id)`. Language files live under `c/lang/`
-and contain only designated initializer string entries; `src/ui/i18n.c` owns the
-table selection, lookup and UTF-8 helpers. To add a language, add
-`OPENLCR_LANG_xx` to `config.h`, add a branch in `i18n.c` including the new
-data file, and supply any non-ASCII glyphs through `ui_font_lookup()` in
-`ui_assets.c` (optional `g_ui_extra_font[]`/`UI_EXTRA_FONT_COUNT` hook). Keep
-translations within 21 cells (126 px at 6 px/cell); the host test checks the
-English table and should be extended for new languages.
+uses a `text_id_t` ID and `LCR_TR(id)`.
+
+Each language is a single `c/lang/lang_xx.inc` file containing only designated
+initializer entries for the `kStrings[STR_COUNT]` table declared in
+`c/src/ui/i18n.c`; no functions, conditionals or helper code belong there. For
+example:
+
+```c
+[STR_ABOUT_AUTHOR] = "Lefteris Garyfalakis",
+```
+
+`c/src/ui/i18n.c` selects the file with a compile-time `OPENLCR_LANG` check and
+provides `i18n_text()`, `i18n_utf8_next()` and `i18n_text_cells()`. Strings are
+UTF-8; non-ASCII glyphs are resolved through `ui_font_lookup()` in
+`c/src/ui/ui_assets.c`.
+
+To add a language:
+
+1. Add `OPENLCR_LANG_xx` to `c/include/config.h`.
+2. Copy `c/lang/lang_en.inc` to `c/lang/lang_xx.inc`, translate every entry,
+   and keep each string to at most 21 cells (126 px at 6 px/cell).
+3. Add a matching branch in `c/src/ui/i18n.c` that includes `lang_xx.inc`
+   (unsupported selections are a compile-time `#error`).
+4. If the language needs non-ASCII glyphs, provide a 12-row, 6-column extra
+   glyph table via `UI_EXTRA_FONT_COUNT` / `g_ui_extra_font[]` and extend the
+   host i18n test for the new table.
 
 ## Runtime overview
 
@@ -184,10 +202,10 @@ English table and should be extended for new languages.
 - Forced component-class Test modes, curve tracer/capacitor discharge graphs,
   potentiometer linear/log taper auto-recognition.
 - Extra languages/glyphs, further IR protocols/RC6 modes, 433 MHz.
-- USB companion/UART telemetry (see [../docs/usb-companion.md](../docs/usb-companion.md)).
+- USB companion/UART telemetry (see [../docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md)).
 - Auto-scan multi-pass averaging and bench verification of v29 manual/DHT
   changes.
 
-See [../docs/architecture.md](../docs/architecture.md) for the module and
+See [../docs/firmware/architecture.md](../docs/firmware/architecture.md) for the module and
 memory overview and [../docs/recovery.md](../docs/recovery.md) for flashing
 safety.
