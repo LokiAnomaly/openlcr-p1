@@ -11,11 +11,10 @@
  *                                     into payload +8, +7, +6;
  * then saves the record.
  *
- * OpenLCR never writes the protected page 0x0800FE00-0x08010000.  A
- * same-layout record is persisted on the safe page at 0x0800FC00 (below the
- * protected page); the official updater overwrites that page on every flash,
- * so a newly flashed image naturally asks for calibration once.  Unlike the
- * stock valid-record fast path (which omits restoring payload +12 to the live
+ * OpenLCR stores its own combined calibration/settings record on the final
+ * flash page at 0x0800FE00. The USB update carrier leaves that page erased,
+ * so a newly flashed image asks for calibration once. Unlike the stock
+ * valid-record fast path (which omits restoring payload +12 to the live
  * scale), loading a record here also restores the recorded ADC scale.
  */
 #include "calibration.h"
@@ -36,27 +35,6 @@ bool g_cal_valid;
 #define CAL_DEFAULT_SCALE 4940U
 #define CAL_SCALE_MIN     3000U
 #define CAL_SCALE_MAX     7000U
-
-static bool read_record(uint32_t address)
-{
-    const volatile uint8_t *record = (const volatile uint8_t *)(uintptr_t)address;
-    uint32_t magic = (uint32_t)record[0]
-                   | ((uint32_t)record[1] << 8)
-                   | ((uint32_t)record[2] << 16)
-                   | ((uint32_t)record[3] << 24);
-    if (magic != CAL_MAGIC) {
-        return false;
-    }
-    uint16_t scale = (uint16_t)record[16]
-                   | (uint16_t)((uint16_t)record[17] << 8);
-    if (scale < CAL_SCALE_MIN || scale > CAL_SCALE_MAX) {
-        return false;
-    }
-    for (uint32_t i = 0; i < 16UL; ++i) {
-        g_cal_payload[i] = record[4U + i];
-    }
-    return true;
-}
 
 static void apply_recorded_scale(void)
 {
@@ -79,15 +57,18 @@ void calibration_apply_defaults(void)
 
 bool calibration_load_read_only(void)
 {
-    if (read_record(CAL_RECORD_ADDR)) {
-        g_cal_valid = true;
-        apply_recorded_scale();
-        return true;
-    }
-    if (read_record(CAL_SAFE_RECORD_ADDR)) {
-        g_cal_valid = true;
-        apply_recorded_scale();
-        return true;
+    uint8_t payload[16];
+    if (storage_read_calibration(payload)) {
+        uint16_t scale = (uint16_t)payload[12]
+                       | (uint16_t)((uint16_t)payload[13] << 8);
+        if (scale >= CAL_SCALE_MIN && scale <= CAL_SCALE_MAX) {
+            for (uint32_t i = 0U; i < 16UL; ++i) {
+                g_cal_payload[i] = payload[i];
+            }
+            g_cal_valid = true;
+            apply_recorded_scale();
+            return true;
+        }
     }
     g_cal_valid = false;
     for (uint32_t i = 0; i < 16UL; ++i) {
@@ -274,7 +255,7 @@ bool calibration_run_open_calibration(uint8_t sample_count)
 }
 
 /* Persist the current calibration payload together with user settings on the
- * safe page.  storage.c owns all flash operations and the protected-page guard. */
+ * final flash page. storage.c owns all flash operations and record layout. */
 bool calibration_save_safe_record(void)
 {
     return storage_save_all();

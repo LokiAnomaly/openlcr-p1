@@ -1,20 +1,12 @@
 /* Persistent calibration record access and stock calibration primitives.
- * The protected stock record page at 0x0800FE00-0x08010000 is never written.
+ * Calibration and settings share the CRC-32 protected record on the final
+ * flash page at 0x0800FE00.
  */
 #ifndef OPENLCR_C_CALIBRATION_H
 #define OPENLCR_C_CALIBRATION_H
 
 #include <stdbool.h>
 #include <stdint.h>
-
-#define CAL_RECORD_ADDR 0x0800FFD0UL
-#define CAL_MAGIC        0x4B6E4564UL
-/* Safe persistence page for the stock-layout record when the protected page
- * has no valid record (stock updater erases 0x0800FFD0 on every update).
- * Lives before the protected calibration page and is overwritten on the next
- * firmware update, so the first boot after flashing runs calibration once. */
-#define CAL_SAFE_PAGE_ADDR   0x0800FC00UL
-#define CAL_SAFE_RECORD_ADDR 0x0800FC00UL
 
 extern uint8_t g_cal_payload[16];
 extern bool g_cal_valid;

@@ -9,7 +9,8 @@
  *
  * Editing settings updates the RAM copy immediately; flash is written once on
  * exit (or before a power-off path) through storage_save_all(), which also
- * rewrites the calibration record because the safe page erases as a unit.
+ * rewrites the calibration payload because the persistence page erases as a
+ * unit.
  */
 #include "menu.h"
 

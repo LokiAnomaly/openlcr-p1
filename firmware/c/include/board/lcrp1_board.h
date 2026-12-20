@@ -15,15 +15,15 @@
 #include <stdbool.h>
 
 /* -------------------------------------------------------------------------- */
-/* Memory & calibration protection contract                                   */
+/* Memory & persistence layout                                                */
 /* -------------------------------------------------------------------------- */
-#define LCR_APP_BASE          0x08001800UL
-#define LCR_CAL_PAGE_START    0x0800FE00UL  /* 512 B erase page — PROTECTED */
-#define LCR_CAL_RECORD_ADDR   0x0800FFD0UL  /* Magic 0x4B6E4564 + 16 B data */
-#define LCR_CAL_MAGIC         0x4B6E4564UL
-#define LCR_FLASH_END         0x08010000UL
-#define LCR_FLASH_PAGE_SIZE   0x00000200UL
-#define LCR_MSP_TOP           0x200018C8UL  /* Proven SRAM lower bound */
+#define LCR_APP_BASE             0x08001800UL
+#define LCR_PERSIST_PAGE_START   0x0800FE00UL  /* 512 B erase page */
+#define LCR_PERSIST_RECORD_ADDR  0x0800FE00UL  /* Combined record, 48 B */
+#define LCR_PERSIST_MAGIC        0x4F4C4350UL
+#define LCR_FLASH_END            0x08010000UL
+#define LCR_FLASH_PAGE_SIZE      0x00000200UL
+#define LCR_MSP_TOP              0x200018C8UL  /* Proven SRAM lower bound */
 
 /* -------------------------------------------------------------------------- */
 /* Clocks & defaults                                                          */

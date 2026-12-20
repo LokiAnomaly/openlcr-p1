@@ -1,9 +1,18 @@
-/* Safe-page flash persistence for the calibration record and settings.
+/* Flash persistence for calibration and settings on the final flash page.
  *
- * The stock updater overwrites the safe page on every flash, so a freshly
- * flashed image starts uncalibrated and asks once for open-socket calibration.
- * Protected 0x0800FE00-0x08010000 is outside the linker FLASH region and is
- * additionally excluded by the static assertion and runtime check below.
+ * The application occupies 0x08001800-0x0800FE00 and the last 512-byte page
+ * at 0x0800FE00-0x08010000 holds one CRC-32 protected record. The USB update
+ * carrier leaves that page erased (0xFF), so a freshly flashed image starts
+ * uncalibrated and asks once for open-socket calibration.
+ *
+ * Record layout at 0x0800FE00 (48 bytes, rest of page left 0xFF):
+ *   0x00 u32 magic
+ *   0x04 u32 version (1)
+ *   0x08 u32 payload length (32)
+ *   0x0C 16-byte calibration payload
+ *   0x1C 8-byte settings payload
+ *   0x24 8 reserved zero bytes
+ *   0x2C u32 CRC-32 over bytes 0x00..0x2B
  */
 #include "storage.h"
 
@@ -25,19 +34,25 @@
 #define FLASH_CR_PER  0x0002UL
 #define FLASH_CR_STRT 0x0040UL
 #define FLASH_CR_LOCK 0x0080UL
-#define CAL_PROTECTED_PAGE_ADDR 0x0800FE00UL
 
-_Static_assert(CAL_SAFE_PAGE_ADDR + 0x200UL <= CAL_PROTECTED_PAGE_ADDR,
-               "safe calibration/settings page must stay below protected page");
+#define APP_BASE 0x08001800UL
+#define PERSIST_PAGE_ADDR STORAGE_PAGE_ADDR
+#define PERSIST_PAGE_END  0x08010000UL
+#define RECORD_MAGIC STORAGE_RECORD_MAGIC
+#define RECORD_VERSION 1UL
+#define RECORD_PAYLOAD_LEN 32UL
+#define RECORD_SIZE 48UL
+#define RECORD_CRC_OFFSET 44UL
+#define RECORD_WORDS (RECORD_SIZE / 4UL)
+#define CAL_PAYLOAD_OFFSET 12UL
+#define SETTINGS_PAYLOAD_OFFSET 28UL
 
-/* Settings record lives in the upper half of the same safe page. */
-#define SETTINGS_RECORD_OFFSET 0x20UL
-#define SETTINGS_RECORD_ADDR (CAL_SAFE_PAGE_ADDR + SETTINGS_RECORD_OFFSET)
-#define SETTINGS_RECORD_MAGIC 0x4F4C4353UL /* "S C L O" (little-endian) */
-#define SETTINGS_RECORD_VERSION 2UL
-#define SETTINGS_HEADER_WORDS 3U
-#define SETTINGS_PAYLOAD_WORDS 2U /* 8-byte payload */
-#define SETTINGS_RECORD_WORDS 6U /* header(3) + payload(2) + crc(1) */
+_Static_assert((RECORD_SIZE % 4UL) == 0UL, "persistence record must be word aligned");
+_Static_assert(RECORD_CRC_OFFSET == 44UL, "CRC offset must match the record layout");
+_Static_assert(PERSIST_PAGE_ADDR >= APP_BASE, "persistence page must follow the application");
+_Static_assert(PERSIST_PAGE_ADDR + 0x200UL <= PERSIST_PAGE_END,
+               "persistence page must fit in flash");
+_Static_assert(RECORD_SIZE <= 0x200UL, "persistence record must fit in one flash page");
 
 static uint32_t crc32_bytes(const uint8_t *data, uint32_t length)
 {
@@ -50,6 +65,24 @@ static uint32_t crc32_bytes(const uint8_t *data, uint32_t length)
         }
     }
     return ~crc;
+}
+
+static void put_word(uint8_t *out, uint32_t offset, uint32_t word)
+{
+    out[offset + 0U] = (uint8_t)(word & 0xffUL);
+    out[offset + 1U] = (uint8_t)((word >> 8) & 0xffUL);
+    out[offset + 2U] = (uint8_t)((word >> 16) & 0xffUL);
+    out[offset + 3U] = (uint8_t)((word >> 24) & 0xffUL);
+}
+
+static uint32_t load_word(const volatile uint8_t *base, uint32_t offset)
+{
+    const volatile uint8_t *p = base + offset;
+    return (uint32_t)p[0]
+         | ((uint32_t)p[1] << 8)
+         | ((uint32_t)p[2] << 16)
+         | ((uint32_t)p[3] << 24)
+         | 0UL;
 }
 
 static uint8_t flash_status(void)
@@ -93,14 +126,14 @@ static void flash_lock(void)
     FLASH_CR_REG |= FLASH_CR_LOCK;
 }
 
-static bool flash_erase_safe_page(void)
+static bool flash_erase_persist_page(void)
 {
     flash_clear_flags();
     if (flash_wait_ready(0x000b0000UL) != 4U) {
         return false;
     }
     FLASH_CR_REG |= FLASH_CR_PER;
-    FLASH_AR_REG = CAL_SAFE_PAGE_ADDR;
+    FLASH_AR_REG = PERSIST_PAGE_ADDR;
     FLASH_CR_REG |= FLASH_CR_STRT;
     bool ok = (flash_wait_ready(0x000b0000UL) == 4U);
     FLASH_CR_REG = FLASH_CR_REG & 0x3ffdUL;
@@ -120,58 +153,57 @@ static bool flash_program_word(uint32_t address, uint32_t word)
     return ok;
 }
 
-static uint32_t load_word(const volatile uint8_t *base, uint32_t offset)
+static bool load_record_bytes(uint8_t out[RECORD_SIZE])
 {
-    const volatile uint8_t *p = base + offset;
-    return (uint32_t)p[0]
-         | ((uint32_t)p[1] << 8)
-         | ((uint32_t)p[2] << 16)
-         | ((uint32_t)p[3] << 24)
-         | 0UL;
+    const volatile uint8_t *record =
+        (const volatile uint8_t *)(uintptr_t)PERSIST_PAGE_ADDR;
+    if (load_word(record, 0UL) != RECORD_MAGIC
+        || load_word(record, 4UL) != RECORD_VERSION
+        || load_word(record, 8UL) != RECORD_PAYLOAD_LEN) {
+        return false;
+    }
+    uint8_t raw[RECORD_CRC_OFFSET];
+    for (uint32_t i = 0U; i < RECORD_CRC_OFFSET; ++i) {
+        raw[i] = record[i];
+    }
+    if (crc32_bytes(raw, RECORD_CRC_OFFSET) != load_word(record, RECORD_CRC_OFFSET)) {
+        return false;
+    }
+    for (uint32_t i = 0U; i < RECORD_SIZE; ++i) {
+        out[i] = record[i];
+    }
+    return true;
+}
+
+bool storage_read_calibration(uint8_t payload[16])
+{
+    if (payload == 0) {
+        return false;
+    }
+    uint8_t raw[RECORD_SIZE];
+    if (!load_record_bytes(raw)) {
+        return false;
+    }
+    for (uint32_t i = 0U; i < 16UL; ++i) {
+        payload[i] = raw[CAL_PAYLOAD_OFFSET + i];
+    }
+    return true;
 }
 
 bool storage_load_settings(void)
 {
-    const volatile uint8_t *record =
-        (const volatile uint8_t *)(uintptr_t)SETTINGS_RECORD_ADDR;
-    if (load_word(record, 0UL) != SETTINGS_RECORD_MAGIC) {
+    uint8_t raw[RECORD_SIZE];
+    if (!load_record_bytes(raw)) {
         return false;
     }
-    uint32_t version = load_word(record, 4UL);
-    uint32_t payload_len = load_word(record, 8UL);
-    if (version == SETTINGS_RECORD_VERSION && payload_len == SETTINGS_PAYLOAD_SIZE) {
-        uint8_t bytes[12U + SETTINGS_PAYLOAD_SIZE];
-        const uint32_t crc_offset = 12U + SETTINGS_PAYLOAD_SIZE;
-        for (uint32_t i = 0U; i < crc_offset; ++i) {
-            bytes[i] = record[i];
-        }
-        if (crc32_bytes(bytes, crc_offset) != load_word(record, crc_offset)) {
-            return false;
-        }
-        return settings_deserialize(&bytes[12]);
-    }
-    /* Backward-compatible migration from a v23 record (version 1, 4-byte
-     * payload).  Existing buzzer/auto-off/averaging choices survive flashing
-     * v24; new fields start at their factory defaults and are written back in
-     * the current format on the next settings save. */
-    if (version == 1UL && payload_len == 4U) {
-        uint8_t bytes[12U + 4U];
-        for (uint32_t i = 0U; i < sizeof(bytes); ++i) {
-            bytes[i] = record[i];
-        }
-        if (crc32_bytes(bytes, sizeof(bytes)) != load_word(record, 16UL)) {
-            return false;
-        }
-        return settings_deserialize_v1(&bytes[12]);
-    }
-    return false;
+    return settings_deserialize(&raw[SETTINGS_PAYLOAD_OFFSET]);
 }
 
 bool storage_save_all(void)
 {
     if (!g_cal_valid
-        || CAL_SAFE_RECORD_ADDR < 0x08001800UL
-        || CAL_SAFE_PAGE_ADDR + 0x200UL > CAL_PROTECTED_PAGE_ADDR) {
+        || PERSIST_PAGE_ADDR < APP_BASE
+        || PERSIST_PAGE_ADDR + 0x200UL > PERSIST_PAGE_END) {
         return false;
     }
 
@@ -180,67 +212,47 @@ bool storage_save_all(void)
         return false;
     }
 
-    uint32_t cal_words[5];
-    cal_words[0] = CAL_MAGIC;
-    for (uint32_t i = 0UL; i < 4UL; ++i) {
-        uint32_t base = i * 4UL;
-        cal_words[1U + i] = (uint32_t)g_cal_payload[base]
-                          | ((uint32_t)g_cal_payload[base + 1UL] << 8)
-                          | ((uint32_t)g_cal_payload[base + 2UL] << 16)
-                          | ((uint32_t)g_cal_payload[base + 3UL] << 24);
+    uint8_t raw[RECORD_SIZE];
+    for (uint32_t i = 0U; i < RECORD_SIZE; ++i) {
+        raw[i] = 0U;
     }
-
-    uint8_t settings_raw[12U + SETTINGS_PAYLOAD_SIZE];
-    for (uint32_t i = 0U; i < 12U; ++i) {
-        settings_raw[i] = 0U;
-    }
-    for (uint32_t i = 0U; i < 4U; ++i) {
-        settings_raw[i] = (uint8_t)((SETTINGS_RECORD_MAGIC >> (i * 8UL)) & 0xffUL);
-        settings_raw[4U + i] = (uint8_t)((SETTINGS_RECORD_VERSION >> (i * 8UL)) & 0xffUL);
-        settings_raw[8U + i] = (uint8_t)((SETTINGS_PAYLOAD_SIZE >> (i * 8UL)) & 0xffUL);
+    put_word(raw, 0UL, RECORD_MAGIC);
+    put_word(raw, 4UL, RECORD_VERSION);
+    put_word(raw, 8UL, RECORD_PAYLOAD_LEN);
+    for (uint32_t i = 0U; i < 16UL; ++i) {
+        raw[CAL_PAYLOAD_OFFSET + i] = g_cal_payload[i];
     }
     for (uint32_t i = 0U; i < SETTINGS_PAYLOAD_SIZE; ++i) {
-        settings_raw[12U + i] = settings_payload[i];
+        raw[SETTINGS_PAYLOAD_OFFSET + i] = settings_payload[i];
     }
-    const uint32_t crc_len = 12U + SETTINGS_PAYLOAD_SIZE;
-    uint32_t settings_crc = crc32_bytes(settings_raw, crc_len);
-    uint32_t settings_words[SETTINGS_RECORD_WORDS];
-    for (uint32_t w = 0U; w < (uint32_t)SETTINGS_HEADER_WORDS + SETTINGS_PAYLOAD_WORDS; ++w) {
-        settings_words[w] = (uint32_t)settings_raw[w * 4UL]
-                          | ((uint32_t)settings_raw[w * 4UL + 1UL] << 8)
-                          | ((uint32_t)settings_raw[w * 4UL + 2UL] << 16)
-                          | ((uint32_t)settings_raw[w * 4UL + 3UL] << 24);
+    put_word(raw, RECORD_CRC_OFFSET, crc32_bytes(raw, RECORD_CRC_OFFSET));
+
+    uint32_t words[RECORD_WORDS];
+    for (uint32_t w = 0U; w < RECORD_WORDS; ++w) {
+        words[w] = (uint32_t)raw[w * 4UL]
+                 | ((uint32_t)raw[w * 4UL + 1UL] << 8)
+                 | ((uint32_t)raw[w * 4UL + 2UL] << 16)
+                 | ((uint32_t)raw[w * 4UL + 3UL] << 24);
     }
-    settings_words[SETTINGS_HEADER_WORDS + SETTINGS_PAYLOAD_WORDS] = settings_crc;
 
     flash_unlock();
-    if (!flash_erase_safe_page()) {
+    if (!flash_erase_persist_page()) {
         flash_lock();
         return false;
     }
     bool ok = true;
-    for (uint32_t i = 0UL; i < 5UL && ok; ++i) {
-        ok = flash_program_word(CAL_SAFE_RECORD_ADDR + i * 4UL, cal_words[i]);
-    }
-    for (uint32_t i = 0UL; i < SETTINGS_RECORD_WORDS && ok; ++i) {
-        ok = flash_program_word(SETTINGS_RECORD_ADDR + i * 4UL, settings_words[i]);
+    for (uint32_t i = 0UL; i < RECORD_WORDS && ok; ++i) {
+        ok = flash_program_word(PERSIST_PAGE_ADDR + i * 4UL, words[i]);
     }
     flash_lock();
     if (!ok) {
         return false;
     }
 
-    const volatile uint8_t *check_cal =
-        (const volatile uint8_t *)(uintptr_t)CAL_SAFE_RECORD_ADDR;
-    for (uint32_t i = 0UL; i < 5UL; ++i) {
-        if (load_word(check_cal, i * 4UL) != cal_words[i]) {
-            return false;
-        }
-    }
-    const volatile uint8_t *check_settings =
-        (const volatile uint8_t *)(uintptr_t)SETTINGS_RECORD_ADDR;
-    for (uint32_t i = 0UL; i < SETTINGS_RECORD_WORDS; ++i) {
-        if (load_word(check_settings, i * 4UL) != settings_words[i]) {
+    const volatile uint8_t *check =
+        (const volatile uint8_t *)(uintptr_t)PERSIST_PAGE_ADDR;
+    for (uint32_t i = 0UL; i < RECORD_WORDS; ++i) {
+        if (load_word(check, i * 4UL) != words[i]) {
             return false;
         }
     }

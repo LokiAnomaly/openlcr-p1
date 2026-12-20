@@ -63,9 +63,9 @@ static uint8_t g_ir_has_last;
 static uint8_t g_ir_screen;
 
 #if OPENLCR_FEATURE_CAL_REPORT
-/* Optional read-only diagnostic: report whether the persistent calibration
- * record at 0x0800FFD0 has the stock magic 0x4B6E4564 and print its 16
- * payload bytes.  This diagnostic itself never writes flash. */
+/* Optional read-only diagnostic: report whether the persistence record at
+ * 0x0800FE00 has the expected magic and print its 16 calibration payload
+ * bytes. This diagnostic itself never writes flash. */
 static void uart_put_hex8(uint8_t v)
 {
     static const char hex[] = "0123456789ABCDEF";
@@ -76,13 +76,13 @@ static void uart_put_hex8(uint8_t v)
 static void print_calibration_status(void)
 {
     const volatile uint8_t *record =
-        (const volatile uint8_t *)(uintptr_t)CAL_RECORD_ADDR;
+        (const volatile uint8_t *)(uintptr_t)STORAGE_RECORD_ADDR;
     uint32_t magic = (uint32_t)record[0]
                    | ((uint32_t)record[1] << 8)
                    | ((uint32_t)record[2] << 16)
                    | ((uint32_t)record[3] << 24);
     lcr_uart_puts("cal:");
-    lcr_uart_puts((g_cal_valid && magic == CAL_MAGIC) ? "valid" : "invalid");
+    lcr_uart_puts((g_cal_valid && magic == STORAGE_RECORD_MAGIC) ? "valid" : "invalid");
     lcr_uart_puts(" magic=");
     uart_put_hex8((uint8_t)(magic >> 24));
     uart_put_hex8((uint8_t)(magic >> 16));
