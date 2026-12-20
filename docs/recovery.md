@@ -8,13 +8,13 @@ internal debug-pad or SWD work needs a second unit.
 The single standard profile uses the final flash page
 `[0x0800FE00, 0x08010000)` as its persistence page:
 
-- The linker and `firmware/build.py` keep the application below `0x0800FE00`.
+- The linker and `tools/builder.py` keep the application below `0x0800FE00`.
 - Calibration and settings are stored in one CRC-32 protected 48-byte record
   at `0x0800FE00`; the rest of the page stays erased (`0xFF`).
-- `firmware/flash.py` validates image layout and vectors and writes the final
+- `tools/openlcr.py` validates image layout and vectors and writes the final
   persistence packet as `0xFF` before producing or transferring a carrier. The
   official updater overwrites that page on every flash, so calibration runs
-  once after flashing. It does not pin firmware hashes; transfer still
+  once after flashing. OpenLCR images are not hash-pinned; transfer still
   requires `--port` and `--confirm-test-device`.
 
 ## Update protocol and rollback
@@ -25,6 +25,9 @@ The single standard profile uses the final flash page
   [bootloader-protocol.md](bootloader-protocol.md).
 - The Linux helper verifies the CH341 bridge (`1a86:7523`), requires an
   explicit port and confirmation, and never uploads without `--port`.
+- Stock recovery can package or flash the bundled v1.2.0 image unchanged
+  through `tools/openlcr.py package APP_LCR-P1-EN_V1.2.0_261111.bin --output ...`
+  or `tools/openlcr.py flash APP_LCR-P1-EN_V1.2.0_261111.bin --port ... --confirm-test-device`.
 - There is no host read-back or verified CRC exchange in the updater protocol.
   An ACK does not prove flash contents.
 - Keep the stock BIN and a known-good carrier. If a transfer fails, preserve

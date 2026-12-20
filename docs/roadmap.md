@@ -11,9 +11,11 @@
 - **Persistence:** calibration and settings share one 48-byte CRC-32 record
   on the final flash page `0x0800FE00–0x08010000`; the application occupies
   `0x08001800–0x0800FE00`.
-- **Tooling:** `firmware/flash.py` validates image layout/vectors, writes the
-  final persistence page as `0xFF` and performs explicit-port transfers with
-  confirmation; it does not pin firmware hashes.
+- **Tooling:** `tools/openlcr.py` unifies building, inspection, carrier
+  packaging, port discovery and explicit-port transfers with confirmation. It
+  validates OpenLCR image layout/vectors, writes the final persistence page as
+  `0xFF` and does not pin OpenLCR firmware hashes; the stock baseline remains
+  hash-pinned.
 - **Tests:** host logic, build reproducibility, updater framing, packaging and
   measurement-parser tests (`make test`).
 - **Highlights:** responsive manual Continuity/Live-R/Potentiometer modes with

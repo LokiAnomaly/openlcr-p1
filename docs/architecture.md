@@ -31,10 +31,11 @@ The build script enforces `BASE + len(image) <= 0x0800FE00`.
 | `include/system/`, `src/system/` | Vector table/reset startup, freestanding ABI helpers and integer math. |
 | `src/main.c` | Boot sequence, calibration gate, 5 ms tick loop, battery/auto-off, state machine and routing. |
 
-Headers are included by basename across the domain folders; `build.py` adds
-every include directory and discovers sources recursively sorted by basename to
-keep link order deterministic. See [firmware/README.md](../firmware/README.md)
-for details.
+Headers are included by basename across the domain folders;
+`tools/builder.py` adds every include directory and discovers sources
+recursively sorted by basename to keep link order deterministic. See
+[firmware/README.md](../firmware/README.md) for firmware details and
+[tooling.md](tooling.md) for the build/package/flash workflow.
 
 ## Boot and main loop
 

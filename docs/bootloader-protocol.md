@@ -42,10 +42,10 @@ vectors and writes the final persistence page erased (`0xFF`). The CH341 match i
 identifies a bridge driver/vendor family, and interactive confirmation remains
 necessary for the existing stock flash path.
 
-The existing `lcrp1.py` is used directly for offline inspect and dry-run.
-The source is byte-identical to the vendor ZIP. `firmware/flash.py` builds
-the carrier, validates image structure and requires explicit port and
-confirmation for transfers. [Recovery prerequisites](recovery.md)
+`tools/openlcr.py` implements the same framing, inspect/dry-run, packaging
+and explicit transfer flow for both the hash-pinned stock v1.2.0 image and
+OpenLCR images. See [Tooling](tooling.md) and
+[Recovery prerequisites](recovery.md).
 
 ---
 
