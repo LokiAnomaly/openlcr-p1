@@ -196,6 +196,7 @@ v10 fixes this in clean C:
 - **Display:** the bit-banged ST7735 driver asserts PB6 (CS) once during init
   and leaves it low (the display is the only device on those GPIO lines),
   clocks bytes with an unrolled loop and uses single-window writes for lines.
-- **Persistence:** standard builds write only the safe page `0x0800FC00`;
-  the protected stock calibration page `0x0800FE00–0x08010000` is never
-  erased or programmed. See [recovery.md](recovery.md).
+- **Persistence:** standard builds write only the final persistence page
+  `0x0800FE00–0x08010000`, holding one 48-byte CRC-32 protected record for
+  calibration and settings; the rest of the page stays erased. See
+  [recovery.md](recovery.md).

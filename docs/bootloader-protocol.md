@@ -38,7 +38,7 @@ The inspected Windows transfer has no address field, per-block ACK, host
 hash, device read-back or verified CRC/signature exchange. An ACK alone
 does not establish the flash contents or the status of the calibration page.
 The Linux host does not pin firmware hashes; it validates image layout and
-vectors and preserves the protected final packet. The CH341 match in sysfs
+vectors and writes the final persistence page erased (`0xFF`). The CH341 match in sysfs
 identifies a bridge driver/vendor family, and interactive confirmation remains
 necessary for the existing stock flash path.
 
@@ -54,4 +54,5 @@ The calibration-record observation from 2026-12-19 still applies: after a
 whole-image update, the stock record at `0x0800FFD0` reads back as erased
 (`magic=FFFFFFFF`, payload zeros), consistent with final 512-byte page
 padding. Stock responds with its calibration wizard; OpenLCR performs its own
-open-socket calibration and stores the record on its own persistence page.
+open-socket calibration and stores its combined calibration/settings record on
+its own persistence page at `0x0800FE00`.

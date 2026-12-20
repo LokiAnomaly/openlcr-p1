@@ -5,16 +5,16 @@ internal debug-pad or SWD work needs a second unit.
 
 ## Standard build
 
-The single standard profile protects the stock calibration page
-`[0x0800FE00, 0x08010000)`:
+The single standard profile uses the final flash page
+`[0x0800FE00, 0x08010000)` as its persistence page:
 
-- The linker and `firmware/build.py` keep the application below `0x0800FC00`.
-- Custom calibration and settings are stored on the safe page
-  `[0x0800FC00, 0x0800FE00)`, which the official updater overwrites on every
-  flash, so calibration runs once after flashing.
-- `firmware/flash.py` validates image layout and vectors and requires the
-  final protected USB packet to match stock byte for byte before producing or
-  transferring a carrier. It does not pin firmware hashes; transfer still
+- The linker and `firmware/build.py` keep the application below `0x0800FE00`.
+- Calibration and settings are stored in one CRC-32 protected 48-byte record
+  at `0x0800FE00`; the rest of the page stays erased (`0xFF`).
+- `firmware/flash.py` validates image layout and vectors and writes the final
+  persistence packet as `0xFF` before producing or transferring a carrier. The
+  official updater overwrites that page on every flash, so calibration runs
+  once after flashing. It does not pin firmware hashes; transfer still
   requires `--port` and `--confirm-test-device`.
 
 ## Update protocol and rollback
@@ -38,10 +38,11 @@ The single standard profile protects the stock calibration page
   BIN. A unit-specific record cannot be backed up from the update file alone.
 - Whole-image updates write final-block `0xFF` padding over `0x0800FFD0`,
   which explains why stock shows its calibration wizard after an update.
-- OpenLCR implements its own open-socket calibration flow on the safe page
-  and validates ADC scale/timing values before persisting.
-- Preserving calibration across reflashes is not implemented; the official
-  updater resets the safe page on every reflash.
+- OpenLCR does not read the stock record; it implements its own open-socket
+  calibration flow and stores calibration and settings together on its
+  persistence page, validating ADC scale/timing values before persisting.
+- Preserving calibration across reflashes is not implemented; the updater
+  erases the final persistence page on every reflash.
 
 ## Known limitations
 
