@@ -1,8 +1,9 @@
 # Firmware developer guide
 
-This directory contains the OpenLCR-P1 C11 firmware sources, build script and
-packaging/transfer helper. The active firmware lives under [c/](c/)
-(OpenLCR v0.12.0 / build v29).
+This directory contains the OpenLCR-P1 C11 firmware sources and linker script.
+The active firmware lives under [c/](c/) (OpenLCR v0.12.0 / build v29). The
+builder, packager and flasher live in [../tools/](../tools/) and are documented
+in [../docs/tooling.md](../docs/tooling.md).
 
 ## Layout
 
@@ -24,23 +25,26 @@ packaging/transfer helper. The active firmware lives under [c/](c/)
 | `c/src/system/` | Vector table/reset startup, freestanding ABI runtime and integer math. |
 | `c/lang/lang_en.inc` | Data-only English string table. |
 | `c/lcrp1.ld` | Standard Cortex-M0 linker script; hard guard below the persistence page. |
-| `build.py` | Clang + LLD build (no libc/libgcc). `build(directory, build_date=None)` can pin `OPENLCR_BUILD_DATE` for release tests. Sources are discovered recursively and sorted by basename so folder moves do not alter link order or the byte-identical image. |
-| `flash.py` | Validates image layout/vector table, builds the 59,324-byte carrier with the final persistence page erased and performs explicit-port transfers. No port means no upload; no firmware hash allowlist is used. |
+| `../tools/builder.py` | Clang + LLD build backend (no libc/libgcc). `build(directory, build_date=None)` can pin `OPENLCR_BUILD_DATE` for release tests. Sources are discovered recursively and sorted by basename so folder moves do not alter link order or the byte-identical image. |
+| `../tools/flasher.py` | Image validation, update framing, carrier packaging and serial transfer. |
+| `../tools/openlcr.py` | Unified CLI: `build`, `inspect`, `package`, `ports`, `flash`. |
 
 ## Building and testing
 
 ```bash
 make test                 # host logic + build + updater + parser tests
 make build                # builds artifacts/v29/openlcr.bin (standard v29)
+make package              # builds artifacts/v29/openlcr-usb.bin
 
-python3 firmware/flash.py APP_LCR-P1-EN_V1.2.0_261111.bin \
-    artifacts/v29/openlcr.bin --output artifacts/v29/openlcr-usb.bin
+python3 tools/openlcr.py inspect artifacts/v29/openlcr.bin
+python3 tools/openlcr.py package artifacts/v29/openlcr.bin \
+    --output artifacts/v29/openlcr-usb.bin
 ```
 
 The build uses Clang (Xilinx Vivado 2025.2 Clang 16 auto-detected, or
 `OPENLCR_CLANG`) and `ld.lld` (`OPENLCR_LLD`). The image links at
-`0x08001800`; the linker and `build.py` reject any standard image reaching the
-persistence page `0x0800FE00` or changing the vector-table
+`0x08001800`; the linker and `tools/openlcr.py` reject any standard image
+reaching the persistence page `0x0800FE00` or changing the vector-table
 contract. Writable statics must be zero-initialized (`.bss` only); the linker
 asserts that `.data` is empty because the raw binary has no separate RAM load
 segment.
@@ -82,9 +86,10 @@ the `__DATE__` string changes the hash but not the layout or size.
   raise it for the active cycle; manual modes raise it once while active and
   release it on Hold/menu/mode change/low-battery/power-off.
 - **`PF6`:** Zener boost enable is driven low at boot and outside Zener mode.
-- **Transfer confirmation:** `flash.py` accepts any structurally valid image,
-  writes the final persistence page erased (`0xFF`), requires `--confirm-test-device` and
-  validates the CH341 bridge (`1a86:7523`). Never transfer firmware without
+- **Transfer confirmation:** `tools/openlcr.py flash` accepts any structurally
+  valid OpenLCR image, writes the final persistence page erased (`0xFF`),
+  requires `--port` and `--confirm-test-device` and validates the CH341 bridge
+  (`1a86:7523`). Never transfer firmware without
   fresh explicit confirmation and port selection. A v29 standard carrier was
   previously transferred to `/dev/ttyUSB0` with bootloader ACK `ac 55 03 04`;
   this updated build has not been flashed to hardware yet.

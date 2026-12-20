@@ -18,10 +18,11 @@ and experimental DHT11/DHT22 support.
 | Path | Contents |
 | --- | --- |
 | `firmware/c/` | Active C11 firmware organized by domain: `include/` and `src/` contain `board/`, `measure/`, `storage/`, `ui/`, `ir/` and `system/`; plus `lang/` and linker scripts. |
-| `firmware/build.py` | Clang + LLD build script for the single standard profile. |
-| `firmware/flash.py` | Offline carrier packaging and confirmed USB transfer helper. |
 | `firmware/README.md` | Firmware developer guide, configuration, memory map and safety rules. |
-| `lcrp1.py` | Unmodified FNIRSI updater used for USB protocol framing/transfer. |
+| `tools/openlcr.py` | Unified CLI for building, inspecting, packaging, port discovery and flashing. |
+| `tools/builder.py` | Clang + LLD firmware builder backend for the single standard profile. |
+| `tools/flasher.py` | Image validation, FNIRSI update framing, carrier packaging and USB transfer. |
+| `docs/tooling.md` | Tooling guide: commands, requirements, hashes and safety behavior. |
 | `companion/measurements.py` | Parser/CSV exporter for the proposed `OpenLCR/1` serial record format. |
 | `tests/` | Host logic, build-reproducibility, updater, packaging and parser tests. |
 | `docs/` | Architecture, hardware/RE notes, measurement algorithms, recovery, roadmap and companion protocol. |
@@ -37,35 +38,40 @@ for packaging and flash-size tests.
 
 ```bash
 make build       # standard v29 -> artifacts/v29/openlcr.bin
+make package     # build and package artifacts/v29/openlcr-usb.bin
 make test        # host + build + updater + parser tests
 ```
 
-Package the standard image into the 59,324-byte USB carrier (never uploads
-without `--port`):
+The unified tool covers the same steps directly:
 
 ```bash
-python3 firmware/flash.py APP_LCR-P1-EN_V1.2.0_261111.bin \
-    artifacts/v29/openlcr.bin --output artifacts/v29/openlcr-usb.bin
+python3 tools/openlcr.py build
+python3 tools/openlcr.py inspect artifacts/v29/openlcr.bin
+python3 tools/openlcr.py package artifacts/v29/openlcr.bin \
+    --output artifacts/v29/openlcr-usb.bin
+python3 tools/openlcr.py ports
 ```
 
-An explicit transfer additionally requires a serial port and
-`--confirm-test-device`; the helper accepts any structurally valid image,
-writes the final persistence page as erased (`0xFF`) and verifies the CH341
-bridge (`1a86:7523`):
+An explicit transfer requires a serial port and `--confirm-test-device`; the
+tool accepts any structurally valid OpenLCR image, writes the final
+persistence page as erased (`0xFF`) and verifies the CH341 bridge
+(`1a86:7523`):
 
 ```bash
-python3 firmware/flash.py APP_LCR-P1-EN_V1.2.0_261111.bin \
-    artifacts/v29/openlcr.bin --port /dev/ttyUSB0 --confirm-test-device
+python3 tools/openlcr.py flash artifacts/v29/openlcr.bin \
+    --port /dev/ttyUSB0 --confirm-test-device
 ```
 
 Only run this on a confirmed test device after reading
-[docs/recovery.md](docs/recovery.md).
+[docs/recovery.md](docs/recovery.md). See [docs/tooling.md](docs/tooling.md)
+for the full command reference.
 
 ## Documentation
 
 - [Firmware architecture](docs/architecture.md) and
   [memory map](docs/memory-map.md)
 - [Firmware developer guide](firmware/README.md)
+- [Tooling guide](docs/tooling.md)
 - [Recovery and calibration safety](docs/recovery.md)
 - [Hardware pinout](docs/hardware-pinout.md) and
   [MCU identification](docs/mcu-identification.md)
