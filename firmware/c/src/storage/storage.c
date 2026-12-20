@@ -12,20 +12,6 @@
 #include "regs.h"
 #include "settings.h"
 
-#if OPENLCR_FULL_FLASH
-/* The experimental full-flash image may occupy 0x0800FC00-0x08010000, so
- * persistent calibration/settings records cannot be read or written there.
- * Keep settings in RAM only and compile out all flash erase/program code. */
-bool storage_load_settings(void)
-{
-    return false;
-}
-
-bool storage_save_all(void)
-{
-    return false;
-}
-#else
 #define FLASH_CTRL_BASE 0x40022000UL
 #define FLASH_KEY_REG   REG32(FLASH_CTRL_BASE + 0x04UL)
 #define FLASH_SR_REG    REG32(FLASH_CTRL_BASE + 0x0CUL)
@@ -260,4 +246,3 @@ bool storage_save_all(void)
     }
     return true;
 }
-#endif /* OPENLCR_FULL_FLASH */

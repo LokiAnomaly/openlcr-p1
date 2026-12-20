@@ -61,17 +61,6 @@
 #endif
 
 /* --------------------------------------------------------------------------
- * Experimental full-flash profile
- * Reclaims the final 512-byte stock calibration page 0x0800FE00-0x08010000
- * (and the safe storage page below it) as application space.  Persistent
- * calibration/settings flash storage is compiled out for this profile.
- * The standard production build keeps this at 0.
- * -------------------------------------------------------------------------- */
-#ifndef OPENLCR_FULL_FLASH
-#define OPENLCR_FULL_FLASH 0
-#endif
-
-/* --------------------------------------------------------------------------
  * Factory defaults for runtime settings (config/defaults for flash record)
  * -------------------------------------------------------------------------- */
 #define OPENLCR_DEFAULT_BUZZER_ON       1

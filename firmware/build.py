@@ -15,7 +15,6 @@ BASE = 0x08001800
 MSP_TOP = 0x200018C8
 SAFE_CAL_PAGE = 0x0800FC00
 PROTECTED_PAGE = 0x0800FE00
-FULL_FLASH_END = 0x08010000
 VECTOR_WORDS = 48
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -23,7 +22,6 @@ C_DIR = HERE / "c"
 SRC_DIR = C_DIR / "src"
 INCLUDE_DIR = C_DIR / "include"
 LD_SCRIPT = C_DIR / "lcrp1.ld"
-FULL_FLASH_LD_SCRIPT = C_DIR / "lcrp1_full.ld"
 
 
 def _candidate_xilinx():
@@ -32,10 +30,9 @@ def _candidate_xilinx():
     return bin_dir / "clang", bin_dir / "ld.lld", xilinx / "Vivado" / "lib" / "lnx64.o"
 
 
-def find_toolchain(ld_script=None):
+def find_toolchain():
     """Return (clang_path, lld_path, extra_env). Supports env overrides and
     the locally installed Xilinx Clang 16/LLD fallback."""
-    ld_script = Path(ld_script) if ld_script is not None else LD_SCRIPT
     x_clang, x_lld, x_lib = _candidate_xilinx()
     env_clang = os.environ.get("OPENLCR_CLANG")
     env_lld = os.environ.get("OPENLCR_LLD")
@@ -64,8 +61,8 @@ def find_toolchain(ld_script=None):
         raise RuntimeError("Clang not found; set OPENLCR_CLANG or install Clang")
     if lld is None or not lld.is_file():
         raise RuntimeError("ld.lld not found; set OPENLCR_LLD or install LLD")
-    if not ld_script.is_file():
-        raise RuntimeError(f"linker script missing: {ld_script}")
+    if not LD_SCRIPT.is_file():
+        raise RuntimeError(f"linker script missing: {LD_SCRIPT}")
 
     env = os.environ.copy()
     path_parts = [str(clang.parent), str(lld.parent)]
@@ -97,9 +94,8 @@ def src_files():
     return files
 
 
-def build(directory, verbose=False, build_date=None, full_flash=False):
-    ld_script = FULL_FLASH_LD_SCRIPT if full_flash else LD_SCRIPT
-    clang, lld, env = find_toolchain(ld_script)
+def build(directory, verbose=False, build_date=None):
+    clang, lld, env = find_toolchain()
     directory.mkdir(parents=True, exist_ok=True)
     compile_flags = [
         "--target=thumbv6m-none-eabi",
@@ -121,8 +117,6 @@ def build(directory, verbose=False, build_date=None, full_flash=False):
     ]
     if build_date:
         compile_flags.append(f'-DOPENLCR_BUILD_DATE="{build_date}"')
-    if full_flash:
-        compile_flags.append("-DOPENLCR_FULL_FLASH=1")
     link_common = [
         "--target=thumbv6m-none-eabi",
         "-mcpu=cortex-m0",
@@ -130,7 +124,7 @@ def build(directory, verbose=False, build_date=None, full_flash=False):
         "-nostdlib",
         "-fuse-ld=lld",
         f"--ld-path={lld}",
-        f"-Wl,-T,{ld_script}",
+        f"-Wl,-T,{LD_SCRIPT}",
         "-Wl,--gc-sections",
         "-Wl,--build-id=none",
         "-Wl,--fatal-warnings",
@@ -144,7 +138,8 @@ def build(directory, verbose=False, build_date=None, full_flash=False):
         oz_files = {"render.c", "menu.c", "manual.c", "main.c", "i18n.c",
                     "ir.c", "ir_decode.c", "nec_decode.c", "dht.c",
                     "dht_decode.c", "settings.c", "storage.c", "math.c",
-                    "inputs.c", "runtime.c", "ui_assets.c", "inductance_tables.c"}
+                    "inputs.c", "runtime.c", "ui_assets.c", "ui_text.c",
+                    "inductance_tables.c"}
         for source in src_files():
             obj = tmpdir / (source.stem + ".o")
             opt = "-Oz" if source.name in oz_files else "-Os"
@@ -177,10 +172,7 @@ def build(directory, verbose=False, build_date=None, full_flash=False):
         subprocess.run(link_raw, check=True, env=env)
         raw = raw_tmp.read_bytes()
 
-    limit = FULL_FLASH_END if full_flash else SAFE_CAL_PAGE
-    if len(raw) < VECTOR_WORDS * 4 or BASE + len(raw) > limit:
-        if full_flash:
-            raise ValueError("firmware overlaps or leaves no room before full-flash end 0x08010000")
+    if len(raw) < VECTOR_WORDS * 4 or BASE + len(raw) > SAFE_CAL_PAGE:
         raise ValueError("firmware overlaps or leaves no room before safe calibration page")
     vectors = list(struct.unpack_from(f"<{VECTOR_WORDS}I", raw, 0))
     if vectors[0] != MSP_TOP:
@@ -206,10 +198,9 @@ def build(directory, verbose=False, build_date=None, full_flash=False):
 
     raw_path.write_bytes(raw)
     digest = hashlib.sha256(raw).hexdigest()
-    profile = "full-flash experimental " if full_flash else ""
-    print(f"Built OpenLCR firmware ({profile}{len(raw)} bytes at 0x{BASE:08X}, reset 0x{vectors[1]:08X}, SHA-256 {digest})")
+    print(f"Built OpenLCR firmware ({len(raw)} bytes at 0x{BASE:08X}, reset 0x{vectors[1]:08X}, SHA-256 {digest})")
     if verbose:
-        print(f"clang={clang} lld={lld} ld_script={ld_script}")
+        print(f"clang={clang} lld={lld} ld_script={LD_SCRIPT}")
     return raw, elf_path
 
 
@@ -217,13 +208,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, nargs="?", default=None)
     parser.add_argument("--verbose", action="store_true")
-    parser.add_argument("--full-flash", action="store_true",
-                        help="experimental build using 0x08001800-0x08010000 with persistence disabled")
     args = parser.parse_args()
     directory = args.directory
     if directory is None:
-        directory = Path("artifacts/v29-full") if args.full_flash else Path("artifacts/v29")
-    build(directory, verbose=args.verbose, full_flash=args.full_flash)
+        directory = Path("artifacts/v29")
+    build(directory, verbose=args.verbose)
 
 
 if __name__ == "__main__":
