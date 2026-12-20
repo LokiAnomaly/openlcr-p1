@@ -1,0 +1,396 @@
+#include "probe.h"
+#include "adc.h"
+#include "board.h"
+#include "math.h"
+#include "measure.h"
+
+probe_roles_t g_probe_roles;
+
+/* Stock selector code -> physical MCU pin. */
+typedef struct {
+    uint16_t code;
+    uint8_t port; /* 0 = GPIOA, 1 = GPIOB */
+    uint8_t pin;
+} probe_map_t;
+
+static const probe_map_t kProbeMap[] = {
+    {2U,    0U, 1U},  /* sense role 0: PA1 */
+    {8U,    0U, 3U},  /* sense role 1: PA3 */
+    {64U,   0U, 6U},  /* sense role 2: PA6 */
+    {16U,   0U, 4U},  /* drive A role 0: PA4 */
+    {32U,   0U, 5U},  /* drive A role 1: PA5 */
+    {128U,  0U, 7U},  /* drive A role 2: PA7 */
+    {4U,    1U, 2U},  /* drive B role 2: PB2 */
+    {256U,  1U, 1U},  /* drive B role 1: PB1 */
+    {1024U, 1U, 10U}, /* drive B role 0: PB10 */
+};
+
+/* GPIO register blocks in stock logical order (drive A/B/sense). */
+static volatile uint32_t *gpio_moder(uint8_t port)
+{
+    return (port == 0U) ? &GPIOA_MODER : &GPIOB_MODER;
+}
+static volatile uint32_t *gpio_otyper(uint8_t port)
+{
+    return (port == 0U) ? &GPIOA_OTYPER : &GPIOB_OTYPER;
+}
+static volatile uint32_t *gpio_odr(uint8_t port)
+{
+    return (port == 0U) ? &GPIOA_ODR : &GPIOB_ODR;
+}
+static volatile uint32_t *gpio_pupdr(uint8_t port)
+{
+    return (port == 0U) ? &GPIOA_PUPDR : &GPIOB_PUPDR;
+}
+
+/* Selector codes are fixed powers of two; use a direct switch instead of a
+ * linear search because probe_configure/probe_drive run on every sample. */
+static const probe_map_t *probe_lookup(uint16_t code)
+{
+    uint32_t index;
+    switch (code) {
+    case 2U:    index = 0U; break; /* PA1  sense 0 */
+    case 8U:    index = 1U; break; /* PA3  sense 1 */
+    case 64U:   index = 2U; break; /* PA6  sense 2 */
+    case 16U:   index = 3U; break; /* PA4  drive A 0 */
+    case 32U:   index = 4U; break; /* PA5  drive A 1 */
+    case 128U:  index = 5U; break; /* PA7  drive A 2 */
+    case 4U:    index = 6U; break; /* PB2  drive B 2 */
+    case 256U:  index = 7U; break; /* PB1  drive B 1 */
+    case 1024U: index = 8U; break; /* PB10 drive B 0 */
+    default: return 0;
+    }
+    return &kProbeMap[index];
+}
+
+static void pin_set_mode(const probe_map_t *p, uint32_t mode)
+{
+    volatile uint32_t *moder = gpio_moder(p->port);
+    uint32_t shift = (uint32_t)p->pin * 2UL;
+    uint32_t mask = 3UL << shift;
+    *moder = (*moder & ~mask) | ((mode & 3UL) << shift);
+}
+
+static void pin_set_pupd(const probe_map_t *p, uint32_t mode)
+{
+    volatile uint32_t *pupdr = gpio_pupdr(p->port);
+    uint32_t shift = (uint32_t)p->pin * 2UL;
+    uint32_t mask = 3UL << shift;
+    *pupdr = (*pupdr & ~mask) | ((mode & 3UL) << shift);
+}
+
+static void pin_drive_level(const probe_map_t *p, bool high)
+{
+    pin_set_mode(p, 1UL); /* output */
+    *gpio_otyper(p->port) &= ~(1UL << p->pin);
+    if (high) {
+        *gpio_odr(p->port) |= (1UL << p->pin);
+    } else {
+        *gpio_odr(p->port) &= ~(1UL << p->pin);
+    }
+}
+
+static const uint16_t kTableDriveA[3] = {16U, 128U, 4U};    /* 0x0800EE50 */
+static const uint16_t kTableDriveB[3] = {32U, 256U, 1024U}; /* 0x0800EE5C */
+static const uint16_t kTableSense[3]  = {2U, 8U, 64U};      /* 0x0800EE68 */
+
+void configure_probe_roles(uint8_t r0, uint8_t r1, uint8_t r2)
+{
+    g_probe_roles.role_r2 = r2;
+    g_probe_roles.role_r1 = r1;
+    g_probe_roles.role_r0 = r0;
+
+    g_probe_roles.pins[PR_DRIVE_A_R2] = kTableDriveA[r2];
+    g_probe_roles.pins[PR_DRIVE_A_R1] = kTableDriveA[r1];
+    g_probe_roles.pins[PR_DRIVE_A_R0] = kTableDriveA[r0];
+    g_probe_roles.pins[PR_DRIVE_B_R2] = kTableDriveB[r2];
+    g_probe_roles.pins[PR_DRIVE_B_R1] = kTableDriveB[r1];
+    g_probe_roles.pins[PR_DRIVE_B_R0] = kTableDriveB[r0];
+    g_probe_roles.pins[PR_SENSE_R2]   = kTableSense[r2];
+    g_probe_roles.pins[PR_SENSE_R1]   = kTableSense[r1];
+    g_probe_roles.pins[PR_SENSE_R0]   = kTableSense[r0];
+}
+
+static void configure_pin_code(uint16_t code, uint32_t mode)
+{
+    const probe_map_t *p = probe_lookup(code);
+    if (p != 0) {
+        pin_set_mode(p, mode);
+    }
+}
+
+void probe_configure(uint16_t code)
+{
+    /* Aggregate selectors used throughout the stock acquisition code. */
+    if (code == 0x1000U) {
+        static const uint16_t all[] = {2, 8, 64, 16, 32, 128, 4, 256, 1024};
+        for (uint32_t i = 0; i < sizeof(all) / sizeof(all[0]); ++i) {
+            configure_pin_code(all[i], 3UL);
+        }
+        return;
+    }
+    if (code == 0x0800U) {
+        static const uint16_t drive[] = {16, 32, 128, 4, 256, 1024};
+        for (uint32_t i = 0; i < sizeof(drive) / sizeof(drive[0]); ++i) {
+            configure_pin_code(drive[i], 3UL);
+        }
+        return;
+    }
+    if (code == 0x0200U) {
+        static const uint16_t sense[] = {2, 8, 64};
+        for (uint32_t i = 0; i < sizeof(sense) / sizeof(sense[0]); ++i) {
+            configure_pin_code(sense[i], 3UL);
+        }
+        return;
+    }
+    if (code == 100U) {
+        static const uint16_t drive[] = {16, 32, 128, 4, 256, 1024};
+        for (uint32_t i = 0; i < sizeof(drive) / sizeof(drive[0]); ++i) {
+            configure_pin_code(drive[i], 2UL);
+        }
+        return;
+    }
+    configure_pin_code(code, 3UL);
+}
+
+void probe_configure_input(uint16_t code)
+{
+    configure_pin_code(code, 0UL);
+}
+
+/* Input helpers for non-measurement bit-banged use (e.g. DHT sensor). */
+void probe_configure_input_pullup(uint16_t code)
+{
+    const probe_map_t *p = probe_lookup(code);
+    if (p != 0) {
+        pin_set_mode(p, 0UL);
+        pin_set_pupd(p, 1UL); /* 01 = pull-up */
+    }
+}
+
+void probe_configure_input_float(uint16_t code)
+{
+    const probe_map_t *p = probe_lookup(code);
+    if (p != 0) {
+        pin_set_mode(p, 0UL);
+        pin_set_pupd(p, 0UL); /* 00 = no pull */
+    }
+}
+
+void probe_drive(uint16_t code, bool high)
+{
+    if (code == 0x0200U) {
+        static const uint16_t sense[] = {2, 8, 64};
+        for (uint32_t i = 0; i < sizeof(sense) / sizeof(sense[0]); ++i) {
+            const probe_map_t *p = probe_lookup(sense[i]);
+            if (p != 0) {
+                pin_drive_level(p, high);
+            }
+        }
+        return;
+    }
+    if (code == 0x0800U) {
+        static const uint16_t drive[] = {16, 32, 128, 4, 256, 1024};
+        for (uint32_t i = 0; i < sizeof(drive) / sizeof(drive[0]); ++i) {
+            const probe_map_t *p = probe_lookup(drive[i]);
+            if (p != 0) {
+                pin_drive_level(p, high);
+            }
+        }
+        return;
+    }
+    if (code == 0x1000U) {
+        static const uint16_t all[] = {2, 8, 64, 16, 32, 128, 4, 256, 1024};
+        for (uint32_t i = 0; i < sizeof(all) / sizeof(all[0]); ++i) {
+            const probe_map_t *p = probe_lookup(all[i]);
+            if (p != 0) {
+                pin_drive_level(p, high);
+            }
+        }
+        return;
+    }
+    const probe_map_t *p = probe_lookup(code);
+    if (p != 0) {
+        pin_drive_level(p, high);
+    }
+}
+
+void drive_probe_and_settle(uint16_t code, uint32_t delay_ms)
+{
+    probe_drive(code, true);
+    lcr_delay_ms(delay_ms);
+    probe_configure(0x0800U);
+}
+
+uint16_t sample_probe_adc(uint16_t code, uint8_t delay_selector)
+{
+    if (delay_selector > 5U) {
+        /* Stock: nonzero selector subtracts 5 and waits that many ms.
+         * Selectors in use are 5/10/20/25; saturate below 5 defensively. */
+        lcr_delay_ms((uint32_t)(uint8_t)(delay_selector - 5U));
+    }
+
+    /* Stock 0x08006604 clears bit 0 of ADC+0x54 before configuring channel. */
+    ADC_STS2 &= ~1UL;
+
+    uint8_t channel = 0U;
+    if (code == 2U) {
+        channel = 1U;
+    } else if (code == 8U) {
+        channel = 3U;
+    } else if (code == 64U) {
+        channel = 6U;
+    }
+
+    adc_configure_channel(channel, 1U, 13U);
+    (void)adc_convert_once(); /* discard first conversion */
+    lcr_delay_ms(5);
+
+    uint32_t sum = 0;
+    uint8_t count = g_measure.sample_count;
+    if (count == 0U) {
+        count = 1U;
+    }
+    for (uint8_t i = 0; i < count; ++i) {
+        sum += adc_convert_once();
+    }
+    uint32_t average = udiv32(sum, count);
+    uint32_t product = average * (uint32_t)adc_get_scale();
+    return (uint16_t)((product >> 12) & 0xffffUL);
+}
+
+uint16_t probe_sample_adc_fast(uint16_t code, uint8_t count)
+{
+    uint8_t channel;
+    if (code == 2U) {
+        channel = 1U;
+    } else if (code == 8U) {
+        channel = 3U;
+    } else if (code == 64U) {
+        channel = 6U;
+    } else {
+        return 0U;
+    }
+    return adc_average_scaled(channel, 13U, (count == 0U) ? 1U : count);
+}
+
+/* Discharge the probes and detect an externally powered component/battery.
+ * Ported from stock 0x08002D4C. When the three sense nodes stay above the
+ * low threshold for the full 500-sample window, a battery/external-voltage
+ * class (9) is reported with source index, polarity and dominant value.
+ */
+void discharge_and_check_probes(void)
+{
+    if (g_measure.class_id == (uint8_t)CLS_BATTERY) {
+        return;
+    }
+
+    uint16_t attempts = 0;
+    for (;;) {
+        probe_configure(0x1000U);
+        probe_drive(0x0800U, false);
+
+        uint16_t a = sample_probe_adc(2U, 0U);
+        uint16_t b = sample_probe_adc(8U, 0U);
+        uint16_t c = sample_probe_adc(64U, 0U);
+
+        if (a < 4U && b < 4U && c < 4U) {
+            probe_configure(0x0200U);
+            probe_configure(0x0800U);
+        }
+        if (a < 1000U) {
+            probe_drive(2U, false);
+        }
+        if (b < 1000U) {
+            probe_drive(8U, false);
+        }
+        if (c < 1000U) {
+            probe_drive(64U, false);
+        }
+
+        uint16_t count = 0U;
+        uint16_t d = 0U, e = 0U, f = 0U;
+        for (;;) {
+            d = sample_probe_adc(2U, 20U);
+            e = sample_probe_adc(8U, 0U);
+            f = sample_probe_adc(64U, 0U);
+
+            if (d < 1300U) {
+                probe_drive(2U, false);
+            }
+            if (e < 1300U) {
+                probe_drive(8U, false);
+            }
+            if (f < 1300U) {
+                probe_drive(64U, false);
+            }
+            if (d < 6U && e < 6U && f < 6U) {
+                break;
+            }
+            ++count;
+            if (count >= 500U) {
+                break;
+            }
+        }
+
+        if (count == 500U) {
+            break;
+        }
+
+        /* Stock waits count milliseconds before retrying the discharge. */
+        for (uint16_t i = 0U; i < count; ++i) {
+            lcr_delay_ms(1U);
+        }
+        ++attempts;
+        if (attempts >= 10U) {
+            probe_configure(0x1000U);
+            return;
+        }
+    }
+
+    /* External voltage/battery detection path. */
+    uint16_t v1 = sample_probe_adc(2U, 20U);
+    uint16_t v2 = sample_probe_adc(8U, 0U);
+    uint16_t v3 = sample_probe_adc(64U, 0U);
+
+    uint8_t source = g_measure.battery_source;
+    uint16_t best = g_measure.battery_value;
+    bool have_source = true;
+    if (v1 > v2 && v1 > v3) {
+        best = v1;
+        source = 0U;
+    } else if (v2 > v1 && v2 > v3) {
+        best = v2;
+        source = 1U;
+    } else if (v3 > v1 && v3 > v2) {
+        best = v3;
+        source = 2U;
+    } else {
+        have_source = false;
+    }
+    if (have_source) {
+        g_measure.battery_source = source;
+        g_measure.battery_value = best;
+    }
+
+    probe_drive(0x0800U, true);
+    uint16_t v1b = sample_probe_adc(2U, 20U);
+    uint16_t v2b = sample_probe_adc(8U, 0U);
+    uint16_t v3b = sample_probe_adc(64U, 0U);
+    probe_configure(0x0800U);
+
+    switch (source) {
+    case 0U:
+        g_measure.battery_polarity = (v2b > v3b) ? 1U : 2U;
+        break;
+    case 1U:
+        g_measure.battery_polarity = (v1b > v3b) ? 0U : 2U;
+        break;
+    case 2U:
+        g_measure.battery_polarity = (v1b > v2b) ? 0U : 1U;
+        break;
+    default:
+        break;
+    }
+    g_measure.class_id = (uint8_t)CLS_BATTERY;
+}

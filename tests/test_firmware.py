@@ -1,0 +1,571 @@
+import hashlib
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from firmware import build, flash
+import lcrp1
+
+ROOT = Path(__file__).resolve().parents[1]
+C_DIR = ROOT / "firmware" / "c"
+SRC_DIR = C_DIR / "src"
+INCLUDE_DIR = C_DIR / "include"
+
+
+def src(name):
+    return next(SRC_DIR.rglob(name))
+
+
+def header(name):
+    return next(INCLUDE_DIR.rglob(name))
+
+
+def include_flags():
+    dirs = [INCLUDE_DIR, *sorted(p for p in INCLUDE_DIR.rglob("*") if p.is_dir())]
+    return [f"-I{d}" for d in dirs]
+
+
+CALIBRATION_PAGE_START = 0x0800FE00
+LCD_V29_SHA256 = "d366076c97fc15290e2d4cdb258076090e63106caa78865ba60731f9532800e5"
+LCD_V29_SIZE = 58222
+LCD_V29_USB_SHA256 = "3890d9563f83568661365342befacd05943799126732de72224cb439283120be"
+LCD_V29_FULL_SHA256 = "8871397808db452ae5a53cbe7d582cf32a108b655b32bd8cc8856d8e8ec4f86c"
+LCD_V29_FULL_SIZE = 56906
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def _toolchain_available():
+    try:
+        build.find_toolchain()
+        return True
+    except RuntimeError:
+        return False
+
+
+class CLogicHostTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("gcc"), "host gcc required for C logic test")
+    def test_nec_decoder_i18n_settings_math_host_tests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "test_c_core"
+            cmd = [
+                "gcc", "-std=c11", "-Wall", "-Wextra", "-Werror",
+                *include_flags(),
+                str(ROOT / "tests" / "c" / "test_c_core.c"),
+                str(src("nec_decode.c")),
+                str(src("ir_decode.c")),
+                str(src("i18n.c")),
+                str(src("math.c")),
+                str(src("settings.c")),
+                str(src("dht_decode.c")),
+                "-o", str(exe),
+            ]
+            subprocess.run(cmd, check=True, capture_output=True, text=True)
+            result = subprocess.run([str(exe)], check=True, capture_output=True, text=True)
+            self.assertIn("all C core tests passed", result.stdout)
+
+
+@unittest.skipUnless(_toolchain_available(), "Clang/LLD ARM toolchain required")
+class CFirmwareBuildTests(unittest.TestCase):
+    def test_v29_experimental_full_flash_build_and_offline_packaging(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            out_dir = tmpdir / "v29-full"
+            raw, _ = build.build(out_dir, build_date="Dec 20 2026", full_flash=True)
+            self.assertEqual(len(raw), LCD_V29_FULL_SIZE)
+            self.assertEqual(sha256(raw), LCD_V29_FULL_SHA256)
+            self.assertIn(LCD_V29_FULL_SHA256, flash.FULL_FLASH_SHA256)
+            self.assertLessEqual(build.BASE + len(raw), build.FULL_FLASH_END)
+            self.assertIn("LENGTH = 0x0000E800", (ROOT / "firmware" / "c" / "lcrp1_full.ld").read_text())
+            config = header("config.h").read_text()
+            self.assertIn("#define OPENLCR_FULL_FLASH 0", config)
+            storage = src("storage.c").read_text()
+            self.assertIn("#if OPENLCR_FULL_FLASH", storage)
+            self.assertIn("bool storage_save_all(void)\n{\n    return false;\n}", storage)
+            calibration = src("calibration.c").read_text()
+            self.assertIn("#if !OPENLCR_FULL_FLASH", calibration)
+            self.assertIn("bool calibration_load_read_only(void)\n{\n    /* Full-flash images own", calibration)
+            makefile = (ROOT / "Makefile").read_text()
+            self.assertIn("full-flash", makefile)
+            self.assertIn("--full-flash", makefile)
+            stock = ROOT / "APP_LCR-P1-EN_V1.2.0_261111.bin"
+            if stock.is_file():
+                usb = tmpdir / "full-usb.bin"
+                result = subprocess.run([
+                    sys.executable, str(ROOT / "firmware" / "flash.py"),
+                    str(stock), str(out_dir / "openlcr.bin"),
+                    "--full-flash", "--output", str(usb),
+                ], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("No upload performed", result.stdout)
+                self.assertTrue(usb.is_file())
+                blocked = subprocess.run([
+                    sys.executable, str(ROOT / "firmware" / "flash.py"),
+                    str(stock), str(out_dir / "openlcr.bin"),
+                    "--full-flash", "--port", "/dev/ttyUSB0",
+                ], capture_output=True, text=True)
+                self.assertEqual(blocked.returncode, 2)
+                self.assertIn("confirmation", blocked.stderr)
+
+    def test_v29_full_c_build_reproduces_reviewed_hash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "v29"
+            raw, elf_path = build.build(out_dir, build_date="Dec 20 2026")
+            elf = elf_path.read_bytes()
+            self.assertEqual(len(raw), LCD_V29_SIZE)
+            self.assertEqual(sha256(raw), LCD_V29_SHA256)
+            self.assertIn(b"OpenLCR v0.12.0", raw)
+            self.assertNotIn(b"Stock UI", raw)
+            self.assertIn(b"Created by", raw)
+            self.assertIn(b"Lefteris Garyfalakis", raw)
+            self.assertIn(b"GitHub: @lefterisgar", raw)
+            self.assertIn(b"Built:", raw)
+            self.assertIn(b"Dec 20 2026", raw)
+            for item in (b"NPN Transistor", b"PNP Transistor", b"JFET", b"MOSFET",
+                         b"IGBT", b"N-channel", b"P-channel", b"Dual Diode",
+                         b"Dual Resistors", b"Thyristor SCR", b"Thyristor TRIAC",
+                         b"Measuring...", b"Power off in"):
+                self.assertIn(item, raw)
+            for old in (b"Field-Effect", b"Tube(", b"JEFT", b"Transistor(NPN)",
+                        b"Thyristor(one way)", b"Two diode", b"Two Resistance",
+                        b"Test-In-Process", b"Please pull out", b"short connector",
+                        b"s power off in", b"Backlight", b"Continuity thresh",
+                        b"Not available yet", b"Waiting..."):
+                self.assertNotIn(old, raw)
+            for item in (b"Tools", b"Test mode", b"Averaging", b"Continuity",
+                         b"Buzzer", b"Auto-off", b"Calibration",
+                         b"Diagnostics", b"Restore defaults", b"About",
+                         b"TEST:OK ZENER:Next", b"TEST:OK ZENER:Back",
+                         b"TEST:Recal ZENER:Back", b"Reset all settings?",
+                         b"TEST:Yes ZENER:No", b"Scale:", b"T21:", b"T20:",
+                         b"T10:", b"1x", b"2x", b"4x", b"30s", b"60s", b"120s",
+                         b"Off", b"On", b"Built:"):
+                self.assertIn(item, raw)
+            for item in (b"IR Info", b"Protocol:", b"Bits:", b"Frames:", b"Errors:",
+                         b"Lead us:", b"Bit us:", b"NEC", b"NEC Repeat", b"Samsung",
+                         b"Sony 12", b"Sony 15", b"Sony 20", b"RC5", b"RC6",
+                         b"IR History", b"Repeat frame", b"No frame yet",
+                         b"Decode failed", b"MODE: Next"):
+                self.assertIn(item, raw)
+            for item in (b"Live R", b"Pot", b"DHT11", b"DHT22", b"5 OHM",
+                         b"10 OHM", b"50 OHM", b"100 OHM", b"HOLD", b"LIVE",
+                         b"TEST: Hold/Resume", b"OPEN", b"CONTINUITY",
+                         b"Thresh:", b"Total:", b"Pos:",
+                         b"Humidity:", b"Temp:", b"Detecting pinout...",
+                         b"No response", b"Checksum err", b"TEST: Recheck",
+                         b"Sensors", b"Potentiometer", b"DHT Info", b"Pot Info",
+                         b"ZENER:Back", b"TEST:Hold ZENER:Info",
+                         b"TEST:Set ZENER:Next", b"Track:", b"Span:",
+                         b"Frames/Err:", b"Capacitor", b"Resistor"):
+                self.assertIn(item, raw)
+            self.assertIn(b"OHM", raw)
+            self.assertIn(b"KOHM", raw)
+            self.assertIn(b"MOHM", raw)
+            self.assertIn(b"Calibration page", raw)
+            self.assertIn(b"Remove all parts", raw)
+            self.assertIn(b"Calibration done", raw)
+            self.assertIn(b"Low power", raw)
+            self.assertLessEqual(build.BASE + len(raw), build.SAFE_CAL_PAGE)
+            self.assertNotIn(b"Check Pin", raw)
+            self.assertNotIn(b"cal:valid", raw)
+            self.assertLessEqual(build.BASE + len(raw), CALIBRATION_PAGE_START)
+
+            vectors = list(struct.unpack_from("<48I", raw, 0))
+            self.assertEqual(vectors[0], build.MSP_TOP)
+            self.assertEqual(vectors[1] & 1, 1)
+            for slot, vector in enumerate(vectors):
+                if slot == 0:
+                    continue
+                self.assertNotEqual(vector, 0)
+                self.assertEqual(vector & 1, 1)
+                self.assertGreaterEqual(vector & ~1, build.BASE + 48 * 4)
+                self.assertLess(vector & ~1, build.BASE + len(raw))
+
+            self.assertTrue(elf.startswith(b"\x7fELF\x01\x01\x01"))
+            e_type, e_machine, _, e_entry = struct.unpack_from("<HHII", elf, 16)
+            self.assertEqual((e_type, e_machine, e_entry), (2, 40, vectors[1]))
+
+    def test_v29_configuration_i18n_ir_and_settings(self):
+        config = header("config.h").read_text()
+        i18n_c = src("i18n.c").read_text()
+        lang = (ROOT / "firmware" / "c" / "lang" / "lang_en.inc").read_text()
+        menu = src("menu.c").read_text()
+        main = src("main.c").read_text()
+        render = src("render.c").read_text()
+        ir_c = src("ir.c").read_text()
+        decode_c = src("ir_decode.c").read_text()
+        settings = src("settings.c").read_text()
+        storage = src("storage.c").read_text()
+        self.assertIn('OPENLCR_VERSION          "0.12.0"', config)
+        self.assertIn("#define OPENLCR_BUILD_DATE       __DATE__", config)
+        self.assertNotIn("OPENLCR_STOCK_BASELINE", config)
+        self.assertIn("../../lang/lang_en.inc", i18n_c)
+        self.assertIn("LCR_TR", header("i18n.h").read_text())
+        self.assertNotIn("static ", lang)
+        self.assertNotIn("const char", lang)
+        self.assertNotIn("i18n_", lang)
+        self.assertNotIn("Backlight", lang)
+        self.assertNotIn("STR_PLACEHOLDER", lang)
+        self.assertIn('[STR_MENU_HINT] = "TEST:OK ZENER:Next"', lang)
+        self.assertIn('[STR_DETAIL_HINT] = "TEST:OK ZENER:Back"', lang)
+        self.assertIn('[STR_CAL_HINT] = "TEST:Recal ZENER:Back"', lang)
+        self.assertIn('[STR_HINT_NO_YES] = "TEST:Yes ZENER:No"', lang)
+        self.assertIn('[STR_IR_DECODE_FAILED] = "Decode failed"', lang)
+        self.assertIn('[STR_IR_RC6] = "RC6"', lang)
+        self.assertIn('[STR_IR_HISTORY] = "IR History"', lang)
+        self.assertIn('[STR_MANUAL_HINT] = "TEST: Hold/Resume"', lang)
+        self.assertIn('[STR_DHT_DETECTING] = "Detecting pinout...",', lang)
+        self.assertIn('[STR_TEST_DHT] = "DHT",', lang)
+        self.assertIn('[STR_DHT_RECHECK_HINT] = "TEST: Recheck",', lang)
+        self.assertIn('[STR_MENU_SENSORS] = "Sensors",', lang)
+        self.assertIn('[STR_HOLD_INFO_HINT] = "TEST:Hold ZENER:Info",', lang)
+        self.assertIn('[STR_CAPACITANCE] = "Capacitor",', lang)
+        self.assertIn('[STR_RESISTANCE] = "Resistor",', lang)
+        self.assertNotIn('[STR_DHT_PINOUT]', lang)
+        self.assertNotIn('[STR_DHT_WAIT]', lang)
+        self.assertIn("format_iso_date", menu)
+        # IR: tolerant NEC, preserved info, RC6 + history, multi-page MODE cycling.
+        self.assertIn("#define IR_MAX_INTERVALS 160U", header("ir_decode.h").read_text())
+        self.assertIn("decode_nec_tolerant", decode_c)
+        self.assertIn("decode_rc6", decode_c)
+        self.assertIn("IR_PROTO_RC6", header("ir_decode.h").read_text())
+        self.assertIn("in_range(lead_mark, 7500U, 10500U)", decode_c)
+        self.assertIn("for (uint32_t bit = 0U; bit < 8U; ++bit)", decode_c)
+        self.assertIn("if (ok) {", ir_c)
+        self.assertLess(ir_c.index("if (ok) {"), ir_c.index("g_info.protocol = decoded.protocol"))
+        self.assertIn("g_info.errors++;", ir_c)
+        self.assertIn("ir_get_history", ir_c + header("ir.h").read_text())
+        self.assertIn("ui_draw_ir_history", main + render)
+        self.assertIn("info->have == 0U", render)
+        self.assertIn("STR_IR_DECODE_FAILED", render)
+        self.assertIn("ir_protocol_text_id", render)
+        self.assertIn("STR_IR_NEC_REPEAT", render)
+        self.assertIn("STR_IR_REPEAT_FRAME", render)
+        self.assertIn("STR_IR_HISTORY", render)
+        self.assertIn("ir_advance_screen", main)
+        self.assertIn("IR_SCREEN_HISTORY", main)
+        self.assertIn("lcr_beep_schedule(30U)", main)
+        self.assertIn("decoded.repeat == 0U && settings_const()->buzzer_on != 0U", main)
+        self.assertIn("g_menu_switch_state = input_ir_switch_high() ? 1U : 0U;", main)
+        self.assertIn("(input_ir_switch_high() ? 1U : 0U) != g_menu_switch_state", main)
+        self.assertIn("bool suspend_auto_off = input_ir_switch_high();", main)
+        # Settings v2 (8-byte payload) with v23 v1 migration.
+        self.assertIn("SETTINGS_PAYLOAD_SIZE 8U", header("settings.h").read_text())
+        self.assertIn("settings_deserialize_v1", settings + storage)
+        self.assertIn("SETTINGS_RECORD_VERSION 2UL", storage)
+        self.assertIn("payload_len == 4U", storage)
+        self.assertIn("uint32_t payload_len = load_word(record, 8UL);", storage)
+        self.assertIn("settings_step_test_mode", settings)
+        self.assertIn("settings_step_continuity", settings)
+        self.assertIn("settings_continuity_ohms", settings)
+
+    def test_v29_manual_dht_and_menu_controls(self):
+        menu = src("menu.c").read_text()
+        menu_h = header("menu.h").read_text()
+        main = src("main.c").read_text()
+        render = src("render.c").read_text()
+        lcd = src("lcd.c").read_text()
+        board = src("board.c").read_text()
+        regs = header("regs.h").read_text()
+        measure = src("measure.c").read_text()
+        extra = src("measure_extra.c").read_text()
+        settings = src("settings.c").read_text()
+        storage = src("storage.c").read_text()
+        manual = src("manual.c").read_text()
+        dht = src("dht.c").read_text()
+        for item in ("STR_MENU_SENSORS", "STR_MENU_TEST_MODE", "STR_MENU_AVERAGING", "STR_MENU_CONT_THRESH",
+                     "STR_MENU_BUZZER", "STR_MENU_AUTO_OFF", "STR_MENU_CALIBRATION",
+                     "STR_MENU_DIAGNOSTICS", "STR_MENU_DEFAULTS", "STR_MENU_ABOUT",
+                     "STR_CAL_HINT", "STR_CONFIRM_RESET",
+                     "STR_DIAG_SCALE", "STR_ABOUT_AUTHOR", "STR_ABOUT_GITHUB",
+                     "STR_ABOUT_BUILT", "STR_TEST_CONT", "STR_TEST_LIVER",
+                     "STR_TEST_POT", "STR_TEST_DHT", "STR_POT_TITLE",
+                     "STR_CONT_5", "STR_CONT_10", "STR_CONT_50", "STR_CONT_100"):
+            self.assertIn(item, menu)
+        self.assertNotIn("STR_PLACEHOLDER", menu)
+        self.assertNotIn("draw_placeholder", menu)
+        for fn in ("settings_step_averaging", "settings_toggle_buzzer",
+                   "settings_step_auto_off", "settings_step_test_mode",
+                   "settings_step_continuity", "settings_reset_defaults",
+                   "storage_save_all", "MENU_RESULT_RECALIBRATE", "draw_page_rows",
+                   "format_iso_date", "menu_tick_5ms", "g_nav_repeat",
+                   "draw_battery_icon", "SCREEN_SENSORS", "draw_sensors_detail"):
+            self.assertIn(fn, menu + menu_h)
+        # Manual modes: state, hold, averaging, relay control, DHT pins/timing.
+        for fn in ("manual_mode_selected", "manual_service", "manual_toggle_hold",
+                   "manual_stop", "manual_request_redraw", "parse_pairs",
+                   "accumulate_sample", "service_dht", "frontend_enable",
+                   "frontend_release", "manual_handle_mode_short",
+                   "pot_screen_update", "pot_info_screen_update",
+                   "resistance_screen_update", "dht_info_screen_update"):
+            self.assertIn(fn, manual + header("manual.h").read_text())
+        self.assertIn("dht_power_on", manual + dht)
+        self.assertIn("dht_power_off", manual + dht)
+        self.assertIn("dht_read", manual + dht)
+        self.assertIn("dht_elapsed", dht)
+        # DHT pinout autodetection: all six VDD/DATA/GND permutations, cached
+        # last mapping first, off delay between candidates, detected pin line.
+        self.assertIn("DHT_PINOUT_CANDIDATES 6U", header("dht.h").read_text())
+        self.assertIn("dht_pinout_candidate", dht)
+        for mapping in ("{0U, 1U, 2U}", "{1U, 2U, 0U}", "{2U, 1U, 0U}",
+                        "{0U, 2U, 1U}", "{1U, 0U, 2U}", "{2U, 0U, 1U}"):
+            self.assertIn(mapping, dht)
+        self.assertIn("kDriveA[3]", dht)
+        self.assertIn("kDriveB[3]", dht)
+        self.assertIn("kSense[3]", dht)
+        self.assertIn("kSenseMask[3]", dht)
+        self.assertIn("dht_step_mapping", manual)
+        self.assertIn("dht_begin_detection", manual)
+        self.assertIn("dht_power_candidate", manual)
+        self.assertIn("g_dht_last_valid", manual)
+        self.assertIn("g_dht_off_pending", manual)
+        self.assertIn("DHT_OFF_TICKS", manual)
+        self.assertIn("#define DHT_RETRY_TICKS", manual)
+        self.assertIn("g_dht_candidate_tries", manual)
+        self.assertIn("DHT_DETECTING_STATUS", manual)
+        self.assertIn("STR_DHT_DETECTING", manual)
+        # v27: automatic DHT11/DHT22 type detection + single menu mode +
+        # sensor/pinout graphic backdrop + partial value-only refreshes.
+        lang = (ROOT / "firmware" / "c" / "lang" / "lang_en.inc").read_text()
+        self.assertIn('[STR_TEST_DHT] = "DHT"', lang)
+        settings_h = header("settings.h").read_text()
+        settings_c = src("settings.c").read_text()
+        self.assertIn("SETTINGS_TEST_DHT = 4", settings_h)
+        self.assertNotIn("SETTINGS_TEST_DHT22", settings_h)
+        self.assertIn("candidate.test_mode == 5U", settings_c)
+        self.assertNotIn("STR_TEST_DHT22", menu)
+        self.assertIn("dht_screen_update", manual)
+        self.assertIn("dht_update_values", manual)
+        self.assertIn("g_dht_drawn_hum", manual)
+        self.assertIn("text_same", manual)
+        self.assertIn("ui_draw_dht_background", manual + render)
+        self.assertIn("dht_detect_type", manual)
+        self.assertIn("dht_humidity_tenths", manual)
+        self.assertIn("dht_temperature_tenths", manual)
+        self.assertIn("lcr_lcd_fill_rect(64U, 80U, 64U, 12U, MANUAL_BG);", manual)
+        self.assertIn("lcr_lcd_fill_rect(64U, 95U, 64U, 12U, MANUAL_BG);", manual)
+        self.assertNotIn("STR_DHT_PINOUT", manual + render)
+        self.assertIn("kPadX[3]", render)
+        self.assertIn("ui_draw_dht_background", render)
+        self.assertIn("STR_TEST_DHT11", render)
+        self.assertIn("STR_TEST_DHT22", render)
+        # v28: realistic DHT housing, white DHT22 / blue DHT11, adaptive DHT11
+        # timing/start and TEST: Recheck action when no sensor is found.
+        self.assertIn("body = FG_WHITE;", render)
+        self.assertIn("body = PAD_MID_BLUE;", render)
+        self.assertIn("title_fg = PAD_MID_BLUE;", render)
+        self.assertIn("fill_rounded_rect(60U, 21U, 68U, 26U, 2U, BG_BLACK);", render)
+        self.assertIn("fill_rounded_rect(62U, 22U, 66U, 25U, 1U, body);", render)
+        self.assertIn("for (uint8_t row = 0U; row < 4U; ++row)", render)
+        self.assertIn("lcr_delay_ms(20U);", dht)
+        self.assertIn("g_bit_widths[40]", dht)
+        self.assertIn("bool spread", dht)
+        self.assertIn("threshold", dht)
+        self.assertIn("STR_DHT_RECHECK_HINT", manual)
+        self.assertIn("g_dht_status == (uint8_t)DHT_TIMEOUT", manual)
+        self.assertIn("g_dht_drawn_recheck", manual)
+        self.assertIn("recheck_code", manual)
+        dht_dec_h = header("dht_decode.h").read_text()
+        dht_dec_c = src("dht_decode.c").read_text()
+        self.assertIn("DHT_TYPE_DHT11", dht_dec_h)
+        self.assertIn("DHT_TYPE_DHT22", dht_dec_h)
+        self.assertIn("dht_detect_type", dht_dec_c)
+        self.assertIn("h22 <= 1000U && t22 <= 800U", dht_dec_c)
+        self.assertIn("bytes[0] >= 4U && bytes[0] <= 100U", dht_dec_c)
+        # v26 power/start-strength and DATA pull-up fixes.
+        self.assertIn("probe_drive(kDriveA[g_vdd_role], true);", dht)
+        self.assertIn("probe_drive(kDriveB[g_vdd_role], true);", dht)
+        self.assertIn("probe_drive(kSense[g_vdd_role], true);", dht)
+        self.assertIn("probe_drive(kDriveA[g_gnd_role], false);", dht)
+        self.assertIn("probe_drive(kDriveB[g_gnd_role], false);", dht)
+        self.assertIn("probe_drive(kSense[g_gnd_role], false);", dht)
+        self.assertIn("probe_drive(kDriveA[g_data_role], false);", dht)
+        self.assertIn("probe_drive(kDriveB[g_data_role], false);", dht)
+        self.assertIn("probe_drive(kSense[g_data_role], false);", dht)
+        self.assertIn("probe_configure_input_float(kSense[g_data_role]);", dht)
+        self.assertIn("probe_configure_input_pullup(kDriveA[g_data_role]);", dht)
+        self.assertIn("probe_configure_input_pullup(kDriveB[g_data_role]);", dht)
+        probe_c = src("probe.c").read_text()
+        probe_h = header("probe.h").read_text()
+        self.assertIn("probe_configure_input_pullup", probe_c + probe_h)
+        self.assertIn("probe_configure_input_float", probe_c + probe_h)
+        self.assertIn("pin_set_pupd", probe_c)
+        self.assertIn("settings_averaging_factor", manual)
+        self.assertIn("settings_continuity_ohms", manual)
+        self.assertIn("lcr_buzzer_hold", manual)
+        self.assertIn("test_mode", settings)
+        self.assertIn("continuity_code", settings)
+        # Manual mode hook in main + TEST hold/resume + auto-off reset on user action.
+        self.assertIn("manual_service(now)", main)
+        self.assertIn("manual_stop();", main)
+        self.assertIn("manual_toggle_hold();", main)
+        self.assertIn("if (manual_mode_selected()) {\n                g_idle_ticks = 0UL;\n                g_auto_expired = 0U;\n                manual_toggle_hold();", main)
+        # Mapping: ZENER/MODE short/long = next/scroll; TEST short = OK; long TEST exits to home.
+        self.assertIn("case INPUT_EVENT_MODE_SHORT:\n        g_nav_repeat = false;\n        advance_selection();", menu)
+        self.assertIn("case INPUT_EVENT_MODE_LONG:", menu)
+        self.assertIn("case INPUT_EVENT_TEST_SHORT:\n        switch (g_selected)", menu)
+        self.assertIn("case INPUT_EVENT_TEST_SHORT: /* OK = recalibrate */", menu)
+        self.assertIn("case INPUT_EVENT_TEST_SHORT: /* OK = yes, restore defaults */", menu)
+        self.assertIn("menu_tick_5ms();", main)
+        self.assertNotIn("handle_ir_calibration", main)
+        self.assertNotIn("cal_request", main)
+        self.assertNotIn("GPIOB_BSRR", measure)
+        after_event = main.split("uint8_t event = input_pop_event();", 1)[1]
+        long_block = after_event.split("if (event == INPUT_EVENT_TEST_LONG) {", 1)[1]
+        long_block = long_block.split("#if OPENLCR_FEATURE_MENU\n        if (g_menu_active != 0U) {\n            /* A deliberate", 1)[0]
+        self.assertIn("menu_flush_settings();", long_block)
+        self.assertIn("g_menu_active = 0U;", long_block)
+        self.assertIn("power_off_long_press();", long_block)
+        self.assertLess(long_block.index("g_menu_active = 0U;"), long_block.index("power_off_long_press();"))
+        self.assertIn("lcr_lcd_fill_rect(0U, 21U, 128U, 90U, MENU_BG);", menu)
+        self.assertIn("g_page = new_page;\n        draw_page_rows();", menu)
+        # Buzzer: PB8 AF5 via GPIOB_AFRH + TIM8 MOE/BDTR bit15.
+        self.assertIn("GPIOB_AFRH", regs)
+        self.assertIn("TIM8_BDTR", regs)
+        self.assertIn("GPIOB_AFRH = (GPIOB_AFRH & ~0x0000000fUL) | 0x00000005UL;", board)
+        self.assertIn("TIM8_BDTR |= 0x8000UL;", board)
+        self.assertNotIn("GPIOB_AFRL", board)
+        init_part = board.split("void lcr_init(void)", 1)[1]
+        self.assertLess(init_part.index("GPIOB_BRR = (1UL << 3);"),
+                        init_part.index("board_timers_init();"))
+        # IR mode: Zener suppressed, MODE cycles waveform/info/history, no calibration shortcut.
+        self.assertIn("ir_advance_screen", main)
+        self.assertIn("g_ir_screen", main)
+        self.assertIn("ui_draw_ir_info", main + render)
+        self.assertIn("ui_draw_ir_history", main + render)
+        self.assertIn("ir_reset_info", main)
+        self.assertIn("if (ir_switch && zener_enabled())", main)
+        self.assertIn("if (input_ir_switch_high()) {", main)
+        flow = main.split("static bool run_calibration_flow", 1)[1].split("static void set_pf6", 1)[0]
+        self.assertIn("GPIOB_BSRR = (1UL << 3)", flow)
+        self.assertLess(flow.index("GPIOB_BSRR = (1UL << 3)"), flow.index("calibration_short_state"))
+        self.assertIn("GPIOB_BRR = (1UL << 3)", flow)
+        self.assertIn("measure_cancel_poll", measure)
+        self.assertIn("measure_cancel_reset", measure)
+        self.assertIn("abort_measurement_cleanup", main)
+        self.assertIn("measure_cancelled", main)
+        self.assertIn("measure_cancel_reset", main)
+        self.assertIn("settings_validate", settings)
+        self.assertIn("settings_serialize", settings)
+        self.assertIn("settings_deserialize", settings)
+        self.assertIn("SETTINGS_RECORD_MAGIC", storage)
+        self.assertIn("crc32_bytes", storage)
+        self.assertIn("CAL_SAFE_PAGE_ADDR", storage)
+        self.assertIn("0x0800FE00UL", storage)
+        self.assertIn("_Static_assert", storage)
+        self.assertNotIn("CAL_RECORD_ADDR", storage)
+        self.assertIn("ui_invalidate_cache", render)
+        self.assertIn("g_id_cache_valid", render)
+        self.assertNotIn("title_centered_at", render)
+        self.assertIn("glyphs[21]", lcd)
+        self.assertIn("measure_scan_pass", measure)
+        self.assertIn("measure_state_t first = g_measure", measure)
+        self.assertIn("residual", measure.lower())
+        self.assertIn("product > 0xffffUL", extra)
+        # v29: fast per-pair manual measurement eliminates full-scan hangs;
+        # stock-style backdrops/partial values; Pot/DHT info pages; Sensors page;
+        # strong-pull-up DHT11 fallback; -Oz selective build; terminology titles.
+        self.assertIn("measure_manual_resistance", measure)
+        self.assertNotIn("measure_component_scan();", manual)
+        self.assertIn("probe_sample_adc_fast", src("probe.c").read_text())
+        self.assertIn("ui_draw_resistance_backdrop", render + manual)
+        self.assertIn("ui_draw_pot_backdrop", render + manual)
+        self.assertIn("ui_draw_manual_info_backdrop", render + manual)
+        self.assertIn("STR_ZENER_BACK_HINT", manual)
+        self.assertIn("STR_POT_INFO", manual)
+        self.assertIn("STR_DHT_INFO_TITLE", manual)
+        self.assertIn("g_pot_faults", manual)
+        self.assertIn("g_pot_track_status", manual)
+        self.assertIn("g_pot_min_pos", manual)
+        self.assertIn("STR_POT_WEAR", manual)
+        self.assertIn("g_dht_try_strong", manual)
+        self.assertIn("g_dht_lock_strong", manual)
+        self.assertIn("g_dht_raw[5]", manual)
+        self.assertIn("g_dht_checksum_ok", manual)
+        self.assertIn("strong_pullup", dht)
+        self.assertIn("STR_POT_TITLE", render)
+        self.assertIn("oz_files", (ROOT / "firmware" / "build.py").read_text())
+
+
+    def test_v29_standard_packaging_preserves_protected_packet(self):
+        stock = ROOT / "APP_LCR-P1-EN_V1.2.0_261111.bin"
+        if not stock.is_file():
+            self.skipTest("stock firmware sample required")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            out_dir = tmpdir / "v29"
+            raw, _ = build.build(out_dir, build_date="Dec 20 2026")
+            self.assertEqual(sha256(raw), LCD_V29_SHA256)
+            usb = tmpdir / "usb.bin"
+            result = subprocess.run([
+                sys.executable, str(ROOT / "firmware" / "flash.py"),
+                str(stock), str(out_dir / "openlcr.bin"),
+                "--output", str(usb),
+            ], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Protected final packet matches stock", result.stdout)
+            packaged = usb.read_bytes()
+            self.assertEqual(len(packaged), 59324)
+            self.assertEqual(sha256(packaged), LCD_V29_USB_SHA256)
+            blocks = lcrp1.wire_plan(packaged)
+            stock_blocks = lcrp1.wire_plan(stock.read_bytes())
+            self.assertEqual(blocks[-1], stock_blocks[-1])
+
+    def test_ascii_ohm_units_replaced_omega_glyph(self):
+        render = src("render.c").read_text()
+        lcd = src("lcd.c").read_text()
+        assets = src("ui_assets.c").read_text()
+        self.assertNotIn("\\xce\\xa9", render)
+        self.assertNotIn("g_ui_omega6x12", lcd)
+        self.assertNotIn("g_ui_omega6x12", assets)
+        self.assertIn("\"OHM\"", render)
+        self.assertIn("\"KOHM\"", render)
+        self.assertIn("\"MOHM\"", render)
+
+    def test_calibration_never_erases_protected_page(self):
+        cal = src("calibration.c").read_text()
+        storage = src("storage.c").read_text()
+        self.assertIn("storage_save_all", cal.split("calibration_save_safe_record", 1)[1])
+        self.assertIn("calibration_run_open_calibration", cal)
+        self.assertIn("CAL_SCALE_MIN", cal)
+        self.assertIn("CAL_SAFE_PAGE_ADDR", storage)
+        self.assertIn("0x0800FE00UL", storage)
+        self.assertIn("_Static_assert", storage)
+        self.assertNotIn("CAL_RECORD_ADDR", storage)
+
+    def test_stock_ui_and_timer_features_present(self):
+        render = src("render.c").read_text()
+        main = src("main.c").read_text()
+        board = src("board.c").read_text()
+        startup = src("startup.c").read_text()
+        self.assertIn("symbol_mosfet", render)
+        self.assertIn("symbol_bjt", render)
+        self.assertIn("symbol_jfet", render)
+        self.assertIn("symbol_igbt", render)
+        self.assertIn("symbol_scr", render)
+        self.assertIn("symbol_triac", render)
+        self.assertIn("diagram_dual_resistor", render)
+        self.assertIn("diagram_dual_diode", render)
+        self.assertIn("draw_dual_resistance_row", render)
+        self.assertIn("render_dual_diode_dispatch", render)
+        self.assertIn("stock_dec2", render)
+        self.assertIn("STR_POWER_OFF_IN", render)
+        self.assertIn("acquire_esr", src("measure_extra.c").read_text())
+        self.assertIn("acquire_voltage_loss", src("measure_extra.c").read_text())
+        self.assertIn("zener_sample_and_scale", src("measure_extra.c").read_text())
+        self.assertIn("adc_read_data_word", src("adc.c").read_text())
+        self.assertIn("inputs_tick_5ms", src("inputs.c").read_text())
+        self.assertIn("run_calibration_flow", main)
+        self.assertIn("irq20_tim6_handler", board)
+        self.assertIn("TIM6_ARR = 4999", board)
+        self.assertIn("TIM8_ARR = 369", board)
+        self.assertIn("irq20_tim6_handler", startup)
+        self.assertIn("lcr_beep_schedule(50U)", main)
+        self.assertIn("lcr_beep_schedule(100U)", main)
+        self.assertIn("ui_draw_low_power_screen", main)

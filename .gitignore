@@ -1,0 +1,23 @@
+# Generated firmware, vendor archives and previews
+*.bin
+*.BIN
+!APP_LCR-P1-EN_V1.2.0_261111.bin
+*.exe
+*.EXE
+*.dll
+*.DLL
+*.zip
+*.ZIP
+*.pack
+*.source.bak
+/artifacts/
+/vendor/
+/__pycache__/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.DS_Store
+*~
+*.swp

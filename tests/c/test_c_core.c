@@ -1,0 +1,463 @@
+/* Host-side tests for pure C firmware logic (NEC decoder + divide-by-10). */
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "dht_decode.h"
+#include "i18n.h"
+#include "ir_decode.h"
+#include "math.h"
+#include "nec_decode.h"
+#include "settings.h"
+
+typedef struct {
+    uint16_t lead0;
+    uint16_t lead1;
+    uint16_t burst;
+    uint16_t zero_space;
+    uint16_t one_space;
+    uint16_t trailing;
+} frame_shape_t;
+
+static const frame_shape_t kShape = {0, 9000, 562, 562, 1687, 562};
+
+static void build_frame(uint16_t intervals[68], const uint8_t bytes[4],
+                        const frame_shape_t *shape)
+{
+    for (int i = 0; i < 68; ++i) {
+        intervals[i] = 0;
+    }
+    intervals[0] = shape->lead0;
+    intervals[1] = shape->lead1;
+    intervals[2] = 4500;
+    int index = 3;
+    for (int b = 0; b < 4; ++b) {
+        for (int bit = 0; bit < 8; ++bit) {
+            intervals[index++] = shape->burst;
+            intervals[index++] = (bytes[b] & (1u << bit)) ? shape->one_space : shape->zero_space;
+        }
+    }
+    intervals[index++] = shape->trailing;
+    (void)index;
+}
+
+static int failures = 0;
+static uint8_t build_nec_like(uint16_t *iv, const uint8_t bytes[4],
+                              uint16_t lead_mark, uint16_t lead_space,
+                              uint16_t mark, uint16_t zero_space,
+                              uint16_t one_space, uint16_t trailing)
+{
+    uint8_t n = 0U;
+    iv[n++] = 0U;
+    iv[n++] = lead_mark;
+    iv[n++] = lead_space;
+    for (int b = 0; b < 4; ++b) {
+        for (int bit = 0; bit < 8; ++bit) {
+            iv[n++] = mark;
+            iv[n++] = (bytes[b] & (1u << bit)) ? one_space : zero_space;
+        }
+    }
+    iv[n++] = trailing;
+    return n;
+}
+
+static uint8_t build_sony(uint16_t *iv, uint8_t bits, uint16_t command, uint16_t address)
+{
+    uint32_t stream = (uint32_t)(command & 0x7fU)
+                    | ((uint32_t)address << 7);
+    uint8_t n = 0U;
+    iv[n++] = 0U;
+    iv[n++] = 2400U;
+    iv[n++] = 600U;
+    for (uint8_t i = 0U; i < bits; ++i) {
+        iv[n++] = 600U;
+        iv[n++] = ((stream >> i) & 1UL) ? 1200U : 600U;
+    }
+    return n;
+}
+
+static uint8_t build_rc6(uint16_t *iv, uint8_t address, uint8_t command)
+{
+    uint32_t value = (1UL << 20) | (1UL << 16)
+                   | ((uint32_t)address << 8) | (uint32_t)command;
+    uint8_t levels[42];
+    uint8_t li = 0U;
+    for (int bit = 20; bit >= 0; --bit) {
+        if (((value >> (uint32_t)bit) & 1UL) != 0UL) {
+            levels[li++] = 1U;
+            levels[li++] = 0U;
+        } else {
+            levels[li++] = 0U;
+            levels[li++] = 1U;
+        }
+    }
+    uint8_t n = 0U;
+    iv[n++] = 0U;
+    iv[n++] = 2664U; /* 6T leader mark */
+    iv[n++] = 888U;  /* 2T leader space */
+    uint8_t pos = 0U;
+    while (pos < 42U) {
+        uint8_t level = levels[pos];
+        uint8_t run = 0U;
+        while (pos < 42U && levels[pos] == level) {
+            ++run;
+            ++pos;
+        }
+        iv[n++] = (uint16_t)(run * 444U);
+    }
+    return n;
+}
+
+static uint8_t build_rc5(uint16_t *iv, uint8_t toggle, uint8_t address, uint8_t command)
+{
+    uint16_t value = (uint16_t)((1UL << 13) | (1UL << 12)
+                    | ((uint32_t)(toggle & 1U) << 11)
+                    | ((uint32_t)(address & 0x1fU) << 6)
+                    | (uint32_t)(command & 0x3fU));
+    uint8_t levels[28];
+    uint8_t li = 0U;
+    for (int i = 13; i >= 0; --i) {
+        if (((value >> i) & 1U) != 0U) {
+            levels[li++] = 1U;
+            levels[li++] = 0U;
+        } else {
+            levels[li++] = 0U;
+            levels[li++] = 1U;
+        }
+    }
+    uint8_t n = 0U;
+    iv[n++] = 0U;
+    uint8_t pos = 0U;
+    while (pos < 28U) {
+        uint8_t level = levels[pos];
+        uint8_t run = 0U;
+        while (pos < 28U && levels[pos] == level) {
+            ++run;
+            ++pos;
+        }
+        iv[n++] = (uint16_t)(run * 889U);
+    }
+    return n;
+}
+
+
+static void check(bool condition, const char *name)
+{
+    if (!condition) {
+        printf("FAIL: %s\n", name);
+        ++failures;
+    }
+}
+
+static void expect_decode(const uint16_t intervals[68], const uint8_t expected[4],
+                          bool should_succeed, const char *name)
+{
+    uint8_t out[4] = {0xaa, 0xaa, 0xaa, 0xaa};
+    bool ok = nec_decode_frame(intervals, out);
+    check(ok == should_succeed, name);
+    if (ok) {
+        check(memcmp(out, expected, 4) == 0, name);
+    }
+}
+
+int main(void)
+{
+    uint16_t intervals[68];
+    uint8_t bytes[4] = {0x12, 0xed, 0x34, 0xcb};
+    uint8_t expected[4] = {0x12, 0xed, 0x34, 0xcb};
+    build_frame(intervals, bytes, &kShape);
+    expect_decode(intervals, expected, true, "valid NEC frame");
+    check(intervals[67] == 562, "trailing stop burst stored at index 67");
+
+    /* Stock lead alternative: first edge missed -> i1 in [4000,5000]. */
+    frame_shape_t shape = kShape;
+    shape.lead1 = 4500;
+    shape.trailing = 1; /* ignored by decoder */
+    build_frame(intervals, bytes, &shape);
+    expect_decode(intervals, expected, true, "alternate lead [4000,5000]");
+
+    shape.lead1 = 8000;
+    build_frame(intervals, bytes, &shape);
+    expect_decode(intervals, expected, true, "long lead boundary 8000 + i2=4500");
+
+    shape.lead1 = 12000;
+    build_frame(intervals, bytes, &shape);
+    expect_decode(intervals, expected, true, "long lead >10000 + i2=4500");
+
+    shape.lead1 = 7999;
+    build_frame(intervals, bytes, &shape);
+    expect_decode(intervals, NULL, false, "reject lead 7999");
+
+    shape = kShape;
+    shape.lead1 = 5001;
+    build_frame(intervals, bytes, &shape);
+    intervals[2] = 4500;
+    expect_decode(intervals, NULL, false, "reject lead 5001");
+
+    shape.lead1 = 3999;
+    build_frame(intervals, bytes, &shape);
+    intervals[2] = 4500;
+    expect_decode(intervals, NULL, false, "reject lead 3999");
+
+    shape.lead1 = 8000;
+    build_frame(intervals, bytes, &shape);
+    intervals[2] = 3999;
+    expect_decode(intervals, NULL, false, "reject long lead space 3999");
+    intervals[2] = 5001;
+    expect_decode(intervals, NULL, false, "reject long lead space 5001");
+
+    /* Threshold boundaries for bit burst/space. */
+    shape = kShape;
+    shape.burst = 410;
+    build_frame(intervals, bytes, &shape);
+    expect_decode(intervals, expected, true, "burst lower bound 410");
+    shape.burst = 710;
+    build_frame(intervals, bytes, &shape);
+    expect_decode(intervals, expected, true, "burst upper bound 710");
+    shape.burst = 409;
+    build_frame(intervals, bytes, &shape);
+    expect_decode(intervals, NULL, false, "reject burst 409");
+    shape.burst = 711;
+    build_frame(intervals, bytes, &shape);
+    expect_decode(intervals, NULL, false, "reject burst 711");
+
+    shape = kShape;
+    shape.zero_space = 410;
+    shape.one_space = 1530;
+    build_frame(intervals, bytes, &shape);
+    expect_decode(intervals, expected, true, "space lower bounds 410/1530");
+    shape.zero_space = 710;
+    shape.one_space = 1830;
+    build_frame(intervals, bytes, &shape);
+    expect_decode(intervals, expected, true, "space upper bounds 710/1830");
+    shape.zero_space = 711;
+    shape.one_space = 1687;
+    build_frame(intervals, bytes, &shape);
+    expect_decode(intervals, NULL, false, "reject zero space 711");
+    shape.zero_space = 562;
+    shape.one_space = 1529;
+    build_frame(intervals, bytes, &shape);
+    expect_decode(intervals, NULL, false, "reject one space 1529");
+    shape.one_space = 1831;
+    build_frame(intervals, bytes, &shape);
+    expect_decode(intervals, NULL, false, "reject one space 1831");
+
+    /* All-zero/all-one bytes verify LSB-first bit packing on every bit. */
+    uint8_t extremes[4] = {0x00, 0xff, 0x01, 0x80};
+    build_frame(intervals, extremes, &kShape);
+    expect_decode(intervals, extremes, true, "LSB-first all-zero/all-one pattern");
+
+    /* Multi-protocol IR decoder (NEC, NEC repeat, Samsung, Sony, RC5). */
+    {
+        uint16_t iv[IR_MAX_INTERVALS];
+        ir_decoded_t dec;
+        uint8_t nec_bytes[4] = {0x12, 0xed, 0x34, 0xcb};
+        uint8_t n = build_nec_like(iv, nec_bytes, 9000U, 4500U, 562U, 562U, 1687U, 562U);
+        check(ir_decode_frame(iv, n, &dec), "IR NEC decode");
+        check(dec.protocol == IR_PROTO_NEC && dec.bits == 32U && dec.repeat == 0U,
+              "IR NEC fields");
+        check(dec.data[0] == 0x12 && dec.data[1] == 0xed && dec.data[2] == 0x34 && dec.data[3] == 0xcb,
+              "IR NEC payload");
+        check(dec.address == 0x12edU && dec.command == 0x34cbU, "IR NEC addr/cmd");
+
+        /* Tolerant NEC: off-spec timing should still decode. */
+        uint8_t nbytes[4] = {0x34, 0x12, 0xab, 0xcd};
+        uint8_t nn = build_nec_like(iv, nbytes, 7600U, 3600U, 780U, 800U, 2080U, 700U);
+        check(ir_decode_frame(iv, nn, &dec), "IR NEC tolerant decode");
+        check(dec.protocol == IR_PROTO_NEC && dec.data[0] == 0x34U && dec.data[3] == 0xcdU,
+              "IR NEC tolerant payload");
+
+        /* NEC repeat: 9000 mark, 2250 space, 562 trailing mark. */
+        uint16_t rep[4] = {0U, 9000U, 2250U, 562U};
+        check(ir_decode_frame(rep, 4U, &dec), "IR NEC repeat decode");
+        check(dec.protocol == IR_PROTO_NEC_REPEAT && dec.repeat == 1U && dec.bits == 0U,
+              "IR NEC repeat fields");
+        uint16_t bad_rep[4] = {0U, 9000U, 1200U, 562U};
+        check(!ir_decode_frame(bad_rep, 4U, &dec), "IR NEC repeat reject space");
+
+        /* Samsung 32-bit with address/command complements. */
+        uint8_t sam_bytes[4] = {0x07, 0xf8, 0x02, 0xfd};
+        n = build_nec_like(iv, sam_bytes, 4500U, 4500U, 560U, 560U, 1690U, 560U);
+        check(ir_decode_frame(iv, n, &dec), "IR Samsung decode");
+        check(dec.protocol == IR_PROTO_SAMSUNG && dec.bits == 32U,
+              "IR Samsung fields");
+        check(dec.address == 0x07U && dec.command == 0x02U, "IR Samsung addr/cmd");
+        uint8_t sam_bad[4] = {0x07, 0x00, 0x02, 0xfd};
+        n = build_nec_like(iv, sam_bad, 4500U, 4500U, 560U, 560U, 1690U, 560U);
+        check(!ir_decode_frame(iv, n, &dec), "IR Samsung reject bad complement");
+
+        /* Sony SIRC 12/15/20-bit. */
+        n = build_sony(iv, 12U, 0x45U, 0x13U);
+        check(ir_decode_frame(iv, n, &dec), "IR Sony12 decode");
+        check(dec.protocol == IR_PROTO_SONY12 && dec.bits == 12U
+              && dec.command == 0x45U && dec.address == 0x13U, "IR Sony12 fields");
+        n = build_sony(iv, 15U, 0x2aU, 0xa5U);
+        check(ir_decode_frame(iv, n, &dec), "IR Sony15 decode");
+        check(dec.protocol == IR_PROTO_SONY15 && dec.bits == 15U
+              && dec.command == 0x2aU && dec.address == 0xa5U, "IR Sony15 fields");
+        n = build_sony(iv, 20U, 0x7fU, 0x1abcU);
+        check(ir_decode_frame(iv, n, &dec), "IR Sony20 decode");
+        check(dec.protocol == IR_PROTO_SONY20 && dec.bits == 20U
+              && dec.command == 0x7fU && dec.address == 0x1abcU, "IR Sony20 fields");
+        n = build_sony(iv, 13U, 0x45U, 0x13U);
+        check(!ir_decode_frame(iv, n, &dec), "IR Sony reject 13-bit frame");
+
+        /* RC5 14-bit biphase (start bits 11, toggle, 5-bit addr, 6-bit cmd). */
+        n = build_rc5(iv, 1U, 0x15U, 0x2aU);
+        check(ir_decode_frame(iv, n, &dec), "IR RC5 decode");
+        check(dec.protocol == IR_PROTO_RC5 && dec.bits == 14U && dec.toggle == 1U
+              && dec.address == 0x15U && dec.command == 0x2aU, "IR RC5 fields");
+        iv[0] = 0U; iv[1] = 250U; iv[2] = 250U;
+        check(!ir_decode_frame(iv, n, &dec), "IR RC5 reject bad timing");
+
+        /* RC6 mode 0: 21 bi-phase bits after 6T/2T leader. */
+        n = build_rc6(iv, 0x12U, 0x34U);
+        check(ir_decode_frame(iv, n, &dec), "IR RC6 decode");
+        check(dec.protocol == IR_PROTO_RC6 && dec.bits == 21U
+              && dec.address == 0x12U && dec.command == 0x34U, "IR RC6 fields");
+        n = build_rc6(iv, 0xffU, 0x00U);
+        check(ir_decode_frame(iv, n, &dec), "IR RC6 decode extremes");
+        check(dec.address == 0xffU && dec.command == 0x00U, "IR RC6 extreme data");
+        iv[2] = 200U;
+        check(!ir_decode_frame(iv, n, &dec), "IR RC6 reject bad leader");
+        /* A normal Sony frame must still be classified as Sony, not RC6. */
+        n = build_sony(iv, 12U, 0x45U, 0x13U);
+        check(ir_decode_frame(iv, n, &dec) && dec.protocol == IR_PROTO_SONY12,
+              "IR Sony unaffected by RC6 ordering");
+    }
+
+    /* DHT11/DHT22 automatic type detection and decoding. */
+    {
+        uint8_t d11[5] = {45U, 0U, 23U, 0U, 68U};
+        check(dht_detect_type(d11) == DHT_TYPE_DHT11, "DHT11 type detect");
+        check(dht_humidity_tenths(DHT_TYPE_DHT11, d11) == 450U, "DHT11 humidity");
+        check(dht_temperature_tenths(DHT_TYPE_DHT11, d11) == 230, "DHT11 temperature");
+        uint8_t d11wide[5] = {45U, 15U, 23U, 12U, 95U};
+        check(dht_detect_type(d11wide) == DHT_TYPE_DHT11, "DHT11 wide fractional detect");
+        uint8_t d22[5] = {0x01U, 0xF4U, 0x00U, 0xEAU, 0xD3U};
+        check(dht_detect_type(d22) == DHT_TYPE_DHT22, "DHT22 type detect");
+        check(dht_humidity_tenths(DHT_TYPE_DHT22, d22) == 500U, "DHT22 humidity");
+        check(dht_temperature_tenths(DHT_TYPE_DHT22, d22) == 234, "DHT22 temperature");
+        uint8_t d22neg[5] = {0x01U, 0xF4U, 0x80U, 0x69U, 0xE2U};
+        check(dht_detect_type(d22neg) == DHT_TYPE_DHT22, "DHT22 negative detect");
+        check(dht_temperature_tenths(DHT_TYPE_DHT22, d22neg) == -105, "DHT22 negative temperature");
+        uint8_t d22max[5] = {0x03U, 0xE8U, 0x03U, 0x20U};
+        check(dht_detect_type(d22max) == DHT_TYPE_DHT22, "DHT22 boundary detect");
+        check(dht_humidity_tenths(DHT_TYPE_DHT22, d22max) == 1000U, "DHT22 100% humidity");
+        check(dht_temperature_tenths(DHT_TYPE_DHT22, d22max) == 800, "DHT22 max temperature");
+        uint8_t bad1[5] = {0x65U, 0x00U, 0x00U, 0x00U};
+        check(dht_detect_type(bad1) == DHT_TYPE_UNKNOWN, "DHT reject humidity >100%");
+        uint8_t bad2[5] = {0x03U, 0xFFU, 0xFFU, 0xFFU};
+        check(dht_detect_type(bad2) == DHT_TYPE_UNKNOWN, "DHT reject out-of-range frame");
+    }
+
+    /* Clean-room 32/64-bit math helpers used by the full measurement engine. */
+    check(udiv32(123456789UL, 1000UL) == 123456UL, "udiv32");
+    check(urem32(123456789UL, 1000UL) == 789UL, "urem32");
+    check(lmul64(0x12345678ULL, 0x9abcdef0ULL) == 0x12345678ULL * 0x9abcdef0ULL, "lmul64");
+    check(udiv64_32(0x123456789abcULL, 1000000UL) == (uint32_t)(0x123456789abcULL / 1000000ULL),
+          "udiv64_32");
+
+    /* i18n table completeness, width budget and UTF-8 decoding. */
+    for (uint32_t id = 0U; id < (uint32_t)STR_COUNT; ++id) {
+        const char *str = i18n_text((text_id_t)id);
+        check(str != NULL && str[0] != '\0', "i18n entry present");
+        check(i18n_text_cells(str) <= 21U, "i18n entry fits 21 cells");
+    }
+    check(i18n_text(STR_COUNT) != NULL, "out-of-range i18n id is safe");
+    check(i18n_text_cells("OpenLCR") == 7U, "i18n cells ASCII");
+    const char *greek = "\xce\xa9"; /* U+03A9 */
+    const char *p = greek;
+    check(i18n_utf8_next(&p) == 0x03a9U && *p == '\0', "utf8 2-byte decode");
+    const char *euro = "\xe2\x82\xac";
+    p = euro;
+    check(i18n_utf8_next(&p) == 0x20acU && *p == '\0', "utf8 3-byte decode");
+    check(i18n_text_cells(greek) == 1U, "utf8 cell count");
+    const char *bad = "\xff" "A";
+    p = bad;
+    check(i18n_utf8_next(&p) == 0xfffdU && *p == 'A', "utf8 invalid fallback");
+
+    /* Runtime settings validation and serialization. */
+    settings_reset_defaults();
+    check(settings_const()->buzzer_on == 1U, "settings default buzzer on");
+    check(settings_const()->auto_off_code == SETTINGS_AUTO_OFF_60S, "settings default auto-off 60s");
+    check(settings_const()->averaging_code == SETTINGS_AVG_1X, "settings default 1x averaging");
+    check(settings_const()->test_mode == SETTINGS_TEST_AUTO, "settings default auto test mode");
+    check(settings_const()->continuity_code == SETTINGS_CONT_10OHM, "settings default continuity 10 ohm");
+    check(settings_continuity_ohms() == 10U, "settings continuity ohms 10");
+    check(settings_auto_off_ticks() == 12000UL, "settings auto-off ticks 60s");
+    check(settings_averaging_factor() == 1U, "settings averaging factor 1x");
+    settings_toggle_buzzer();
+    settings_step_auto_off();
+    settings_step_averaging();
+    settings_step_test_mode();
+    settings_step_continuity();
+    check(settings_const()->buzzer_on == 0U, "settings buzzer toggles off");
+    check(settings_const()->auto_off_code == SETTINGS_AUTO_OFF_120S, "settings auto-off steps");
+    check(settings_auto_off_ticks() == 24000UL, "settings auto-off ticks 120s");
+    check(settings_averaging_factor() == 2U, "settings averaging factor 2x");
+    check(settings_const()->test_mode == SETTINGS_TEST_CONTINUITY, "settings test mode steps");
+    check(settings_continuity_ohms() == 50U, "settings continuity steps to 50 ohm");
+    settings_step_test_mode();
+    check(settings_const()->test_mode == SETTINGS_TEST_LIVE_R, "settings test mode to Live R");
+    settings_step_test_mode();
+    check(settings_const()->test_mode == SETTINGS_TEST_AUTO, "settings test mode wraps to Auto");
+    settings_step_test_mode();
+    check(settings_const()->test_mode == SETTINGS_TEST_CONTINUITY, "settings test mode cycles manual only");
+    for (uint32_t i = 0U; i < (uint32_t)SETTINGS_CONT_COUNT; ++i) {
+        settings_step_continuity();
+    }
+    check(settings_continuity_ohms() == 50U, "settings continuity wraps");
+    uint8_t blob[SETTINGS_PAYLOAD_SIZE] = {0};
+    check(settings_serialize(blob), "settings serialize");
+    check(blob[0] == 0U && blob[1] == SETTINGS_AUTO_OFF_120S && blob[2] == SETTINGS_AVG_2X
+          && blob[3] == SETTINGS_TEST_CONTINUITY && blob[4] == SETTINGS_CONT_50OHM,
+          "settings serialized bytes");
+    settings_reset_defaults();
+    check(settings_deserialize(blob), "settings deserialize");
+    check(settings_const()->buzzer_on == 0U && settings_const()->auto_off_code == SETTINGS_AUTO_OFF_120S
+          && settings_const()->test_mode == SETTINGS_TEST_CONTINUITY
+          && settings_continuity_ohms() == 50U,
+          "settings deserialized values");
+    uint8_t bad_settings[SETTINGS_PAYLOAD_SIZE] = {2U, 0U, 0U, 0U, 0U, 0U, 0U, 0U};
+    check(!settings_deserialize(bad_settings), "settings reject invalid buzzer value");
+    bad_settings[0] = 0U; bad_settings[1] = SETTINGS_AUTO_OFF_COUNT;
+    check(!settings_deserialize(bad_settings), "settings reject invalid auto-off value");
+    bad_settings[1] = 0U; bad_settings[2] = SETTINGS_AVG_COUNT;
+    check(!settings_deserialize(bad_settings), "settings reject invalid averaging value");
+    bad_settings[2] = 0U; bad_settings[3] = (uint8_t)(SETTINGS_TEST_COUNT + 1U);
+    check(!settings_deserialize(bad_settings), "settings reject invalid test mode value");
+    uint8_t legacy_settings[SETTINGS_PAYLOAD_SIZE] = {1U, 0U, 0U, 5U, 0U, 0U, 0U, 0U};
+    settings_reset_defaults();
+    check(settings_deserialize(legacy_settings), "settings legacy DHT22 mode accepted");
+    check(settings_const()->test_mode == SETTINGS_TEST_DHT, "settings legacy DHT22 maps to auto DHT");
+    bad_settings[3] = 0U; bad_settings[4] = SETTINGS_CONT_COUNT;
+    check(!settings_deserialize(bad_settings), "settings reject invalid continuity value");
+    bad_settings[4] = 0U; bad_settings[5] = 1U;
+    check(!settings_deserialize(bad_settings), "settings reject nonzero reserved byte");
+    /* v23 (version 1) 4-byte payload migration. */
+    uint8_t old_blob[4] = {0U, SETTINGS_AUTO_OFF_120S, SETTINGS_AVG_2X, 0U};
+    check(settings_deserialize_v1(old_blob), "settings v1 migration accepted");
+    check(settings_const()->buzzer_on == 0U
+          && settings_const()->auto_off_code == SETTINGS_AUTO_OFF_120S
+          && settings_const()->averaging_code == SETTINGS_AVG_2X
+          && settings_const()->test_mode == SETTINGS_TEST_AUTO
+          && settings_continuity_ohms() == 10U, "settings v1 migration fields");
+    old_blob[3] = 1U;
+    check(!settings_deserialize_v1(old_blob), "settings v1 rejects nonzero reserved");
+    old_blob[3] = 0U; old_blob[0] = 2U;
+    check(!settings_deserialize_v1(old_blob), "settings v1 rejects invalid buzzer");
+    settings_reset_defaults();
+    settings_step_auto_off(); /* 60 -> 120 */
+    settings_step_auto_off(); /* 120 -> off */
+    check(settings_auto_off_ticks() == 0UL, "settings auto-off can be disabled");
+    settings_reset_defaults();
+
+    if (failures != 0) {
+        printf("%d failures\n", failures);
+        return 1;
+    }
+    printf("all C core tests passed\n");
+    return 0;
+}

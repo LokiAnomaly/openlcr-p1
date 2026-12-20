@@ -1,0 +1,201 @@
+# Input, Power, Backlight, and Display Orientation (Static Analysis)
+
+All findings below are **static evidence** extracted from the stock image
+`APP_LCR-P1-EN_V1.2.0_261111.bin`. None replace physical hardware verification
+on the owner's unit or a matching spare.
+
+---
+
+## 1. Periodic Tick & Auto-Power-Off (`TIM6`)
+
+- `instrument_main` (`0x0800B8B2–0x0800B8B4`) calls `tim6_periodic_init(0x1388)` (`5000`).
+- `tim6_periodic_init` (`0x08002634`) configures `TIM6` (`0x40001000`) with `PSC = 47` (1 MHz at 48 MHz core clock) and `ARR = 5000` (effectively **~5 ms** tick).
+- `irq20_tim6_handler` (`0x0800610C–0x08006148`) runs every tick:
+  - `u32[0x200006F4]` (`+0x08` from `0x200006EC`): general tick counter (`+1`).
+  - `u16[0x200006DC]` (`+0x04` from `0x200006D8`): short tick counter (`+1`).
+  - `u32[0x200006F8]` (`+0x0C` from `0x200006EC`): battery-check / low-battery countdown timer (`+1`). Main compares it against `200` (`200 × 5 ms = 1.0 s`) at `0x0800B966` and `0x0800B9AA`.
+  - If `(u8[0x2000003A] & 1) == 0` (idle, not busy measuring): calls button debounce `0x08004124`.
+  - Calls `0x08002858` (annotated `tim8_sample_service`; still to trace in detail).
+  - If `u8[0x200006EC] != 0` (auto-power-off armed): increments `u32[0x200006F0]` (`+0x04` from `0x200006EC`). When it reaches **`0x00002EE0` (12,000 ticks ≈ 60 s)** at `0x0800613A`, sets `u8[0x200006ED] = 1`.
+
+## 2. Button Sampling, Debounce, and Event Codes
+
+- **Raw sample (`0x08004100`)**:
+  - Bit 0 (mask `1`): active-low **PC13** (`GPIOC->PID` bit 13).
+  - Bit 1 (mask `2`): active-low **PF7** (`GPIOF->PID` bit 7).
+- **Debounce (`0x08004124`)**:
+  - Increments 5 halfword counters at `0x200007EC–0x200007F4`.
+  - Requires `>= 4` consecutive identical samples (`4 × 5 ms = 20 ms`) at `0x0800415A` to update the debounced byte `u8[0x200007FB]`.
+- **Event state machine (`0x080052B8`)**:
+  - Loops `r4 = 0..3`, computing `mask = 1 << r4`.
+  - Uses long-press threshold `>= 200` ticks (`200 × 5 ms = 1.0 s`) at `0x0800532A` / `0x08005338`.
+  - Event formula (`0x08005360–0x08005368`): **`event = 10 × (mask + 2) + code`** (masked to `u8`).
+
+| Mask | Pin | Short release (`code=3`) | Combo (`code=5`) | Long press ≥1 s (`code=7`) | Long release (`code=8`) |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | `PC13` (TEST) | **33** (`0x21`) | 35 | **37** (`0x25`) | **38** (`0x26`) |
+| 2 | `PF7` (Zener/mode) | **43** (`0x2B`) | 45 | **47** (`0x2F`) | **48** (`0x30`) |
+
+> **Observed static quirk**: `0x0800530C` checks `newly_pressed == 6` (`0b110`, bits 1 and 2) and `0x08005350–0x08005354` tests `(debounced & 6) == 0`, even though `0x08004100` only ever populates bits 0 and 1 (`mask = 1` and `2`). This looks like leftover code from a 3-button layout; confirm only if another input writer is found.
+
+### Transistor/IR mode switch (`PC14`) — static discovery after v4
+
+`configure_board_inputs` (`0x08005234`) configures **PC14** (`GPIOC`, mask
+`0x4000`) with the same input/pull-up configuration as PC13 and PF7
+(`0x08005250–0x08005290`). Main reads PC14 via `gpio_read_mask(GPIOC, 0x4000)`:
+
+- At startup (`0x0800B8FE–0x0800B93E`): PC14 high sets EXTI mask bit 11
+  (`0x40010400+0`, for PA11/IR capture) and sets bit 2 of
+  `u8[0x20000802]` (`|= 4`); PC14 low clears EXTI mask bit 11 and
+  clears bit 2 (`&= ~4`).
+- In the main loop (`0x0800BABC–0x0800BB30`) the same read gates the mode:
+  with `u8[0x20000802] & 4` set, the IR substate is initialized/drawn via
+  `draw_identification_status` (`Infrared Decoding` at `0x0800C1CC` status 3)
+  and `decode_ir_pulses` (`0x08004848`) runs; with PC14 low, the normal
+  component/transistor measurement flow remains active.
+- `0x0800B8E4–0x0800B8F2` also arms auto-power-off at startup; PC14 reads
+  are part of the same main state loop as the PF7/Zener-mode toggle.
+
+OpenLCR configures PC14 as a pull-up input, displays the selected
+transistor/IR mode and routes input handling accordingly. Stock waveform
+rendering (`0x0800D494` bitmap graphics), IR Info/history pages and the
+multi-protocol decoder are implemented in the IR modules.
+
+### IR capture/decode port (`0x08004978`, `0x08003C4C`, `0x08008280`, `0x08004848`)
+
+- **Init:** `0x08004978` enables AFIO+GPIOA APB2 clocks and TIM4 APB1 clock,
+  configures PA11 input with pull-up, selects port A for EXTI11 via SYSCFG
+  EXTICR, enables EXTI11 rising+falling edges, configures TIM4 at a 1 MHz tick
+  (`PSC=47` at 48 MHz, `ARR=15000` -> 15 ms timeout), enables NVIC IRQ8
+  priority 2 and IRQ17 priority 3, and arms `u8[0x20000802]` bit0/count=0.
+  OpenLCR keeps equivalent private flags/count/intervals state and only
+  enables EXTI11 IMR while PC14 selects IR mode.
+- **EXTI11 IRQ8 (`0x08003C4C`):** checks EXTI pending, clears line 11, stops
+  TIM4, loads TIM4 CNT into `intervals[count]`, increments count, clears CNT,
+  and restarts TIM4; at count==68 it leaves TIM4 stopped and clears active
+  bit0.
+- **TIM4 IRQ17 (`0x08008280`):** on update flag while UIE is set, clears SR
+  bit0, stops TIM4 and clears active bit0 for a >15 ms gap timeout.
+- **Decoder (`0x08004848`):** after count>=68, marks busy, validates lead
+  `i1` in `[4000,5000]` or `i1>=8000` with `i2` in `[4000,5000]`, validates
+  each burst in `[410,710]` and data space `[410,710]` (0) or `[1530,1830]`
+  (1), and decodes 4 bytes LSB-first from intervals[3..66] (interval67 is the
+  trailing stop burst). On failure it clears count and re-arms; on success it
+  stores four bytes at `+128+14..17`, re-arms, updates AOT timer bytes and
+  calls `0x0800D494`.
+- **Current status:** PC14 switch polarity, mode switching, waveform/Info
+  screens and multi-protocol IR decoding (including NEC and RC6) are
+  implemented in the IR firmware modules.
+
+## 3. Main Loop Event Handling (`0x0800B958–0x0800BAA0`)
+
+- **Event `33` (`0x21`, PC13 short release)**: at `0x0800BA36`, starts a measurement cycle (sets `u8[0x2000003A] = 1`, resets idle counter `u32[0x200006F0] = 0`, clears `u8[0x200006ED] = 0`, sets state `u8[0x20000000] = 1`).
+- **Event `43` (`0x2B`, PF7 short release)**: at `0x0800BA68`, toggles bit 0 of `u8[0x200006D8]` and drives **`PF6` (`GPIOF` mask `0x40`)** low/high (Zener boost enable path).
+- **Event `37` (`0x25`, PC13 long press)**: at `0x0800B9E2`, runs power-off:
+  1. Calls `0x08005444(0)` (`lcd_fill_screen(0x0000)` over 16-bit SPI1 — clears screen black).
+  2. Calls `backlight_pwm_set(0)` (`0x08005414`) to set `TIM8` compare to `0`.
+  3. Resets **`PF6`** (`GPIOF`, mask `0x40`) low.
+  4. Loops calling `pop_input_event` (`0x080051E0`) waiting for **event `38`** (PC13 long release).
+  5. On `38`, calls `gpio_reset_bits(GPIOA, 0x0100)` (`PA8` low) and waits **500 ms** (`255 + 245`), repeating until power drops.
+
+The power-off path blanks the display, drives backlight and Zener boost off,
+waits for the power-off event and releases the `PA8` latch. Early bring-up
+images validated the latch and backlight polarity.
+
+## 4. Power Control GPIO Init (`0x080081E4`)
+
+`init_power_control_gpio` configures:
+- **`PA8`** (`GPIOA`, mask `0x0100`): push-pull output, immediately driven **high** (`gpio_set_bits`).
+- **`PB3`** (`GPIOB`, mask `0x0008`): push-pull output (same config struct values: mode `1`, speed/type `0`, pupd `0`, output rate `1`). Not driven high or low inside `0x080081E4`. External circuit role remains unknown.
+
+## 5. Backlight PWM (`0x08005384`, `0x08005414`, `0x08008434`)
+
+- `init_lcd` (`0x080057EE`) calls `backlight_pwm_init(0x0A8C)` (`2700`).
+- `backlight_pwm_init` enables `TIM8` (`0x40013400`, RCC bit 13):
+  - `PSC = (sysclk / 1_000_000) - 1 = 47` (1 MHz timer tick at 48 MHz core clock).
+  - `ARR = (1_000_000 / 2700) - 1 = 369` (stored at `[sp+4]` -> `TIM8+0x2C` in `0x0800846A–0x0800846C`).
+  - `OCMode = 0x60` (PWM1), output enabled on channel 2 (`TIM8+0x38` = `CCDAT2`).
+- `backlight_pwm_set(level)` clamps `level <= 10` and writes **`min(level, 10) × 270`** to `TIM8+0x38`.
+- **Static quirk**: With `ARR = 369` (period `370` counts) and step `270`:
+  - `level = 0` → `0 / 370` = **0%**
+  - `level = 1` → `270 / 370` ≈ **73%**
+  - `level = 2..10` → `540..2700 ≥ 370` = **100% (saturated)**
+  Needs hardware/oscilloscope confirmation on a spare unit before relying on multi-step brightness.
+
+## 6. LCD Orientation & Offset Table (`0x08005574`)
+
+All four orientations configure `128 × 128` logical dimensions, column cmd `0x2A`, row cmd `0x2B`, write cmd `0x2C`, and send `0x36` (`MADCTL`) = `r1 >> 8`:
+
+| Orientation | Width × Height | X offset (`[0x200008AC]`) | Y offset (`[0x200008AD]`) | `MADCTL` (`0x36`) |
+| ---: | --- | ---: | ---: | --- |
+| 0 | 128 × 128 | 2 | 1 | `0x08` |
+| 1 | 128 × 128 | 1 | 2 | `0x68` |
+| 2 | 128 × 128 | 2 | 3 | `0xC8` |
+| 3 | 128 × 128 | 3 | 2 | `0xA8` |
+
+`init_lcd` (`0x08005A20`) selects orientation **`1`** with `MADCTL = 0x68` and `clear_window = {1, 128, 2, 129}`, matching stock orientation 1 byte-for-byte.
+
+
+## 7. Stock LCD Init Timing & Boot Backlight Flicker (v10)
+
+Static evidence from stock `init_lcd` (`0x080057E0-0x08005A44`):
+
+1. `setup_display_spi_pins` + `init_display_spi1` configure the LCD bus.
+2. `init_display_control_pins` (`0x080054E8`) configures PB5/PB6/PB4 as GPIO
+   outputs and PB9 as AF5 (`TIM8_CH2`), then leaves PB9 under timer control.
+3. `backlight_pwm_init` (`0x08005384`) immediately calls `backlight_pwm_set(0)`
+   (`0x08005414`), so the backlight is **off during all reset, register setup
+   and GRAM clearing**.
+4. Reset timing: RST high 1 ms, low 10 ms, high 120 ms, then another 120 ms;
+   `SLEEPOUT (0x11)` and 120 ms wait.
+5. Register sequence includes `MADCTL 0x08` (`0x36 0x08`), gamma, `0x3A 0x05`,
+   `DISPON (0x29)`, then `lcd_set_orientation(1)` (`0x08005574`) writes
+   `MADCTL 0x68` and sets the X+1/Y+2 window offsets.
+6. Full-screen black clear via `sub_08005740` (`fill_rect(0,0,128,128,0)`),
+   then a **200 ms settle delay**, and only then `backlight_pwm_set(10)` turns
+   the backlight on (`0x08005A40`).
+
+The v9 firmware never explicitly blanked PB9 before LCD setup, kept PB9 in its
+reset/bootloader state through reset and the full bit-banged init, and switched
+the backlight on before the startup splash was ready. On a warm boot after
+flashing, the bootloader can leave PB9 lit, so the old GRAM contents and
+reset/clear transients were briefly visible as a boot flicker.
+
+v10 fixes this in clean C:
+
+- `lcr_init` enables the GPIOB clock and calls `lcr_lcd_backlight(false)` as its
+  very first action (after setting the pad latch low before switching mode to
+  output), so PB9 is dark throughout board and display init.
+- `lcr_lcd_init` matches stock reset/init timing (1/10/120+120 ms, 120 ms
+  sleep-out, same setup order with `MADCTL 0x08` then `0x29` then `MADCTL
+  0x68`), clears GRAM black and waits 200 ms with the backlight still off.
+- `lcr_lcd_backlight` writes the BSRR/BRR latch before changing MODER to avoid
+  a mode-switch glitch.
+- `main` draws the startup logo/version into cleared black GRAM while the
+  backlight is off, then turns PB9 on once the splash is complete and holds it
+  for the 1 s stock startup delay; the subsequent idle clear goes to black as
+  before.
+
+---
+
+
+## 8. Current firmware behavior
+
+- **PB3 / relay:** PB3 is the likely measurement relay/frontend control. It is
+  driven low/config-output at the top of `lcr_init()` before timers/LCD, raised
+  for active measurement cycles and released on Hold/menu/mode change,
+  low-battery and power-off. Manual modes raise it once while active so the
+  coil does not click on every scan.
+- **Relay/boot click:** a bootloader click before the application may still
+  occur; the firmware releases PB3 as early as possible.
+- **Manual modes / DHT:** Continuity, Live-R and Potentiometer run one bounded
+  resistance pair per main-loop tick with cooperative TEST cancellation.
+  DHT11/DHT22 is experimental: the six 3-pin permutations are probed with
+  strong-pull-up retry, an external 4.7k–10k DATA pull-up is recommended and
+  frontend current/voltage limits are unverified.
+- **Display:** the bit-banged ST7735 driver asserts PB6 (CS) once during init
+  and leaves it low (the display is the only device on those GPIO lines),
+  clocks bytes with an unrolled loop and uses single-window writes for lines.
+- **Persistence:** standard builds write only the safe page `0x0800FC00`;
+  the protected stock calibration page `0x0800FE00–0x08010000` is never
+  erased or programmed. See [recovery.md](recovery.md).
