@@ -23,6 +23,7 @@
 #include "measure_extra.h"
 #include "settings.h"
 #include "storage.h"
+#include "ui_text.h"
 
 #define MENU_FG        0xffffU
 #define MENU_BG        0x0000U
@@ -112,30 +113,11 @@ static void draw_title_divider(text_id_t title)
     lcr_lcd_fill_rect(0U, 20U, 128U, 1U, MENU_DIM);
 }
 
-/* Format a decimal uint32 into a caller buffer (size >= 11). */
-static void format_u32(uint32_t value, char out[11])
-{
-    char rev[10];
-    uint8_t n = 0U;
-    if (value == 0UL) {
-        rev[n++] = '0';
-    } else {
-        while (value != 0UL && n < 10U) {
-            rev[n++] = (char)('0' + (value % 10UL));
-            value /= 10UL;
-        }
-    }
-    for (uint8_t i = 0U; i < n; ++i) {
-        out[i] = rev[n - 1U - i];
-    }
-    out[n] = '\0';
-}
-
 static void draw_label_value(uint8_t y, text_id_t label, uint32_t value)
 {
     const char *lbl = LCR_TR(label);
     char num[11];
-    format_u32(value, num);
+    ui_format_u32(value, num);
     text_at(4U, y, lbl, MENU_FG, MENU_BG);
     uint8_t x = (uint8_t)(4U + i18n_text_cells(lbl) * 6U);
     text_at(x, y, num, MENU_FG, MENU_BG);
@@ -200,7 +182,7 @@ static const char *item_value_text(uint8_t item)
     }
 }
 
-static void draw_row(uint8_t item, bool selected)
+static void draw_row_ex(uint8_t item, bool selected, bool bg_cleared)
 {
     if (item >= MENU_ITEM_COUNT) {
         return;
@@ -212,7 +194,9 @@ static void draw_row(uint8_t item, bool selected)
     uint8_t y = row_y(slot);
     uint16_t fg = selected ? MENU_BG : MENU_FG;
     uint16_t bg = selected ? MENU_FG : MENU_BG;
-    lcr_lcd_fill_rect(0U, (uint8_t)(y - 1U), 128U, 14U, bg);
+    if (!bg_cleared || selected) {
+        lcr_lcd_fill_rect(0U, (uint8_t)(y - 1U), 128U, 14U, bg);
+    }
     text_at(4U, y, LCR_TR(kMenuItems[item]), fg, bg);
 
     const char *value = item_value_text(item);
@@ -221,6 +205,11 @@ static void draw_row(uint8_t item, bool selected)
         uint8_t x = (uint8_t)(128U - 4U - cells * 6U);
         text_at(x, y, value, fg, bg);
     }
+}
+
+static void draw_row(uint8_t item, bool selected)
+{
+    draw_row_ex(item, selected, false);
 }
 
 static void draw_page_badge(void)
@@ -247,7 +236,7 @@ static void draw_page_rows(void)
         if (item >= MENU_ITEM_COUNT) {
             break;
         }
-        draw_row(item, item == g_selected);
+        draw_row_ex(item, item == g_selected, true);
     }
 }
 
@@ -255,7 +244,6 @@ static void draw_list_full(void)
 {
     screen_begin();
     text_at(4U, 3U, LCR_TR(STR_MENU_TITLE), MENU_FG, MENU_BG);
-    draw_page_badge();
     lcr_lcd_fill_rect(0U, 17U, 128U, 1U, MENU_DIM);
     draw_page_rows();
     text_centered(114U, LCR_TR(STR_MENU_HINT), MENU_FG);
@@ -288,15 +276,30 @@ static void draw_sensor_row(uint8_t slot, text_id_t label_id, bool active,
     text_at((uint8_t)(128U - 4U - cells * 6U), y, v, fg, bg);
 }
 
-static void draw_sensors_detail(void)
+static void draw_sensors_row(uint8_t slot)
 {
     const openlcr_settings_t *cfg = settings_const();
+    bool dht_active = cfg->test_mode == (uint8_t)SETTINGS_TEST_DHT;
+    if (slot == 0U) {
+        draw_sensor_row(0U, STR_TEST_DHT, dht_active, g_sensors_sel == 0U);
+    } else {
+        draw_sensor_row(1U, STR_POT_TITLE,
+                        cfg->test_mode == (uint8_t)SETTINGS_TEST_POT,
+                        g_sensors_sel == 1U);
+    }
+}
+
+static void draw_sensors_rows(void)
+{
+    draw_sensors_row(0U);
+    draw_sensors_row(1U);
+}
+
+static void draw_sensors_detail(void)
+{
     screen_begin();
     draw_title_divider(STR_MENU_SENSORS);
-    draw_sensor_row(0U, STR_TEST_DHT, cfg->test_mode == (uint8_t)SETTINGS_TEST_DHT,
-                    g_sensors_sel == 0U);
-    draw_sensor_row(1U, STR_POT_TITLE, cfg->test_mode == (uint8_t)SETTINGS_TEST_POT,
-                    g_sensors_sel == 1U);
+    draw_sensors_rows();
     text_centered(112U, LCR_TR(STR_SENSOR_HINT), MENU_FG);
 }
 
@@ -347,7 +350,7 @@ static void draw_diagnostics_detail(void)
     uint32_t battery_mv = (uint32_t)scaled * 2UL;
     const char *bat_lbl = LCR_TR(STR_BAT);
     char num[11];
-    format_u32(battery_mv, num);
+    ui_format_u32(battery_mv, num);
     text_at(4U, 34U, bat_lbl, MENU_FG, MENU_BG);
     uint8_t x = (uint8_t)(4U + i18n_text_cells(bat_lbl) * 6U);
     text_at(x, 34U, num, MENU_FG, MENU_BG);
@@ -454,13 +457,9 @@ void menu_open(void)
 
 void menu_flush_settings(void)
 {
-#if OPENLCR_FULL_FLASH
-    g_dirty = false; /* full-flash profile has no persistent settings storage */
-#else
     if (g_dirty && storage_save_all()) {
         g_dirty = false;
     }
-#endif
 }
 
 void menu_tick_5ms(void)
@@ -575,10 +574,13 @@ menu_result_t menu_handle_event(uint8_t event)
     }
     if (g_screen == SCREEN_SENSORS) {
         switch (event) {
-        case INPUT_EVENT_MODE_SHORT:
+        case INPUT_EVENT_MODE_SHORT: {
+            uint8_t old_sel = g_sensors_sel;
             g_sensors_sel = (g_sensors_sel != 0U) ? 0U : 1U;
-            draw_sensors_detail();
+            draw_sensors_row(old_sel);
+            draw_sensors_row(g_sensors_sel);
             return MENU_RESULT_CONTINUE;
+        }
         case INPUT_EVENT_TEST_SHORT: {
             openlcr_settings_t *cfg = settings_get();
             uint8_t desired = (g_sensors_sel == 0U) ? (uint8_t)SETTINGS_TEST_DHT
@@ -586,7 +588,7 @@ menu_result_t menu_handle_event(uint8_t event)
             cfg->test_mode = (cfg->test_mode == desired) ? (uint8_t)SETTINGS_TEST_AUTO
                                                          : desired;
             g_dirty = true;
-            draw_sensors_detail();
+            draw_sensors_rows();
             return MENU_RESULT_CONTINUE;
         }
         default:
