@@ -403,7 +403,8 @@ int main(void)
     uint8_t blob[SETTINGS_PAYLOAD_SIZE] = {0};
     check(settings_serialize(blob), "settings serialize");
     check(blob[0] == 0U && blob[1] == SETTINGS_AUTO_OFF_120S && blob[2] == SETTINGS_AVG_2X
-          && blob[3] == 0U && blob[4] == SETTINGS_CONT_50OHM,
+          && blob[3] == SETTINGS_CONT_50OHM && blob[4] == 0U && blob[5] == 0U
+          && blob[6] == 0U && blob[7] == 0U,
           "settings serialized bytes");
     settings_reset_defaults();
     check(settings_deserialize(blob), "settings deserialize");
@@ -416,14 +417,10 @@ int main(void)
     check(!settings_deserialize(bad_settings), "settings reject invalid auto-off value");
     bad_settings[1] = 0U; bad_settings[2] = SETTINGS_AVG_COUNT;
     check(!settings_deserialize(bad_settings), "settings reject invalid averaging value");
-    bad_settings[2] = 0U; bad_settings[4] = SETTINGS_CONT_COUNT;
+    bad_settings[2] = 0U; bad_settings[3] = (uint8_t)SETTINGS_CONT_COUNT;
     check(!settings_deserialize(bad_settings), "settings reject invalid continuity value");
-    bad_settings[4] = 0U; bad_settings[5] = 1U;
+    bad_settings[3] = 0U; bad_settings[4] = 1U;
     check(!settings_deserialize(bad_settings), "settings reject nonzero reserved byte");
-    uint8_t legacy_settings[SETTINGS_PAYLOAD_SIZE] = {1U, 0U, 0U, 5U, 0U, 0U, 0U, 0U};
-    settings_reset_defaults();
-    check(settings_deserialize(legacy_settings), "settings legacy test mode byte accepted");
-    check(settings_continuity_ohms() == 5U, "settings legacy test mode byte ignored");
     /* v23 (version 1) 4-byte payload migration. */
     uint8_t old_blob[4] = {0U, SETTINGS_AUTO_OFF_120S, SETTINGS_AVG_2X, 0U};
     check(settings_deserialize_v1(old_blob), "settings v1 migration accepted");

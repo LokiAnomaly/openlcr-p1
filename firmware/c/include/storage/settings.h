@@ -38,8 +38,8 @@ typedef enum {
 } settings_averaging_t;
 
 /* Serialized payload layout: buzzer_on, auto_off_code, averaging_code,
- * reserved byte 3 (legacy test_mode, ignored), continuity_code, then three
- * reserved zero bytes.  Manual functions are transient and not stored. */
+ * continuity_code, then four reserved zero bytes.  Manual functions are
+ * transient and not stored. */
 typedef struct {
     uint8_t buzzer_on;         /* 0/1 */
     uint8_t auto_off_code;     /* settings_auto_off_t */

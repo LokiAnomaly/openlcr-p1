@@ -68,18 +68,16 @@ size.
   page `0x0800FE00–0x08010000`. One 48-byte CRC-32 protected record starts at
   `0x0800FE00`; the rest of the page stays erased (`0xFF`). The stock record at
   `0x0800FFD0` is not read.
-- **Record layout:** at offset `0x00` magic `0x4F4C4350`, version `1`, payload
+- **Record layout:** at offset `0x00` magic `0x4F4C4350`, version `2`, payload
   length `32`; at `0x0C` the 16-byte calibration payload (ADC scale at `+12`
   and timed-path bytes); at `0x1C` the 8-byte settings payload `{buzzer_on,
-  auto_off_code, averaging_code, 0, continuity_code, 0, 0, 0}`; byte 3 was the
-  legacy test-mode selector and is ignored on load; at `0x24` eight reserved
-  zero bytes; at `0x2C` CRC-32 over the first 44 bytes.
+  auto_off_code, averaging_code, continuity_code, 0, 0, 0, 0}`; at `0x24`
+  eight reserved zero bytes; at `0x2C` CRC-32 over the first 44 bytes.
   The page erases as a unit, so settings and calibration are always rewritten
   together and verified.
 - **Settings compatibility:** the payload is fixed at 8 bytes; the legacy
-  4-byte v1 deserializer remains available for old payloads, and the legacy
-  byte-3 test-mode selector is ignored. Manual functions are transient and
-  never stored as settings.
+  4-byte settings deserializer remains available for old payloads. Manual
+  functions are transient and never stored as settings.
 - **Calibration validation:** ADC scale must be `3000..7000` and timing bytes
   `1..200`; implausible results restore defaults (scale `4940`, zero timing)
   and are never persisted. Records with an invalid scale are rejected on load.

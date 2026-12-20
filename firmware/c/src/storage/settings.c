@@ -148,8 +148,8 @@ bool settings_serialize(uint8_t out[SETTINGS_PAYLOAD_SIZE])
     out[0] = g_settings.buzzer_on;
     out[1] = g_settings.auto_off_code;
     out[2] = g_settings.averaging_code;
-    out[3] = 0U; /* legacy test_mode byte; manual functions are transient */
-    out[4] = g_settings.continuity_code;
+    out[3] = g_settings.continuity_code;
+    out[4] = 0U;
     out[5] = 0U;
     out[6] = 0U;
     out[7] = 0U;
@@ -186,9 +186,8 @@ bool settings_deserialize(const uint8_t in[SETTINGS_PAYLOAD_SIZE])
     candidate.buzzer_on = in[0];
     candidate.auto_off_code = in[1];
     candidate.averaging_code = in[2];
-    candidate.continuity_code = in[4];
-    /* Byte 3 held the legacy test mode; manual functions are transient now. */
-    candidate.reserved[0] = 0U;
+    candidate.continuity_code = in[3];
+    candidate.reserved[0] = in[4];
     candidate.reserved[1] = in[5];
     candidate.reserved[2] = in[6];
     candidate.reserved[3] = in[7];

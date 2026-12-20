@@ -55,13 +55,13 @@ recursively sorted by basename to keep link order deterministic. See
 The final page `0x0800FE00` is erased as a unit and one 48-byte record is
 rewritten and verified:
 
-- **Header** at `0x00`: magic `0x4F4C4350`, version `1`, payload length `32`.
+- **Header** at `0x00`: magic `0x4F4C4350`, version `2`, payload length `32`.
 - **Calibration** at `0x0C`: 16-byte payload (ADC scale at `+12` and three
   timed-path bytes). Validation rejects implausible values and restores
   defaults.
 - **Settings** at `0x1C`: 8-byte payload `{buzzer_on, auto_off_code,
-  averaging_code, 0, continuity_code, 0, 0, 0}`. Byte 3 is the ignored legacy
-  test-mode byte; manual functions are transient.
+  averaging_code, continuity_code, 0, 0, 0, 0}`. Manual functions are transient
+  and not stored.
 - **Reserved** at `0x24`: eight zero bytes.
 - **CRC-32** at `0x2C`: computed over the first 44 bytes.
 
