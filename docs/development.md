@@ -57,7 +57,8 @@ explicit `--port` and `--confirm-test-device`.
 ## Build constraints
 
 - Application window is `0x08001800–0x0800FE00` (58,880 B). The linker and
-  `tools/builder.py` reject overflow; v29 uses 57,775 B, leaving 1,105 B.
+  `tools/builder.py` reject overflow; check `openlcr.py inspect` after each
+  build for current usage and free bytes.
 - Persistence page is `0x0800FE00–0x08010000`; never link code there or change
   the record layout without updating the format version and docs.
 - No libc/libgcc and no initialized writable data: writable statics must be

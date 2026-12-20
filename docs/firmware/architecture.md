@@ -60,7 +60,8 @@ rewritten and verified:
   timed-path bytes). Validation rejects implausible values and restores
   defaults.
 - **Settings** at `0x1C`: 8-byte payload `{buzzer_on, auto_off_code,
-  averaging_code, test_mode, continuity_code, 0, 0, 0}`.
+  averaging_code, 0, continuity_code, 0, 0, 0}`. Byte 3 is the ignored legacy
+  test-mode byte; manual functions are transient.
 - **Reserved** at `0x24`: eight zero bytes.
 - **CRC-32** at `0x2C`: computed over the first 44 bytes.
 
@@ -73,7 +74,9 @@ each reflash and calibration runs once on first boot.
 - In component mode (PC14 low), short MODE toggles Zener mode; in IR mode
   (PC14 high), short MODE cycles IR screens and Zener is never enabled.
 - Long MODE in idle opens Tools. In menus, TEST short = OK/edit, ZENER short =
-  next/back, long ZENER = repeat next, long TEST = leave menu.
+  next/back, long ZENER = repeat next, long TEST = leave menu. Sensors and
+  Test mode open transient manual functions directly; leaving Tools returns to
+  normal Auto measurement without any persisted On/Off state.
 - Result titles use component nouns (`Capacitor`, `Resistor`, `Dual
   Resistors`); quantity labels remain Capacitance/Resistance/Inductance.
 

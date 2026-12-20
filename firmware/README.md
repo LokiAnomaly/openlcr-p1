@@ -71,13 +71,15 @@ size.
 - **Record layout:** at offset `0x00` magic `0x4F4C4350`, version `1`, payload
   length `32`; at `0x0C` the 16-byte calibration payload (ADC scale at `+12`
   and timed-path bytes); at `0x1C` the 8-byte settings payload `{buzzer_on,
-  auto_off_code, averaging_code, test_mode, continuity_code, 0, 0, 0}`; at
-  `0x24` eight reserved zero bytes; at `0x2C` CRC-32 over the first 44 bytes.
+  auto_off_code, averaging_code, 0, continuity_code, 0, 0, 0}`; byte 3 was the
+  legacy test-mode selector and is ignored on load; at `0x24` eight reserved
+  zero bytes; at `0x2C` CRC-32 over the first 44 bytes.
   The page erases as a unit, so settings and calibration are always rewritten
   together and verified.
 - **Settings compatibility:** the payload is fixed at 8 bytes; the legacy
-  4-byte v1 deserializer remains available for old payloads, and separate
-  DHT11/DHT22 modes collapse to the single auto-detecting DHT mode.
+  4-byte v1 deserializer remains available for old payloads, and the legacy
+  byte-3 test-mode selector is ignored. Manual functions are transient and
+  never stored as settings.
 - **Calibration validation:** ADC scale must be `3000..7000` and timing bytes
   `1..200`; implausible results restore defaults (scale `4940`, zero timing)
   and are never persisted. Records with an invalid scale are rejected on load.
@@ -164,24 +166,27 @@ To add a language:
 - **Zener mode:** PF6 on, ADC channel 2 sampled/scaled with saturation; the
   Averaging setting multiplies the ADC sample count (1x/2x/4x = 10/20/40);
   reverse-insertion warning screen.
-- **Manual modes / Sensors (component mode, PC14 low):** Tools → Sensors hosts
-  DHT and Potentiometer modules (TEST toggles selected module On/Off, ZENER
-  short selects row, long ZENER back). Tools → Test mode cycles the manual
-  Auto/Continuity/Live R modes. Continuity/Live R/Potentiometer use the fast
-  bounded per-pair `measure_manual_resistance()` primitive (one pair per main
-  loop tick, cooperative TEST cancellation, short settling, no full-scan
-  timing) so buttons remain responsive. Backdrops use stock-style green
-  diagrams + colored numbered pads and partial value updates. Continuity
-  displays resistance/threshold/`CONTINUITY`/`OPEN` and sounds a continuous
-  tone in range with Buzzer on. Potentiometer reports total, wiper pin, L/R
-  legs and position % in real time, tracks OK/WEAR (leg-sum vs total mismatch
-  >20%) or OPEN, fault count and min/max span; short ZENER toggles a `Pot Info`
-  page. Linear/log taper auto-recognition remains deferred (needs mechanical
-  angle/controlled rotation reference). TEST short toggles Hold/Resume; Hold
-  releases PB3/front-end and DHT power. Averaging 1x/2x/4x averages resistance
-  measurement blocks; auto component scan stays single-pass.
-- **Experimental DHT11/DHT22:** Sensors page hosts the single `DHT` module
-  (legacy persisted DHT11/DHT22 modes migrate to auto DHT). Entering or
+- **Manual functions / Sensors (component mode, PC14 low):** Tools → Sensors
+  lists DHT and Potentiometer; Tools → Test mode lists Cont and Live R. TEST
+  opens the selected function directly and exits the menu; there is no
+  On/Off state and no persisted test mode. ZENER short selects a row, long
+  ZENER goes back. Entering Tools from an active function stops it and
+  returning home resumes normal Auto measurement. Continuity/Live
+  R/Potentiometer use the fast bounded per-pair `measure_manual_resistance()`
+  primitive (one pair per main loop tick, cooperative TEST cancellation,
+  short settling, no full-scan timing) so buttons remain responsive.
+  Backdrops use stock-style green diagrams + colored numbered pads and partial
+  value updates. Continuity displays resistance/threshold/`CONTINUITY`/`OPEN`
+  and sounds a continuous tone in range with Buzzer on. Potentiometer reports
+  total, wiper pin, L/R legs and position % in real time, tracks OK/WEAR
+  (leg-sum vs total mismatch >20%) or OPEN, fault count and min/max span;
+  short ZENER toggles a `Pot Info` page. Linear/log taper auto-recognition
+  remains deferred (needs mechanical angle/controlled rotation reference).
+  TEST short toggles Hold/Resume; Hold releases PB3/front-end and DHT power.
+  Averaging 1x/2x/4x averages resistance measurement blocks; auto component
+  scan stays single-pass.
+- **Experimental DHT11/DHT22:** Tools → Sensors hosts the single `DHT`
+  function. Entering or
   resuming DHT probes the six 3-pin VDD/DATA/GND permutations in order
   (`V-D-G`, `G-V-D`, `G-D-V`, `V-G-D`, `D-V-G`, `D-G-V`) with a
   strong sense-pin pull-up retry, locks the successful mode and renders a
@@ -191,9 +196,11 @@ To add a language:
   pull-up is recommended and frontend current/voltage limits are unverified.
 - **IR mode:** PC14 high selects IR; TIM4/EXTI capture and multi-protocol
   decode (NEC, RC6 and others), waveform/Info screens, optional decode beep.
-- **Tools menu:** flat paged overlay with Sensors, Test mode, Averaging,
-  Continuity threshold, Buzzer, Auto-off, Calibration, Diagnostics, Restore
-  defaults and About. Settings save to the persistence page with CRC-32.
+- **Tools menu:** flat paged overlay with Sensors (DHT/Potentiometer), Test
+  mode (Cont/Live R), Averaging, Continuity threshold, Buzzer, Auto-off,
+  Calibration, Diagnostics, Restore defaults and About. Manual functions are
+  opened directly, not toggled On/Off. Settings save to the persistence page
+  with CRC-32.
 - **Display refresh:** result screens reuse their title/diagram and clear only
   the value rows when the component/role layout is unchanged; identification
   backdrops are cached; IR result/info/history rows are patched only when

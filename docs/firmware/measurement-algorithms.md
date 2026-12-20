@@ -255,7 +255,8 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   bracketing, validation of ADC scale and timing bytes with defaults fallback.
   Standard builds persist calibration and settings together in one CRC-32
   protected record on the final flash page `0x0800FE00–0x08010000`.
-- **Manual modes:** Continuity, Live-R and Potentiometer use
+- **Manual functions (transient, opened from Tools; no persisted On/Off
+  state):** Continuity, Live-R and Potentiometer use
   `measure_manual_resistance(r0, r1, r2)` with bounded settling, direct scaled
   ADC averages and cooperative TEST cancellation, one pair per main-loop tick.
   Averaging 1x/2x/4x applies across measurement blocks. Potentiometer reports
