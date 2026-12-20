@@ -14,10 +14,6 @@
 #include "regs.h"
 #include "timing.h"
 
-static const uint16_t kSense[3] = {2U, 8U, 64U};     /* PA1/PA3/PA6 */
-static const uint16_t kDriveA[3] = {16U, 128U, 4U};  /* PA4/PA7/PB2 */
-static const uint16_t kDriveB[3] = {32U, 256U, 1024U}; /* PA5/PB1/PB10 */
-
 static uint32_t mul_div_u32(uint32_t value, uint32_t mul, uint32_t div)
 {
     /* 64-bit intermediate: the 0.7909*delta and 0.5347*raw correction terms
@@ -41,17 +37,6 @@ static void pin_check_drive(uint16_t offset, bool high)
 static void pin_check_configure(uint16_t offset)
 {
     probe_configure(PROBE_PIN(offset));
-}
-
-static uint16_t abs_diff16(uint16_t a, uint16_t b)
-{
-    return (a > b) ? (uint16_t)(a - b) : (uint16_t)(b - a);
-}
-
-static uint16_t scale_subtract(uint16_t value)
-{
-    uint16_t scale = adc_get_scale();
-    return (scale > value) ? (uint16_t)(scale - value) : 0U;
 }
 
 /* Stock 0x08002454 pin-contact check and scan-stage selector.
@@ -100,13 +85,13 @@ void pin_check_diagnostics(void)
     pin_check_drive(2U, false);
     pin_check_drive(0U, false);
     SCR(16) = pin_check_sample(14U, 5U);
-    SCR(26) = abs_diff16(SCR(16), SCR(0));
+    SCR(26) = math_abs_diff16(SCR(16), SCR(0));
 
     probe_configure(0x1000U);
     pin_check_drive(4U, true);
     pin_check_drive(14U, false);
     pin_check_drive(0U, true);
-    SCR(6) = scale_subtract(pin_check_sample(16U, 5U));
+    SCR(6) = math_sat_sub16(adc_get_scale(), pin_check_sample(16U, 5U));
 
     probe_drive(0x0800U, false);
     lcr_delay_ms(10U);
@@ -114,15 +99,15 @@ void pin_check_diagnostics(void)
     pin_check_drive(4U, true);
     pin_check_drive(14U, false);
     pin_check_drive(0U, false);
-    SCR(8) = scale_subtract(pin_check_sample(16U, 5U));
+    SCR(8) = math_sat_sub16(adc_get_scale(), pin_check_sample(16U, 5U));
 
     probe_configure(0x1000U);
     pin_check_drive(4U, true);
     pin_check_drive(14U, false);
     pin_check_configure(0U);
-    SCR(10) = scale_subtract(pin_check_sample(16U, 5U));
+    SCR(10) = math_sat_sub16(adc_get_scale(), pin_check_sample(16U, 5U));
 
-    SCR(28) = abs_diff16(SCR(6), SCR(8));
+    SCR(28) = math_abs_diff16(SCR(6), SCR(8));
 
     uint16_t d1 = SCR(26);
     uint16_t d2 = SCR(28);
@@ -160,15 +145,15 @@ uint32_t class3_ir_value_helper(uint8_t role_a, uint8_t role_b)
     if (role_a > 2U || role_b > 2U) {
         return 0U;
     }
-    probe_drive(kSense[role_a], true);
-    probe_drive(kDriveA[role_b], false);
+    probe_drive(kProbeSense[role_a], true);
+    probe_drive(kProbeDriveA[role_b], false);
 
     uint16_t sample = adc_get_scale();
     for (uint32_t n = 0; n < 1000UL; ++n) {
         uint16_t prev = sample;
-        sample = sample_probe_adc(kSense[role_b], 0U);
-        probe_configure(kDriveA[role_b]);
-        probe_drive(kDriveB[role_b], false);
+        sample = sample_probe_adc(kProbeSense[role_b], 0U);
+        probe_configure(kProbeDriveA[role_b]);
+        probe_drive(kProbeDriveB[role_b], false);
         if (sample < prev) {
             continue;
         }
@@ -192,17 +177,17 @@ uint16_t class3_cap_value_helper(uint8_t role_a, uint8_t role_b)
     uint32_t sum = 0U;
     uint32_t count = 0U;
     for (uint32_t round = 0UL; round < 100UL; ++round) {
-        probe_drive(kSense[role_a], true);
-        probe_drive(kSense[role_b], false);
-        probe_drive(kDriveA[role_a], true);
-        probe_drive(kDriveB[role_a], false);
+        probe_drive(kProbeSense[role_a], true);
+        probe_drive(kProbeSense[role_b], false);
+        probe_drive(kProbeDriveA[role_a], true);
+        probe_drive(kProbeDriveB[role_a], false);
         lcr_delay_us(50);
-        uint16_t high = sample_probe_adc(kSense[role_b], 0U);
+        uint16_t high = sample_probe_adc(kProbeSense[role_b], 0U);
 
-        probe_drive(kSense[role_a], false);
-        probe_drive(kDriveB[role_b], true);
+        probe_drive(kProbeSense[role_a], false);
+        probe_drive(kProbeDriveB[role_b], true);
         lcr_delay_us(50);
-        uint16_t low = sample_probe_adc(kSense[role_b], 0U);
+        uint16_t low = sample_probe_adc(kProbeSense[role_b], 0U);
 
         if (high > low) {
             sum += (uint16_t)(high - low);
@@ -508,9 +493,9 @@ void acquire_voltage_loss(uint8_t role_a, uint8_t role_b)
     discharge_and_check_probes();
 
     /* Role-b sense pin: MODER output, OTYPER cleared, ODR cleared (low). */
-    probe_drive(kSense[role_b], false);
+    probe_drive(kProbeSense[role_b], false);
     /* Role-a drive-A pin: MODER output, OTYPER cleared, ODR cleared (low). */
-    probe_drive(kDriveA[role_a], false);
+    probe_drive(kProbeDriveA[role_a], false);
     (void)pin_b;
     (void)pin_a;
     (void)port_a_b;
@@ -773,18 +758,18 @@ bool timed_inductance_candidate(uint8_t role_r0, uint8_t role_r1)
     uint32_t base_offset = high_mode ? 7120UL : 320UL;
 
     probe_configure(0x1000U);
-    probe_drive(kSense[role_r0], false);
+    probe_drive(kProbeSense[role_r0], false);
     if (high_mode) {
-        probe_drive(kDriveA[role_r1], false);
+        probe_drive(kProbeDriveA[role_r1], false);
     } else {
-        probe_drive(kSense[role_r1], false);
+        probe_drive(kProbeSense[role_r1], false);
     }
 
     /* Up to 20 precheck samples (stock order: role_r1 sel10, then role_r0
      * sel0); stop early once both sense nodes are low. */
     for (uint32_t i = 0UL; i < 20UL; ++i) {
-        uint16_t b = sample_probe_adc(kSense[role_r1], 10U);
-        uint16_t a = sample_probe_adc(kSense[role_r0], 0U);
+        uint16_t b = sample_probe_adc(kProbeSense[role_r1], 10U);
+        uint16_t a = sample_probe_adc(kProbeSense[role_r0], 0U);
         if (b < 4U && a < 4U) {
             break;
         }
@@ -810,9 +795,9 @@ bool timed_inductance_candidate(uint8_t role_r0, uint8_t role_r1)
      * capture hardware setup, clear pending RTC/TIM3 status, then start
      * RTC/TIM3 and immediately drive role_r0's sense pin high inline. */
     if (high_mode) {
-        probe_drive(kDriveA[role_r1], false);
+        probe_drive(kProbeDriveA[role_r1], false);
     } else {
-        probe_drive(kSense[role_r1], false);
+        probe_drive(kProbeSense[role_r1], false);
     }
     timing_inductor_prestart();
     inductor_start_capture_and_drive(role_r0);
@@ -828,18 +813,14 @@ bool timed_inductance_candidate(uint8_t role_r0, uint8_t role_r1)
     }
     if ((g_measure.ind_flags & 2U) != 0U) {
         /* Timeout: stop timers and release the probe; no inductor result. */
-        RTC_CFG_A &= ~1UL;
-        TIM3_CR1 &= ~1UL;
-        TIM3_DIER &= ~1UL;
+        timing_capture_stop();
         g_measure.ind_flags = 0U;
         probe_configure(0x1000U);
         return false;
     }
 
     discharge_and_check_probes();
-    RTC_CFG_A &= ~1UL;
-    TIM3_CR1 &= ~1UL;
-    TIM3_DIER &= ~1UL;
+    timing_capture_stop();
     g_measure.ind_flags = (uint8_t)(g_measure.ind_flags & (uint8_t)~3U);
     probe_configure(0x1000U);
 

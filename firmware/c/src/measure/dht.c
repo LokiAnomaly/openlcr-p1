@@ -13,9 +13,6 @@
 #include "probe.h"
 #include "regs.h"
 
-static const uint16_t kDriveA[3] = {16U, 128U, 4U};    /* PA4/PA7/PB2 */
-static const uint16_t kDriveB[3] = {32U, 256U, 1024U}; /* PA5/PB1/PB10 */
-static const uint16_t kSense[3] = {2U, 8U, 64U};       /* PA1/PA3/PA6 */
 static const uint32_t kSenseMask[3] = {1UL << 1, 1UL << 3, 1UL << 6};
 
 static const dht_pinout_t kCandidates[DHT_PINOUT_CANDIDATES] = {
@@ -97,18 +94,18 @@ bool dht_power_on(const dht_pinout_t *pinout)
      * role reaches its pin through frontend series resistors; using drive A,
      * drive B and the sense pin together lowers the source/sink impedance so
      * the DHT's mA supply pulse has the best chance of staying in regulation. */
-    probe_drive(kDriveA[g_vdd_role], true);
-    probe_drive(kDriveB[g_vdd_role], true);
-    probe_drive(kSense[g_vdd_role], true);
-    probe_drive(kDriveA[g_gnd_role], false);
-    probe_drive(kDriveB[g_gnd_role], false);
-    probe_drive(kSense[g_gnd_role], false);
+    probe_drive(kProbeDriveA[g_vdd_role], true);
+    probe_drive(kProbeDriveB[g_vdd_role], true);
+    probe_drive(kProbeSense[g_vdd_role], true);
+    probe_drive(kProbeDriveA[g_gnd_role], false);
+    probe_drive(kProbeDriveB[g_gnd_role], false);
+    probe_drive(kProbeSense[g_gnd_role], false);
     /* Release DATA: keep the ADC sense pin floating (no internal pull-up, so
      * it cannot fight the sensor pulling low through the frontend resistor)
      * and use the two drive pins as weak internal pull-ups instead. */
-    probe_configure_input_float(kSense[g_data_role]);
-    probe_configure_input_pullup(kDriveA[g_data_role]);
-    probe_configure_input_pullup(kDriveB[g_data_role]);
+    probe_configure_input_float(kProbeSense[g_data_role]);
+    probe_configure_input_pullup(kProbeDriveA[g_data_role]);
+    probe_configure_input_pullup(kProbeDriveB[g_data_role]);
     g_active = 1U;
     return true;
 }
@@ -137,17 +134,17 @@ bool dht_read(uint8_t out[5], dht_status_t *status, bool strong_pullup)
      * (strongest sink through the series resistors), then release the sense
      * pin floating and the two drive pins as weak pull-ups, and wait for the
      * 80 us low + 80 us high response. */
-    probe_drive(kDriveA[g_data_role], false);
-    probe_drive(kDriveB[g_data_role], false);
-    probe_drive(kSense[g_data_role], false);
+    probe_drive(kProbeDriveA[g_data_role], false);
+    probe_drive(kProbeDriveB[g_data_role], false);
+    probe_drive(kProbeSense[g_data_role], false);
     lcr_delay_ms(20U); /* DHT11 requires >=18 ms; DHT22 accepts this */
     if (strong_pullup) {
-        probe_configure_input_pullup(kSense[g_data_role]);
+        probe_configure_input_pullup(kProbeSense[g_data_role]);
     } else {
-        probe_configure_input_float(kSense[g_data_role]);
+        probe_configure_input_float(kProbeSense[g_data_role]);
     }
-    probe_configure_input_pullup(kDriveA[g_data_role]);
-    probe_configure_input_pullup(kDriveB[g_data_role]);
+    probe_configure_input_pullup(kProbeDriveA[g_data_role]);
+    probe_configure_input_pullup(kProbeDriveB[g_data_role]);
     dht_timer_start();
 
     if (!wait_while(true, 300U)) {       /* sensor should pull the line low */

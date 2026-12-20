@@ -11,7 +11,7 @@
  *                                     into payload +8, +7, +6;
  * then saves the record.
  *
- * Our firmware never writes the protected page 0x0800FE00-0x08010000.  A
+ * OpenLCR never writes the protected page 0x0800FE00-0x08010000.  A
  * same-layout record is persisted on the safe page at 0x0800FC00 (below the
  * protected page); the official updater overwrites that page on every flash,
  * so a newly flashed image naturally asks for calibration once.  Unlike the
@@ -33,15 +33,10 @@
 uint8_t g_cal_payload[16];
 bool g_cal_valid;
 
-static const uint16_t kCalDriveA[3] = {16U, 128U, 4U};     /* 0x0800EE50 */
-static const uint16_t kCalDriveB[3] = {32U, 256U, 1024U}; /* 0x0800EE5C */
-static const uint16_t kCalSense[3]  = {2U, 8U, 64U};      /* 0x0800EE68 */
-
 #define CAL_DEFAULT_SCALE 4940U
 #define CAL_SCALE_MIN     3000U
 #define CAL_SCALE_MAX     7000U
 
-#if !OPENLCR_FULL_FLASH
 static bool read_record(uint32_t address)
 {
     const volatile uint8_t *record = (const volatile uint8_t *)(uintptr_t)address;
@@ -71,7 +66,6 @@ static void apply_recorded_scale(void)
         adc_set_scale(scale);
     }
 }
-#endif
 
 void calibration_apply_defaults(void)
 {
@@ -83,7 +77,6 @@ void calibration_apply_defaults(void)
     adc_set_scale(CAL_DEFAULT_SCALE);
 }
 
-#if !OPENLCR_FULL_FLASH
 bool calibration_load_read_only(void)
 {
     if (read_record(CAL_RECORD_ADDR)) {
@@ -102,17 +95,6 @@ bool calibration_load_read_only(void)
     }
     return false;
 }
-#else
-bool calibration_load_read_only(void)
-{
-    /* Full-flash images own 0x0800FC00-0x08010000, so neither the stock
-     * record at 0x0800FFD0 nor the safe-page record is available.  Start with
-     * validated stock defaults in RAM (no forced boot prompt, no flash write). */
-    calibration_apply_defaults();
-    g_cal_valid = true;
-    return true;
-}
-#endif
 
 /* Stock 0x08007E00: one probe pair counts as shorted when both sampled roles
  * are strictly within +/-30 counts of half the current ADC scale. */
@@ -122,10 +104,10 @@ static bool pair_shorted(uint8_t role_a, uint8_t role_b)
         return false;
     }
     probe_configure(0x1000U);
-    probe_drive(kCalDriveA[role_a], true);
-    probe_drive(kCalDriveA[role_b], false);
-    uint16_t first = sample_probe_adc(kCalSense[role_a], 0U);
-    uint16_t second = sample_probe_adc(kCalSense[role_b], 0U);
+    probe_drive(kProbeDriveA[role_a], true);
+    probe_drive(kProbeDriveA[role_b], false);
+    uint16_t first = sample_probe_adc(kProbeSense[role_a], 0U);
+    uint16_t second = sample_probe_adc(kProbeSense[role_b], 0U);
     uint32_t half = (uint32_t)(adc_get_scale() >> 1);
     if ((uint32_t)first + 30UL <= half) {
         return false;
@@ -180,18 +162,18 @@ bool calibration_calibrate_adc_scale(uint8_t sample_count)
     /* Stock performs these probe sample/discharge phases with discarded
      * results; keep the same hardware side effects and final analog state. */
     for (uint32_t i = 0UL; i < 3UL; ++i) {
-        probe_drive(kCalDriveA[i], true);
-        probe_drive(kCalSense[i], false);
-        (void)sample_probe_adc(kCalSense[i], 5U);
-        probe_configure(kCalDriveA[i]);
-        probe_configure(kCalSense[i]);
+        probe_drive(kProbeDriveA[i], true);
+        probe_drive(kProbeSense[i], false);
+        (void)sample_probe_adc(kProbeSense[i], 5U);
+        probe_configure(kProbeDriveA[i]);
+        probe_configure(kProbeSense[i]);
     }
     for (uint32_t i = 0UL; i < 3UL; ++i) {
-        probe_drive(kCalDriveA[i], false);
-        probe_drive(kCalSense[i], true);
-        (void)sample_probe_adc(kCalSense[i], 5U);
-        probe_configure(kCalDriveA[i]);
-        probe_configure(kCalSense[i]);
+        probe_drive(kProbeDriveA[i], false);
+        probe_drive(kProbeSense[i], true);
+        (void)sample_probe_adc(kProbeSense[i], 5U);
+        probe_configure(kProbeDriveA[i]);
+        probe_configure(kProbeSense[i]);
     }
     probe_configure(0x1000U);
     return true;
@@ -214,33 +196,27 @@ uint8_t calibration_calibrate_timed_probe_path(uint8_t role_a, uint8_t role_b)
     g_measure.timing_timeout = 0U;
     configure_timed_probe_capture(role_a);
 
-    probe_drive(kCalSense[role_b], false);
-    probe_drive(kCalDriveB[role_a], true);
+    probe_drive(kProbeSense[role_b], false);
+    probe_drive(kProbeDriveB[role_a], true);
     RTC_CFG_A |= 1UL;
     TIM3_CR1 |= 1UL;
 
     uint32_t guard = 0UL;
     while ((g_measure.timing_flags & 1U) != 0U) {
         if (g_measure.timing_timeout > 9521U) {
-            RTC_CFG_A &= ~1UL;
-            TIM3_CR1 &= ~1UL;
-            TIM3_DIER &= ~1UL;
+            timing_capture_stop();
             g_measure.timing_flags &= (uint8_t)~3U;
             return 0U;
         }
         if (++guard > 300000000UL) {
-            RTC_CFG_A &= ~1UL;
-            TIM3_CR1 &= ~1UL;
-            TIM3_DIER &= ~1UL;
+            timing_capture_stop();
             g_measure.timing_flags &= (uint8_t)~3U;
             return 0U;
         }
     }
 
     discharge_and_check_probes();
-    RTC_CFG_A &= ~1UL;
-    TIM3_CR1 &= ~1UL;
-    TIM3_DIER &= ~1UL;
+    timing_capture_stop();
     g_measure.timing_flags &= (uint8_t)~3U;
 
     uint32_t raw = ((uint32_t)g_measure.timing_timeout << 16)

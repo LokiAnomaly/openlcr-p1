@@ -65,6 +65,14 @@ void timing_inductor_prestart(void)
     TIM3_SR &= ~1UL;
 }
 
+/* Stop the timed capture cleanly after a result, timeout or abort. */
+void timing_capture_stop(void)
+{
+    RTC_CFG_A &= ~1UL;
+    TIM3_CR1 &= ~1UL;
+    TIM3_DIER &= ~1UL;
+}
+
 static void timing_nvic_enable(uint8_t irq, uint8_t priority)
 {
     uint32_t word = (uint32_t)irq / 4UL;
@@ -80,14 +88,13 @@ static void timing_nvic_enable(uint8_t irq, uint8_t priority)
 void configure_timed_probe_capture(uint8_t role)
 {
     static const uint8_t selector[3] = {0U, 16U, 32U};
-    static const uint16_t sense_code[3] = {2U, 8U, 64U};
 
     uint8_t r6 = (role < 3U) ? selector[role] : 0U;
 
     RCC_APB1ENR |= 0x302UL;
     RCC_APB2ENR |= 0x5UL;
 
-    probe_configure((role < 3U) ? sense_code[role] : 0U);
+    probe_configure((role < 3U) ? kProbeSense[role] : 0U);
 
     EXTI_PR = TIMING_EXTI_MASK; /* 0x08003cb0 */
     EXTI_IMR &= ~TIMING_EXTI_MASK;

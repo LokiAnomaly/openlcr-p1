@@ -90,9 +90,9 @@ static void pin_drive_level(const probe_map_t *p, bool high)
     }
 }
 
-static const uint16_t kTableDriveA[3] = {16U, 128U, 4U};    /* 0x0800EE50 */
-static const uint16_t kTableDriveB[3] = {32U, 256U, 1024U}; /* 0x0800EE5C */
-static const uint16_t kTableSense[3]  = {2U, 8U, 64U};      /* 0x0800EE68 */
+const uint16_t kProbeDriveA[3] = {16U, 128U, 4U};    /* 0x0800EE50 */
+const uint16_t kProbeDriveB[3] = {32U, 256U, 1024U}; /* 0x0800EE5C */
+const uint16_t kProbeSense[3]  = {2U, 8U, 64U};      /* 0x0800EE68 */
 
 void configure_probe_roles(uint8_t r0, uint8_t r1, uint8_t r2)
 {
@@ -100,15 +100,15 @@ void configure_probe_roles(uint8_t r0, uint8_t r1, uint8_t r2)
     g_probe_roles.role_r1 = r1;
     g_probe_roles.role_r0 = r0;
 
-    g_probe_roles.pins[PR_DRIVE_A_R2] = kTableDriveA[r2];
-    g_probe_roles.pins[PR_DRIVE_A_R1] = kTableDriveA[r1];
-    g_probe_roles.pins[PR_DRIVE_A_R0] = kTableDriveA[r0];
-    g_probe_roles.pins[PR_DRIVE_B_R2] = kTableDriveB[r2];
-    g_probe_roles.pins[PR_DRIVE_B_R1] = kTableDriveB[r1];
-    g_probe_roles.pins[PR_DRIVE_B_R0] = kTableDriveB[r0];
-    g_probe_roles.pins[PR_SENSE_R2]   = kTableSense[r2];
-    g_probe_roles.pins[PR_SENSE_R1]   = kTableSense[r1];
-    g_probe_roles.pins[PR_SENSE_R0]   = kTableSense[r0];
+    g_probe_roles.pins[PR_DRIVE_A_R2] = kProbeDriveA[r2];
+    g_probe_roles.pins[PR_DRIVE_A_R1] = kProbeDriveA[r1];
+    g_probe_roles.pins[PR_DRIVE_A_R0] = kProbeDriveA[r0];
+    g_probe_roles.pins[PR_DRIVE_B_R2] = kProbeDriveB[r2];
+    g_probe_roles.pins[PR_DRIVE_B_R1] = kProbeDriveB[r1];
+    g_probe_roles.pins[PR_DRIVE_B_R0] = kProbeDriveB[r0];
+    g_probe_roles.pins[PR_SENSE_R2]   = kProbeSense[r2];
+    g_probe_roles.pins[PR_SENSE_R1]   = kProbeSense[r1];
+    g_probe_roles.pins[PR_SENSE_R0]   = kProbeSense[r0];
 }
 
 static void configure_pin_code(uint16_t code, uint32_t mode)

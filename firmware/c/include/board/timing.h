@@ -6,6 +6,7 @@
 
 void configure_timed_probe_capture(uint8_t role);
 void timing_inductor_prestart(void);
+void timing_capture_stop(void);
 void irq16_tim3_handler(void);
 void irq31_comparator_handler(void);
 

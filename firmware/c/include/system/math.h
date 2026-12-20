@@ -15,4 +15,15 @@ uint64_t lmul64(uint64_t a, uint64_t b);
 /* Fixed-point helpers used where stock renderers use f32/f64. */
 uint32_t f32_round_scale(uint32_t value, uint32_t numerator, uint32_t denominator);
 
+/* Saturating subtraction / absolute difference used by measurement paths. */
+static inline uint16_t math_sat_sub16(uint16_t a, uint16_t b)
+{
+    return (a > b) ? (uint16_t)(a - b) : 0U;
+}
+
+static inline uint16_t math_abs_diff16(uint16_t a, uint16_t b)
+{
+    return (a > b) ? (uint16_t)(a - b) : (uint16_t)(b - a);
+}
+
 #endif /* OPENLCR_C_MATH_H */

@@ -34,6 +34,11 @@ typedef struct {
 
 extern probe_roles_t g_probe_roles;
 
+/* Shared selector codes for the three socket roles (role 0/1/2). */
+extern const uint16_t kProbeDriveA[3];
+extern const uint16_t kProbeDriveB[3];
+extern const uint16_t kProbeSense[3];
+
 /* Access a selector by its stock u16 byte offset (0,2,4,...,16). */
 #define PROBE_PIN(byte_offset) (g_probe_roles.pins[(byte_offset) / 2U])
 

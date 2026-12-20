@@ -36,15 +36,9 @@ void measure_cancel_reset(void)
     g_measure_cancel = 0U;
 }
 
-static uint16_t sat16(uint16_t a, uint16_t b)
-{
-    return (a > b) ? (uint16_t)(a - b) : 0U;
-}
-
 static uint16_t scale_sub(uint16_t x)
 {
-    uint16_t scale = adc_get_scale();
-    return (scale > x) ? (uint16_t)(scale - x) : 0U;
+    return math_sat_sub16(adc_get_scale(), x);
 }
 
 static uint16_t pin_sample(uint16_t probe_offset, uint8_t selector)
@@ -342,18 +336,14 @@ void probe_timing_acquisition_candidate(uint8_t r0, uint8_t r1)
     if ((g_measure.timing_flags & 1U) != 0U) {
         /* Timeout: stop capture cleanly so a later stage cannot see stale
          * RTC/TIM3 state or a late comparator interrupt. */
-        RTC_CFG_A &= ~1UL;
-        TIM3_CR1 &= ~1UL;
-        TIM3_DIER &= ~1UL;
+        timing_capture_stop();
         g_measure.timing_flags &= (uint8_t)~3U;
         g_measure.acq_state = 3U;
         return;
     }
 
     discharge_and_check_probes();
-    RTC_CFG_A &= ~1UL;
-    TIM3_CR1 &= ~1UL;
-    TIM3_DIER &= ~1UL;
+    timing_capture_stop();
     g_measure.timing_flags &= (uint8_t)~2U;
     if (measure_cancelled()) {
         g_measure.acq_state = 3U;
@@ -548,7 +538,7 @@ void probe_classification_path_a(void)
         g_measure.class_id = (uint8_t)CLS_FET;
         g_measure.flags = (s <= 3911U) ? 0x68U : 0x62U;
         g_measure.res754[1] = SCR(14);                      /* +4 */
-        g_measure.res754[5] = sat16(SCR(14), SCR(20));     /* +20 */
+        g_measure.res754[5] = math_sat_sub16(SCR(14), SCR(20));     /* +20 */
         g_measure.res754[2] = udiv32(10000UL * SCR(14), 7120UL); /* +8 */
         set_roles_path_a(g_measure.roles754);
 
@@ -557,7 +547,7 @@ void probe_classification_path_a(void)
         pin_drive(8, false);
         pin_drive(6, false);
         SCR(16) = pin_sample(12, 0);
-        g_measure.res754[3] = sat16(pin_sample(14, 10), SCR(16));
+        g_measure.res754[3] = math_sat_sub16(pin_sample(14, 10), SCR(16));
 
         if ((g_measure.flags & 0x08U) != 0U) {
             uint16_t ret = bounded_mix((uint16_t)g_measure.res754[3],
@@ -590,7 +580,7 @@ void probe_classification_path_a(void)
         SCR(16) = pin_sample(12, 0);
         uint16_t denom = SCR(30);
         g_measure.res754[1] = (denom != 0U)
-            ? (uint16_t)(udiv32(7120UL * sat16(SCR(8), SCR(16)), denom))
+            ? (uint16_t)(udiv32(7120UL * math_sat_sub16(SCR(8), SCR(16)), denom))
             : 0U;
         g_measure.scan_stage = 6U;
         return;
@@ -619,7 +609,7 @@ void probe_classification_path_a(void)
     SCR(22) = s;
     g_measure.class_id = (uint8_t)CLS_FET;
     g_measure.flags = (s >= 977U) ? 0x58U : 0x52U;
-    g_measure.res770[5] = sat16(SCR(20), SCR(6));            /* +20 */
+    g_measure.res770[5] = math_sat_sub16(SCR(20), SCR(6));            /* +20 */
     g_measure.res770[2] = (uint16_t)udiv32(10000UL * scale_sub(SCR(6)), 7120UL); /* +8 */
     set_roles_path_a(g_measure.roles770);
 
@@ -629,7 +619,7 @@ void probe_classification_path_a(void)
     pin_drive(14, false);
     pin_drive(6, true);
     SCR(16) = pin_sample(16, 0);
-    g_measure.res770[3] = sat16(pin_sample(12, 10), SCR(16));
+    g_measure.res770[3] = math_sat_sub16(pin_sample(12, 10), SCR(16));
 
     if ((g_measure.flags & 0x08U) != 0U) {
         uint16_t ret = bounded_mix((uint16_t)g_measure.res770[3],
@@ -661,7 +651,7 @@ void probe_classification_path_a(void)
     SCR(8) = pin_sample(16, 5);
     SCR(14) = pin_sample(14, 0);
     g_measure.res770[1] = (SCR(14) != 0U)
-        ? (uint16_t)udiv32(7120UL * sat16(SCR(8), SCR(14)), SCR(14))
+        ? (uint16_t)udiv32(7120UL * math_sat_sub16(SCR(8), SCR(14)), SCR(14))
         : 0U;
     g_measure.scan_stage = 6U;
 }
@@ -714,10 +704,10 @@ void probe_classification_path_b(void)
     pin_drive(2, false);
     uint16_t s14 = pin_sample(14, 0);
     uint16_t s16 = pin_sample(16, 5);
-    uint16_t r4 = sat16(s16, s14);
+    uint16_t r4 = math_sat_sub16(s16, s14);
     s14 = pin_sample(14, 0);
     s16 = pin_sample(16, 5);
-    uint16_t r5 = sat16(s16, s14);
+    uint16_t r5 = math_sat_sub16(s16, s14);
     /* Stock sets state 6 and aborts only when r5 > r4 + 20. */
     if (r5 > (uint16_t)(r4 + 20U)) {
         g_measure.scan_stage = 6U;
@@ -738,7 +728,7 @@ void probe_classification_path_b(void)
     probe_pulse(PROBE_PIN(0), true, 10U);
     r5 = pin_sample(14, 0);
     uint16_t q = pin_sample(16, 5);
-    uint16_t r0 = sat16(q, r5);
+    uint16_t r0 = math_sat_sub16(q, r5);
     uint16_t r6;
     if (r0 > r4) {
         r4 = r0;
@@ -880,15 +870,15 @@ void probe_ratio_classification_stage(void)
     SCR(20) = pin_sample(12, 0);
     uint32_t ratio12;
     if (SCR(30) > (uint16_t)(SCR(4) + 100U)) {
-        ratio12 = udiv32(66011UL * sat16(SCR(30), SCR(4)), SCR(20));
+        ratio12 = udiv32(66011UL * math_sat_sub16(SCR(30), SCR(4)), SCR(20));
     } else {
-        uint16_t saved = sat16(SCR(30), SCR(4));
+        uint16_t saved = math_sat_sub16(SCR(30), SCR(4));
         pin_configure_role(6);
         pin_drive(0, false);
         SCR(6) = pin_sample(16, 10);
         SCR(30) = scale_sub(SCR(6));
         SCR(20) = pin_sample(12, 0);
-        ratio12 = udiv32(100UL * sat16(saved, SCR(20)), SCR(20));
+        ratio12 = udiv32(100UL * math_sat_sub16(saved, SCR(20)), SCR(20));
     }
     g_measure.ratio12 = ratio12;
 
@@ -935,7 +925,7 @@ void probe_ratio_classification_stage(void)
                 g_measure.flags = 0x14U;
             } else {
                 g_measure.res770[1] =
-                    div_or_zero(7120UL * sat16(SCR(8), SCR(14)), SCR(14));
+                    div_or_zero(7120UL * math_sat_sub16(SCR(8), SCR(14)), SCR(14));
             }
             goto adc11_770_path;
         }
@@ -955,7 +945,7 @@ void probe_ratio_classification_stage(void)
     }
     g_measure.flags = 14U;
     if (g_measure.class_id == (uint8_t)CLS_IDENT_2) {
-        g_measure.res770[1] = sat16(SCR(8), SCR(22));
+        g_measure.res770[1] = math_sat_sub16(SCR(8), SCR(22));
         g_measure.scan_stage = 6U;
         return;
     }
@@ -970,12 +960,12 @@ void probe_ratio_classification_stage(void)
         if (g_measure.res770[0] < cand) {
             g_measure.res770[0] = cand;
             g_measure.res770[2] = udiv32(10000UL * SCR(14), 7120UL);
-            g_measure.res770[1] = sat16(SCR(8), SCR(22));
+            g_measure.res770[1] = math_sat_sub16(SCR(8), SCR(22));
             g_measure.acc_update = 1;
         }
         if (g_measure.res770[0] < g_measure.ratio12) {
             g_measure.res770[0] = g_measure.ratio12;
-            g_measure.res770[1] = sat16(SCR(6), SCR(20));
+            g_measure.res770[1] = math_sat_sub16(SCR(6), SCR(20));
             g_measure.res770[2] = (uint16_t)(udiv32(10000UL * SCR(30), 7120UL) + 10000UL);
             g_measure.acc_update = 1;
         } else if (g_measure.acc_update == 0U) {
@@ -999,7 +989,7 @@ ratio8_block:
     SCR(32) = scale_sub(SCR(20));
     uint32_t ratio8;
     if (SCR(14) > (uint16_t)(SCR(4) + 100U)) {
-        ratio8 = udiv32(66011UL * sat16(SCR(14), SCR(4)), SCR(32));
+        ratio8 = udiv32(66011UL * math_sat_sub16(SCR(14), SCR(4)), SCR(32));
     } else {
         pin_configure_role(6);
         pin_drive(0, true);
@@ -1008,7 +998,7 @@ ratio8_block:
         SCR(32) = scale_sub(SCR(20));
         uint16_t r2 = (SCR(4) < SCR(14))
             ? (uint16_t)(SCR(14) - SCR(4)) : SCR(14);
-        ratio8 = udiv32(100UL * sat16(r2, SCR(32)), SCR(32));
+        ratio8 = udiv32(100UL * math_sat_sub16(r2, SCR(32)), SCR(32));
     }
     g_measure.ratio8 = ratio8;
     if (g_measure.prev_flags == 13U || g_measure.prev_flags == 32U
@@ -1050,8 +1040,8 @@ ratio8_block:
     g_measure.class_id = (uint8_t)CLS_SCR;
     g_measure.flags = 13U;
     g_measure.counter754++;
-    g_measure.res754[1] = sat16(SCR(22), SCR(16));
-    g_measure.res754[5] = sat16(SCR(6), SCR(16));
+    g_measure.res754[1] = math_sat_sub16(SCR(22), SCR(16));
+    g_measure.res754[5] = math_sat_sub16(SCR(6), SCR(16));
     set_roles_path_a(g_measure.roles754);
 
     probe_configure(0x1000U);
@@ -1101,17 +1091,17 @@ fallback_block:
         g_measure.class_id = (uint8_t)CLS_BJT;
         g_measure.flags = 13U;
         g_measure.acc_update = 0;
-        uint32_t cand = udiv32(66011UL * sat16(SCR(30), SCR(4)), SCR(32));
+        uint32_t cand = udiv32(66011UL * math_sat_sub16(SCR(30), SCR(4)), SCR(32));
         g_measure.ratio754 = cand;
         if (g_measure.res754[0] < cand) {
             g_measure.res754[0] = cand;
-            g_measure.res754[1] = sat16(SCR(22), SCR(16));
+            g_measure.res754[1] = math_sat_sub16(SCR(22), SCR(16));
             g_measure.res754[2] = udiv32(10000UL * SCR(30), 7120UL);
             g_measure.acc_update = 1;
         }
         if (g_measure.res754[0] < g_measure.ratio8) {
             g_measure.res754[0] = g_measure.ratio8;
-            g_measure.res754[1] = sat16(SCR(20), SCR(14));
+            g_measure.res754[1] = math_sat_sub16(SCR(20), SCR(14));
             g_measure.res754[2] =
                 (uint16_t)(udiv32(10000UL * SCR(14), 7120UL) + 10000UL);
             g_measure.acc_update = 1;
@@ -1135,7 +1125,7 @@ fallback_block:
     if (SCR(8) > (uint16_t)(SCR(16) + 250U)) {
         g_measure.flags = 0x24U;
     } else {
-        g_measure.res754[1] = div_or_zero(7120UL * sat16(SCR(8), SCR(16)), SCR(30));
+        g_measure.res754[1] = div_or_zero(7120UL * math_sat_sub16(SCR(8), SCR(16)), SCR(30));
     }
     goto adc11_754_path;
 
@@ -1284,9 +1274,9 @@ void rl_candidate_acquisition(void)
         uint16_t r4 = (max_pq < q) ? max_pq : q;
         uint16_t x = scale_sub(r7);
         uint16_t q1 = (x != 0U)
-            ? (uint16_t)udiv32(7120UL * sat16(r7, min_a), x) : 0U;
+            ? (uint16_t)udiv32(7120UL * math_sat_sub16(r7, min_a), x) : 0U;
         uint16_t q2 = (r4 != 0U)
-            ? (uint16_t)udiv32(7120UL * sat16(max_pq, r4), r4) : 0U;
+            ? (uint16_t)udiv32(7120UL * math_sat_sub16(max_pq, r4), r4) : 0U;
         val = ((uint32_t)q1 + q2) >> 1;
         flag = 0U;
     } else {
@@ -1445,9 +1435,9 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
         uint16_t r4 = (max_pq < q) ? max_pq : q;
         uint16_t x = scale_sub(r7);
         uint16_t q1 = (x != 0U)
-            ? (uint16_t)udiv32(7120UL * sat16(r7, min_a), x) : 0U;
+            ? (uint16_t)udiv32(7120UL * math_sat_sub16(r7, min_a), x) : 0U;
         uint16_t q2 = (r4 != 0U)
-            ? (uint16_t)udiv32(7120UL * sat16(max_pq, r4), r4) : 0U;
+            ? (uint16_t)udiv32(7120UL * math_sat_sub16(max_pq, r4), r4) : 0U;
         val = ((uint32_t)q1 + q2) >> 1;
         result_flag = 0U;
     } else {
