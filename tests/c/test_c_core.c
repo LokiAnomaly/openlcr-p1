@@ -352,7 +352,7 @@ int main(void)
         check(dht_detect_type(bad2) == DHT_TYPE_UNKNOWN, "DHT reject out-of-range frame");
     }
 
-    /* Clean-room 32/64-bit math helpers used by the full measurement engine. */
+    /* Freestanding 32/64-bit math helpers used by the full measurement engine. */
     check(udiv32(123456789UL, 1000UL) == 123456UL, "udiv32");
     check(urem32(123456789UL, 1000UL) == 789UL, "urem32");
     check(lmul64(0x12345678ULL, 0x9abcdef0ULL) == 0x12345678ULL * 0x9abcdef0ULL, "lmul64");

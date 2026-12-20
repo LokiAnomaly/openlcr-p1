@@ -30,11 +30,6 @@ def include_flags():
 
 
 CALIBRATION_PAGE_START = 0x0800FE00
-LCD_V29_SHA256 = "d366076c97fc15290e2d4cdb258076090e63106caa78865ba60731f9532800e5"
-LCD_V29_SIZE = 58222
-LCD_V29_USB_SHA256 = "3890d9563f83568661365342befacd05943799126732de72224cb439283120be"
-LCD_V29_FULL_SHA256 = "8871397808db452ae5a53cbe7d582cf32a108b655b32bd8cc8856d8e8ec4f86c"
-LCD_V29_FULL_SIZE = 56906
 
 
 def sha256(data):
@@ -73,53 +68,31 @@ class CLogicHostTests(unittest.TestCase):
 
 @unittest.skipUnless(_toolchain_available(), "Clang/LLD ARM toolchain required")
 class CFirmwareBuildTests(unittest.TestCase):
-    def test_v29_experimental_full_flash_build_and_offline_packaging(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tmpdir = Path(tmp)
-            out_dir = tmpdir / "v29-full"
-            raw, _ = build.build(out_dir, build_date="Dec 20 2026", full_flash=True)
-            self.assertEqual(len(raw), LCD_V29_FULL_SIZE)
-            self.assertEqual(sha256(raw), LCD_V29_FULL_SHA256)
-            self.assertIn(LCD_V29_FULL_SHA256, flash.FULL_FLASH_SHA256)
-            self.assertLessEqual(build.BASE + len(raw), build.FULL_FLASH_END)
-            self.assertIn("LENGTH = 0x0000E800", (ROOT / "firmware" / "c" / "lcrp1_full.ld").read_text())
-            config = header("config.h").read_text()
-            self.assertIn("#define OPENLCR_FULL_FLASH 0", config)
-            storage = src("storage.c").read_text()
-            self.assertIn("#if OPENLCR_FULL_FLASH", storage)
-            self.assertIn("bool storage_save_all(void)\n{\n    return false;\n}", storage)
-            calibration = src("calibration.c").read_text()
-            self.assertIn("#if !OPENLCR_FULL_FLASH", calibration)
-            self.assertIn("bool calibration_load_read_only(void)\n{\n    /* Full-flash images own", calibration)
-            makefile = (ROOT / "Makefile").read_text()
-            self.assertIn("full-flash", makefile)
-            self.assertIn("--full-flash", makefile)
-            stock = ROOT / "APP_LCR-P1-EN_V1.2.0_261111.bin"
-            if stock.is_file():
-                usb = tmpdir / "full-usb.bin"
-                result = subprocess.run([
-                    sys.executable, str(ROOT / "firmware" / "flash.py"),
-                    str(stock), str(out_dir / "openlcr.bin"),
-                    "--full-flash", "--output", str(usb),
-                ], capture_output=True, text=True)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn("No upload performed", result.stdout)
-                self.assertTrue(usb.is_file())
-                blocked = subprocess.run([
-                    sys.executable, str(ROOT / "firmware" / "flash.py"),
-                    str(stock), str(out_dir / "openlcr.bin"),
-                    "--full-flash", "--port", "/dev/ttyUSB0",
-                ], capture_output=True, text=True)
-                self.assertEqual(blocked.returncode, 2)
-                self.assertIn("confirmation", blocked.stderr)
+    def test_single_profile_no_full_flash_or_hash_allowlist(self):
+        self.assertFalse((ROOT / "firmware" / "c" / "lcrp1_full.ld").exists())
+        for path in (header("config.h"), src("storage.c"), src("calibration.c"),
+                     src("menu.c")):
+            self.assertNotIn("OPENLCR_FULL_FLASH", path.read_text())
+        makefile = (ROOT / "Makefile").read_text()
+        self.assertNotIn("full-flash", makefile)
+        self.assertNotIn("--full-flash", makefile)
+        flash_src = (ROOT / "firmware" / "flash.py").read_text()
+        self.assertNotIn("FIRMWARE_SHA256", flash_src)
+        self.assertNotIn("FULL_FLASH_SHA256", flash_src)
+        self.assertNotIn("--full-flash", flash_src)
+        self.assertFalse(hasattr(flash, "FIRMWARE_SHA256"))
+        self.assertFalse(hasattr(flash, "FULL_FLASH_SHA256"))
+        self.assertNotIn("full_flash", (ROOT / "firmware" / "build.py").read_text())
 
-    def test_v29_full_c_build_reproduces_reviewed_hash(self):
+    def test_v29_build_is_reproducible_and_valid(self):
         with tempfile.TemporaryDirectory() as tmp:
             out_dir = Path(tmp) / "v29"
             raw, elf_path = build.build(out_dir, build_date="Dec 20 2026")
             elf = elf_path.read_bytes()
-            self.assertEqual(len(raw), LCD_V29_SIZE)
-            self.assertEqual(sha256(raw), LCD_V29_SHA256)
+            raw_again, _ = build.build(Path(tmp) / "v29-again",
+                                       build_date="Dec 20 2026")
+            self.assertEqual(raw, raw_again)
+            self.assertGreater(len(raw), 48 * 4)
             self.assertIn(b"OpenLCR v0.12.0", raw)
             self.assertNotIn(b"Stock UI", raw)
             self.assertIn(b"Created by", raw)
@@ -316,9 +289,12 @@ class CFirmwareBuildTests(unittest.TestCase):
         for mapping in ("{0U, 1U, 2U}", "{1U, 2U, 0U}", "{2U, 1U, 0U}",
                         "{0U, 2U, 1U}", "{1U, 0U, 2U}", "{2U, 0U, 1U}"):
             self.assertIn(mapping, dht)
-        self.assertIn("kDriveA[3]", dht)
-        self.assertIn("kDriveB[3]", dht)
-        self.assertIn("kSense[3]", dht)
+        probe_c = src("probe.c")
+        probe_h = header("probe.h")
+        for table in ("kProbeDriveA[3]", "kProbeDriveB[3]", "kProbeSense[3]"):
+            self.assertIn(table, probe_c.read_text() + probe_h.read_text())
+        for table in ("kProbeDriveA[", "kProbeDriveB[", "kProbeSense["):
+            self.assertIn(table, dht)
         self.assertIn("kSenseMask[3]", dht)
         self.assertIn("dht_step_mapping", manual)
         self.assertIn("dht_begin_detection", manual)
@@ -343,7 +319,9 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("dht_screen_update", manual)
         self.assertIn("dht_update_values", manual)
         self.assertIn("g_dht_drawn_hum", manual)
-        self.assertIn("text_same", manual)
+        self.assertIn("ui_text_same", manual)
+        self.assertIn("ui_format_u32", manual)
+        self.assertIn("ui_text_same", src("ui_text.c").read_text())
         self.assertIn("ui_draw_dht_background", manual + render)
         self.assertIn("dht_detect_type", manual)
         self.assertIn("dht_humidity_tenths", manual)
@@ -379,18 +357,18 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("h22 <= 1000U && t22 <= 800U", dht_dec_c)
         self.assertIn("bytes[0] >= 4U && bytes[0] <= 100U", dht_dec_c)
         # v26 power/start-strength and DATA pull-up fixes.
-        self.assertIn("probe_drive(kDriveA[g_vdd_role], true);", dht)
-        self.assertIn("probe_drive(kDriveB[g_vdd_role], true);", dht)
-        self.assertIn("probe_drive(kSense[g_vdd_role], true);", dht)
-        self.assertIn("probe_drive(kDriveA[g_gnd_role], false);", dht)
-        self.assertIn("probe_drive(kDriveB[g_gnd_role], false);", dht)
-        self.assertIn("probe_drive(kSense[g_gnd_role], false);", dht)
-        self.assertIn("probe_drive(kDriveA[g_data_role], false);", dht)
-        self.assertIn("probe_drive(kDriveB[g_data_role], false);", dht)
-        self.assertIn("probe_drive(kSense[g_data_role], false);", dht)
-        self.assertIn("probe_configure_input_float(kSense[g_data_role]);", dht)
-        self.assertIn("probe_configure_input_pullup(kDriveA[g_data_role]);", dht)
-        self.assertIn("probe_configure_input_pullup(kDriveB[g_data_role]);", dht)
+        self.assertIn("probe_drive(kProbeDriveA[g_vdd_role], true);", dht)
+        self.assertIn("probe_drive(kProbeDriveB[g_vdd_role], true);", dht)
+        self.assertIn("probe_drive(kProbeSense[g_vdd_role], true);", dht)
+        self.assertIn("probe_drive(kProbeDriveA[g_gnd_role], false);", dht)
+        self.assertIn("probe_drive(kProbeDriveB[g_gnd_role], false);", dht)
+        self.assertIn("probe_drive(kProbeSense[g_gnd_role], false);", dht)
+        self.assertIn("probe_drive(kProbeDriveA[g_data_role], false);", dht)
+        self.assertIn("probe_drive(kProbeDriveB[g_data_role], false);", dht)
+        self.assertIn("probe_drive(kProbeSense[g_data_role], false);", dht)
+        self.assertIn("probe_configure_input_float(kProbeSense[g_data_role]);", dht)
+        self.assertIn("probe_configure_input_pullup(kProbeDriveA[g_data_role]);", dht)
+        self.assertIn("probe_configure_input_pullup(kProbeDriveB[g_data_role]);", dht)
         probe_c = src("probe.c").read_text()
         probe_h = header("probe.h").read_text()
         self.assertIn("probe_configure_input_pullup", probe_c + probe_h)
@@ -463,6 +441,17 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("ui_invalidate_cache", render)
         self.assertIn("g_id_cache_valid", render)
         self.assertNotIn("title_centered_at", render)
+        self.assertIn("result_begin", render)
+        self.assertIn("result_begin_clear", render)
+        self.assertIn("g_result_key_valid", render)
+        self.assertIn("roles_key", render)
+        self.assertIn("g_ir_result_data", render)
+        self.assertIn("g_ir_info_lines", render)
+        self.assertIn("g_ir_history_lines", render)
+        self.assertIn("patch_ir_line", render)
+        self.assertIn("g_info_lines", manual)
+        self.assertIn("patch_field_fg", manual)
+        self.assertNotIn("lcr_lcd_fill_rect(0U, 22U, 128U, 90U, MANUAL_BG);", manual)
         self.assertIn("glyphs[21]", lcd)
         self.assertIn("measure_scan_pass", measure)
         self.assertIn("measure_state_t first = g_measure", measure)
@@ -501,7 +490,6 @@ class CFirmwareBuildTests(unittest.TestCase):
             tmpdir = Path(tmp)
             out_dir = tmpdir / "v29"
             raw, _ = build.build(out_dir, build_date="Dec 20 2026")
-            self.assertEqual(sha256(raw), LCD_V29_SHA256)
             usb = tmpdir / "usb.bin"
             result = subprocess.run([
                 sys.executable, str(ROOT / "firmware" / "flash.py"),
@@ -509,13 +497,40 @@ class CFirmwareBuildTests(unittest.TestCase):
                 "--output", str(usb),
             ], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(sha256(raw), result.stdout)
             self.assertIn("Protected final packet matches stock", result.stdout)
             packaged = usb.read_bytes()
             self.assertEqual(len(packaged), 59324)
-            self.assertEqual(sha256(packaged), LCD_V29_USB_SHA256)
             blocks = lcrp1.wire_plan(packaged)
             stock_blocks = lcrp1.wire_plan(stock.read_bytes())
             self.assertEqual(blocks[-1], stock_blocks[-1])
+
+            # Any structurally valid image is accepted; there is no hash allowlist.
+            modified = bytearray(raw)
+            modified[1024] ^= 0x01
+            modified_path = tmpdir / "modified.bin"
+            modified_path.write_bytes(modified)
+            usb_modified = tmpdir / "modified-usb.bin"
+            accepted = subprocess.run([
+                sys.executable, str(ROOT / "firmware" / "flash.py"),
+                str(stock), str(modified_path),
+                "--output", str(usb_modified),
+            ], capture_output=True, text=True)
+            self.assertEqual(accepted.returncode, 0, accepted.stderr)
+            self.assertIn(sha256(modified), accepted.stdout)
+            modified_packaged = usb_modified.read_bytes()
+            self.assertEqual(modified_packaged[:-512], bytes(modified[:58880]) + packaged[len(modified):-512])
+            self.assertEqual(lcrp1.wire_plan(modified_packaged)[-1], stock_blocks[-1])
+
+            # Layout safety still rejects an image reaching the safe page.
+            oversized = tmpdir / "oversized.bin"
+            oversized.write_bytes(bytes(raw) + b"\x00" * (CALIBRATION_PAGE_START - build.BASE - len(raw) + 1))
+            rejected = subprocess.run([
+                sys.executable, str(ROOT / "firmware" / "flash.py"),
+                str(stock), str(oversized),
+            ], capture_output=True, text=True)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("safe persistence page", rejected.stderr)
 
     def test_ascii_ohm_units_replaced_omega_glyph(self):
         render = src("render.c").read_text()
