@@ -483,7 +483,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("oz_files", (ROOT / "firmware" / "build.py").read_text())
 
 
-    def test_v29_standard_packaging_preserves_protected_packet(self):
+    def test_v29_packaging_erases_final_persistence_page(self):
         stock = ROOT / "APP_LCR-P1-EN_V1.2.0_261111.bin"
         if not stock.is_file():
             self.skipTest("stock firmware sample required")
@@ -499,12 +499,15 @@ class CFirmwareBuildTests(unittest.TestCase):
             ], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn(sha256(raw), result.stdout)
-            self.assertIn("Protected final packet matches stock", result.stdout)
+            self.assertIn("Final persistence page erased (0xFF)", result.stdout)
             packaged = usb.read_bytes()
             self.assertEqual(len(packaged), 59324)
             blocks = lcrp1.wire_plan(packaged)
             stock_blocks = lcrp1.wire_plan(stock.read_bytes())
-            self.assertEqual(blocks[-1], stock_blocks[-1])
+            erased_final = b"\xff" * (lcrp1.BLOCK_SIZE - len(lcrp1.END)) + lcrp1.END
+            self.assertEqual(len(blocks), len(stock_blocks))
+            self.assertEqual(blocks[-1], erased_final)
+            self.assertEqual(packaged[58880:], b"\xff" * (len(packaged) - 58880))
 
             # Any structurally valid image is accepted; there is no hash allowlist.
             modified = bytearray(raw)
@@ -520,8 +523,10 @@ class CFirmwareBuildTests(unittest.TestCase):
             self.assertEqual(accepted.returncode, 0, accepted.stderr)
             self.assertIn(sha256(modified), accepted.stdout)
             modified_packaged = usb_modified.read_bytes()
-            self.assertEqual(modified_packaged[:-512], bytes(modified[:58880]) + packaged[len(modified):-512])
-            self.assertEqual(lcrp1.wire_plan(modified_packaged)[-1], stock_blocks[-1])
+            self.assertEqual(modified_packaged[:len(modified)], bytes(modified))
+            self.assertEqual(modified_packaged[len(modified):],
+                             b"\xff" * (len(modified_packaged) - len(modified)))
+            self.assertEqual(lcrp1.wire_plan(modified_packaged)[-1], erased_final)
 
             # Layout safety rejects an image overlapping the persistence page.
             oversized = tmpdir / "oversized.bin"

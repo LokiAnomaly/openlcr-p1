@@ -20,7 +20,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lcrp1
 
 APP_LIMIT = 0x0800FE00
-CALIBRATION_PAGE_START = 0x0800FE00
 VECTOR_WORDS = 48
 MSP_TOP = 0x200018C8
 
@@ -86,17 +85,17 @@ def main():
         parser.error(str(exc))
     if len(image) > len(stock):
         parser.error("firmware image is larger than the stock update carrier")
-    packaged = image + stock[len(image):]
+    packaged = image + b"\xff" * (len(stock) - len(image))
     blocks = lcrp1.wire_plan(packaged)
     stock_blocks = lcrp1.wire_plan(stock)
-    protected = (CALIBRATION_PAGE_START - lcrp1.APP_BASE) // lcrp1.BLOCK_SIZE
-    if len(blocks) != len(stock_blocks) or blocks[protected:] != stock_blocks[protected:]:
-        parser.error("protected USB packet differs from stock")
+    erased_final = b"\xff" * (lcrp1.BLOCK_SIZE - len(lcrp1.END)) + lcrp1.END
+    if len(blocks) != len(stock_blocks) or blocks[-1] != erased_final:
+        parser.error("final persistence packet is not erased")
     if args.output:
         write_exclusive(args.output, packaged)
     print(f"OpenLCR raw image {len(image)} bytes SHA-256 {sha256(image)}", flush=True)
     print(f"USB image {sha256(packaged)}", flush=True)
-    print(f"{len(blocks)} packets. Protected final packet matches stock.", flush=True)
+    print(f"{len(blocks)} packets. Final persistence page erased (0xFF).", flush=True)
 
     if not args.port:
         return 0
