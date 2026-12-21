@@ -261,14 +261,17 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   ADC averages and cooperative TEST cancellation, one pair per main-loop tick.
   Averaging 1x/2x/4x applies to Continuity/Live R blocks. Potentiometer keeps
   the three pair readings, smooths updates, and only locks the end/wiper
-  mapping after three consistent detections with the wiper away from the
-  endpoints (largest pair clearly above both legs). After locking, the mapping
-  cannot flip; transient pair misses are held, endpoint leg loss clamps to
-  0/100%, and sustained wiper/total path loss reports `WIPER`/`OPEN` with a
-  fault count. Leg-sum mismatch above 20% reports `WEAR`. The main screen
-  shows total resistance, wiper pin, position %, a live position bar and
-  colored status; `Pot Info` shows L/R legs, sweep span, mismatch % and fault
-  count. Taper recognition is deferred.
+  mapping from fresh raw values after five consecutive consistent detections
+  with the wiper away from the endpoints (largest pair clearly above both
+  legs). After locking, the mapping cannot flip; transient pair misses are
+  held, endpoint leg loss clamps to 0/100%, and sustained wiper/total path
+  loss reports `WIPER`/`OPEN` with a fault count. Wear scoring is suspended
+  while position readings are moving and leg-sum mismatch above 20% reports
+  `WEAR` only after readings settle. LCD updates are rate-limited and only
+  changed fields repaint. The main screen shows total resistance, wiper pin,
+  position %, a live position bar and colored status; `Pot Info` shows L/R
+  legs, sweep span, mismatch % and fault count. Taper recognition is
+  deferred.
 - **Zener mode:** PF6 boost enabled, ADC channel 2 sampled/scaled with
   saturation and averaging, reverse-insertion warning.
 - **DHT11/DHT22 (experimental):** six 3-pin permutations with strong-pull-up

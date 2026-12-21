@@ -44,8 +44,9 @@ recursively sorted by basename to keep link order deterministic. See
 2. If no valid calibration record exists, the open-socket calibration wizard
    runs (PB3 bracketed, validation with defaults fallback).
 3. The main loop runs on a 5 ms TIM6 tick with 20 ms debounced inputs,
-   battery supervision (5 s low-battery countdown), configurable auto-off and a
-   state machine for idle, measurement, Zener measurement and dispatch.
+   battery supervision (5 s low-battery countdown), configurable auto-off
+   (suspended in IR mode and while a manual function is active) and a state
+   machine for idle, measurement, Zener measurement and dispatch.
 4. Manual modes and the Tools/Sensors menu are serviced cooperatively so TEST
    and MODE remain responsive; long operations poll for cancellation where
    safe.
