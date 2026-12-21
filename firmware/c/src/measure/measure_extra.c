@@ -886,19 +886,9 @@ void measure_dispatch_acquire(void)
         if (g_measure.rl_count == 1U) {
             uint8_t role0 = (uint8_t)(g_measure.rl_role_r0[0] & 0xffU);
             uint8_t role1 = (uint8_t)(g_measure.rl_role_r1[0] & 0xffU);
-            (void)timed_inductance_candidate(role0, role1);
-            uint32_t ind = g_measure.ind_value;
-            uint32_t rl = g_measure.rl_value[0];
-            bool use_inductor;
-            if (ind == 0UL) {
-                use_inductor = false;
-            } else if (ind >= 20000UL) {
-                use_inductor = true;
-            } else if (ind < 300UL) {
-                use_inductor = (rl < 50UL);
-            } else {
-                use_inductor = (rl < 250UL);
-            }
+            /* timed_inductance_candidate() returns the inductor decision
+             * (ind_value thresholds plus rl_value); reuse it directly. */
+            bool use_inductor = timed_inductance_candidate(role0, role1);
             kind = use_inductor ? DISPATCH_INDUCTOR : DISPATCH_RESISTANCE;
         } else if (g_measure.rl_count == 3U) {
             kind = DISPATCH_DUAL_RESISTANCE;
@@ -939,50 +929,42 @@ void measure_dispatch_acquire(void)
         }
         break;
     case CLS_BJT:
-        if (g_measure.flags == 13U) {
-            if (g_measure.res754[2] > 10000UL) {
-                g_measure.res754[2] -= 10000UL;
+        if (g_measure.flags == 13U || g_measure.flags == 14U) {
+            uint32_t *res = (g_measure.flags == 14U) ? g_measure.res770
+                                                     : g_measure.res754;
+            if (res[2] > 10000UL) {
+                res[2] -= 10000UL;
             }
-            kind = DISPATCH_NPN;
-        } else if (g_measure.flags == 14U) {
-            if (g_measure.res770[2] > 10000UL) {
-                g_measure.res770[2] -= 10000UL;
-            }
-            kind = DISPATCH_PNP;
+            kind = (g_measure.flags == 14U) ? DISPATCH_PNP : DISPATCH_NPN;
         }
         break;
     case CLS_FET: {
         uint16_t flags = g_measure.flags;
         if ((flags & 0x08U) != 0U) {
             kind = fet_jfet_kind(flags);
-        } else if ((flags & 0x02U) != 0U) {
-            if ((flags & 0x40U) != 0U) {
-                kind = fet_jfet_kind(flags);
-            } else if ((flags & 0x80U) != 0U) {
-                discharge_probes();
-                if ((flags & 0x20U) != 0U) {
-                    measurement_pair_timing(g_measure.roles754[0],
-                                            g_measure.roles754[2], 0U);
-                    g_measure.acq_state = 2U;
-                    kind = DISPATCH_MOSFET_N;
-                } else if ((flags & 0x10U) != 0U) {
-                    measurement_pair_timing(g_measure.roles770[0],
-                                            g_measure.roles770[2], 0U);
-                    kind = DISPATCH_MOSFET_P;
-                }
-            }
-        } else if ((flags & 0x04U) != 0U) {
-            discharge_probes();
-            if ((flags & 0x20U) != 0U) {
-                measurement_pair_timing(g_measure.roles754[0],
-                                        g_measure.roles754[2], 0U);
-                g_measure.acq_state = 2U;
-                kind = DISPATCH_IGBT_N;
-            } else if ((flags & 0x10U) != 0U) {
-                measurement_pair_timing(g_measure.roles770[0],
-                                        g_measure.roles770[2], 0U);
-                kind = DISPATCH_IGBT_P;
-            }
+            break;
+        }
+        bool is_mosfet = (flags & 0x02U) != 0U;
+        if (!is_mosfet && (flags & 0x04U) == 0U) {
+            break;
+        }
+        if (is_mosfet && (flags & 0x40U) != 0U) {
+            kind = fet_jfet_kind(flags);
+            break;
+        }
+        if (is_mosfet && (flags & 0x80U) == 0U) {
+            break;
+        }
+        discharge_probes();
+        if ((flags & 0x20U) != 0U) {
+            measurement_pair_timing(g_measure.roles754[0],
+                                    g_measure.roles754[2], 0U);
+            g_measure.acq_state = 2U;
+            kind = is_mosfet ? DISPATCH_MOSFET_N : DISPATCH_IGBT_N;
+        } else if ((flags & 0x10U) != 0U) {
+            measurement_pair_timing(g_measure.roles770[0],
+                                    g_measure.roles770[2], 0U);
+            kind = is_mosfet ? DISPATCH_MOSFET_P : DISPATCH_IGBT_P;
         }
         break;
     }
