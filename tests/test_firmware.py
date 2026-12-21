@@ -744,6 +744,20 @@ class CFirmwareBuildTests(unittest.TestCase):
             self.assertNotEqual(rejected.returncode, 0)
             self.assertIn("application window", rejected.stderr)
 
+    def test_dispatch_separates_acquisition_from_rendering(self):
+        main = src("main.c").read_text()
+        render = src("render.c").read_text()
+        acquire = src("measure_extra.c").read_text()
+        self.assertIn("measure_dispatch_acquire();\n    measure_dispatch_render();", main)
+        self.assertIn("switch ((dispatch_kind_t)g_measure.dispatch_kind)", render)
+        self.assertIn("void measure_dispatch_acquire(void)", acquire)
+        self.assertIn("g_measure.dispatch_kind = kind;", acquire)
+        for helper in ("timed_inductance_candidate", "class3_ir_value_helper",
+                       "class3_cap_value_helper", "acquire_esr",
+                       "acquire_voltage_loss", "measurement_pair_timing"):
+            self.assertIn(helper, acquire)
+            self.assertNotIn(helper, render)
+
     def test_ascii_ohm_units_replaced_omega_glyph(self):
         render = src("render.c").read_text()
         lcd = src("lcd.c").read_text()

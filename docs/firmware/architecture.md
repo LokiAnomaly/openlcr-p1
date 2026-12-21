@@ -55,6 +55,25 @@ recursively sorted by basename to keep link order deterministic. See
    500-sample external-voltage probe check to reject voltage on open sockets.
    External battery voltage reading is not implemented.
 
+## Measurement dispatch
+
+Classification and result presentation are separate steps:
+
+- `measure_dispatch_acquire()` runs the remaining acquisition and
+  post-processing (single-pair inductance timing, diode Ir/capacitance,
+  MOSFET/IGBT gate timing, capacitor ESR/Vloss, BJT compensation) and stores a
+  compact `dispatch_kind` plus the small diode `dispatch_arg0/1` results in
+  `g_measure`.
+- `measure_dispatch_render()` switches only on `dispatch_kind` and draws the
+  matching LCD screen. It performs no acquisition and can be skipped entirely.
+- `state_dispatch()` calls acquire then render for standalone operation. A
+  future PC-link mode can call only `measure_dispatch_acquire()` and serialize
+  the same state, so PC and LCD results cannot diverge.
+
+The split costs about 160 B of flash at present (render dispatch shrank while
+the acquire switch was added) and keeps the shared decision in one place for
+future serialization.
+
 ## Persistence
 
 The final page `0x0800FE00` is erased as a unit and one 48-byte record is

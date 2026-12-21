@@ -14,7 +14,6 @@
 #include "lcd.h"
 #include "math.h"
 #include "measure.h"
-#include "probe.h"
 #include "ui_assets.h"
 #include "ui_text.h"
 
@@ -1855,221 +1854,109 @@ void ui_draw_ir_result(const ir_decoded_t *decoded, bool full_reset)
 }
 
 
-/* ------------------------------ Dispatch -------------------------------- */
-static void render_dispatch_fallback(void)
-{
-    /* Unknown/unsupported result: the shared backdrop already includes the
-     * warning icon and key labels, so no second backdrop draw is needed. */
-    render_identification_status(1U, 0U);
-}
-
-static void render_fet_jfet_or_fallback(uint16_t flags)
-{
-    if ((flags & 0x20U) != 0U) {
-        render_jfet(false);
-    } else if ((flags & 0x10U) != 0U) {
-        render_jfet(true);
-    } else {
-        render_dispatch_fallback();
-    }
-}
-
-static void render_fet_dispatch(uint16_t flags)
-{
-    if ((flags & 0x08U) != 0U) {
-        render_fet_jfet_or_fallback(flags);
-        return;
-    }
-    if ((flags & 0x02U) != 0U) {
-        if ((flags & 0x40U) != 0U) {
-            render_fet_jfet_or_fallback(flags);
-            return;
-        }
-        if ((flags & 0x80U) == 0U) {
-            /* Unused mask combination: show the standard unknown screen
-             * instead of leaving a stale result on the panel. */
-            render_dispatch_fallback();
-            return;
-        }
-        discharge_probes();
-        if ((flags & 0x20U) != 0U) {
-            measurement_pair_timing(g_measure.roles754[0],
-                                    g_measure.roles754[2], 0U);
-            g_measure.acq_state = 2U;
-            render_mosfet(false);
-        } else if ((flags & 0x10U) != 0U) {
-            measurement_pair_timing(g_measure.roles770[0],
-                                    g_measure.roles770[2], 0U);
-            render_mosfet(true);
-        } else {
-            render_dispatch_fallback();
-        }
-        return;
-    }
-    if ((flags & 0x04U) != 0U) {
-        discharge_probes();
-        if ((flags & 0x20U) != 0U) {
-            measurement_pair_timing(g_measure.roles754[0],
-                                    g_measure.roles754[2], 0U);
-            g_measure.acq_state = 2U;
-            render_igbt(false);
-        } else if ((flags & 0x10U) != 0U) {
-            measurement_pair_timing(g_measure.roles770[0],
-                                    g_measure.roles770[2], 0U);
-            render_igbt(true);
-        } else {
-            render_dispatch_fallback();
-        }
-        return;
-    }
-    render_dispatch_fallback();
-}
+/* ------------------------------ Dispatch --------------------------------
+ * Acquisition already happened in measure_dispatch_acquire(); this switch is
+ * purely a result renderer and can be skipped entirely in PC-link mode. */
 
 void measure_dispatch_render(void)
 {
-    switch (g_measure.class_id) {
-    case CLS_NONE:
-        render_identification_status(1U, 0U);
+    switch ((dispatch_kind_t)g_measure.dispatch_kind) {
+    case DISPATCH_INDUCTOR:
+        render_inductor();
         break;
-    case CLS_RL:
-        if (g_measure.rl_count == 1U) {
-            uint8_t role0 = (uint8_t)(g_measure.rl_role_r0[0] & 0xffU);
-            uint8_t role1 = (uint8_t)(g_measure.rl_role_r1[0] & 0xffU);
-            (void)timed_inductance_candidate(role0, role1);
-            uint32_t ind = g_measure.ind_value;
-            uint32_t rl = g_measure.rl_value[0];
-            bool use_inductor;
-            if (ind == 0UL) {
-                use_inductor = false;
-            } else if (ind >= 20000UL) {
-                use_inductor = true;
-            } else if (ind < 300UL) {
-                use_inductor = (rl < 50UL);
-            } else {
-                use_inductor = (rl < 250UL);
-            }
-            if (use_inductor) {
-                render_inductor();
-            } else {
-                render_resistance();
-            }
-        } else if (g_measure.rl_count == 3U) {
-            uint32_t v0 = g_measure.rl_value[0];
-            uint32_t v1 = g_measure.rl_value[1];
-            uint32_t v2 = g_measure.rl_value[2];
-            uint8_t idx_a;
-            uint8_t idx_b;
-            if (v0 > v1) {
-                idx_a = 1U;
-                idx_b = (v0 > v2) ? 2U : 0U;
-            } else {
-                idx_a = 0U;
-                idx_b = (v1 > v2) ? 2U : 1U;
-            }
-            uint8_t r0a = g_measure.rl_role_r0[idx_a];
-            uint8_t r1a = g_measure.rl_role_r1[idx_a];
-            uint8_t r0b = g_measure.rl_role_r0[idx_b];
-            uint8_t r1b = g_measure.rl_role_r1[idx_b];
-            uint8_t label0;
-            uint8_t label1;
-            uint8_t label2;
-            if (r0a == r0b) {
-                label0 = (uint8_t)(r1b + 1U);
-                label1 = (uint8_t)(r0a + 1U);
-                label2 = (uint8_t)(r1a + 1U);
-            } else if (r0a == r1b) {
-                label0 = (uint8_t)(r0b + 1U);
-                label1 = (uint8_t)(r0a + 1U);
-                label2 = (uint8_t)(r1a + 1U);
-            } else {
-                label0 = (uint8_t)(r1b + 1U);
-                label1 = (uint8_t)(r1a + 1U);
-                label2 = (uint8_t)(r0a + 1U);
-            }
-            render_dual_resistance(label0, label1, label2,
-                                   g_measure.rl_value[idx_a],
-                                   g_measure.rl_flag[idx_a],
-                                   g_measure.rl_value[idx_b],
-                                   g_measure.rl_flag[idx_b]);
+    case DISPATCH_RESISTANCE:
+        render_resistance();
+        break;
+    case DISPATCH_DUAL_RESISTANCE: {
+        uint32_t v0 = g_measure.rl_value[0];
+        uint32_t v1 = g_measure.rl_value[1];
+        uint32_t v2 = g_measure.rl_value[2];
+        uint8_t idx_a;
+        uint8_t idx_b;
+        if (v0 > v1) {
+            idx_a = 1U;
+            idx_b = (v0 > v2) ? 2U : 0U;
         } else {
-            render_identification_status(1U, 0U);
+            idx_a = 0U;
+            idx_b = (v1 > v2) ? 2U : 1U;
         }
-        break;
-    case CLS_DIODE:
-        if (g_measure.diode_count == 1U) {
-            uint8_t role_r8 = (uint8_t)(g_measure.diode_role8[0] & 0xffU);
-            uint8_t role_r9 = (uint8_t)(g_measure.diode_role9[0] & 0xffU);
-            uint32_t ir = 0UL;
-            for (uint32_t i = 0UL; i < 20UL; ++i) {
-                ir = class3_ir_value_helper(role_r8, role_r9);
-                if (ir != 0UL) {
-                    break;
-                }
-            }
-            g_measure.acq_state = 2U;
-            uint16_t cap = class3_cap_value_helper(role_r8, role_r9);
-            render_diode((uint16_t)ir, cap);
-        } else if (g_measure.diode_count == 2U ||
-                   g_measure.diode_count == 3U) {
-            if (g_measure.diode_count == 3U) {
-                uint8_t max_i = 0U;
-                uint16_t max_v = 0U;
-                for (uint8_t i = 0U; i < 3U; ++i) {
-                    uint16_t v = g_measure.diode_value[i];
-                    if (v > max_v) {
-                        max_v = v;
-                        max_i = i;
-                    }
-                }
-                g_measure.diode_role9[max_i] = 0U;
-                g_measure.diode_role8[max_i] = 0U;
-                g_measure.diode_value[max_i] = 0U;
-            }
-            render_dual_diode_dispatch();
+        uint8_t r0a = g_measure.rl_role_r0[idx_a];
+        uint8_t r1a = g_measure.rl_role_r1[idx_a];
+        uint8_t r0b = g_measure.rl_role_r0[idx_b];
+        uint8_t r1b = g_measure.rl_role_r1[idx_b];
+        uint8_t label0;
+        uint8_t label1;
+        uint8_t label2;
+        if (r0a == r0b) {
+            label0 = (uint8_t)(r1b + 1U);
+            label1 = (uint8_t)(r0a + 1U);
+            label2 = (uint8_t)(r1a + 1U);
+        } else if (r0a == r1b) {
+            label0 = (uint8_t)(r0b + 1U);
+            label1 = (uint8_t)(r0a + 1U);
+            label2 = (uint8_t)(r1a + 1U);
         } else {
-            render_dispatch_fallback();
+            label0 = (uint8_t)(r1b + 1U);
+            label1 = (uint8_t)(r1a + 1U);
+            label2 = (uint8_t)(r0a + 1U);
         }
+        render_dual_resistance(label0, label1, label2,
+                               g_measure.rl_value[idx_a],
+                               g_measure.rl_flag[idx_a],
+                               g_measure.rl_value[idx_b],
+                               g_measure.rl_flag[idx_b]);
         break;
-    case CLS_BJT:
-        if (g_measure.flags == 13U) {
-            if (g_measure.res754[2] > 10000UL) {
-                g_measure.res754[2] -= 10000UL;
-            }
-            render_npn(false);
-        } else if (g_measure.flags == 14U) {
-            if (g_measure.res770[2] > 10000UL) {
-                g_measure.res770[2] -= 10000UL;
-            }
-            render_npn(true);
-        } else {
-            render_dispatch_fallback();
-        }
+    }
+    case DISPATCH_DIODE:
+        render_diode(g_measure.dispatch_arg0, g_measure.dispatch_arg1);
         break;
-    case CLS_FET:
-        render_fet_dispatch(g_measure.flags);
+    case DISPATCH_DUAL_DIODE:
+        render_dual_diode_dispatch();
         break;
-    case CLS_SCR:
+    case DISPATCH_NPN:
+        render_npn(false);
+        break;
+    case DISPATCH_PNP:
+        render_npn(true);
+        break;
+    case DISPATCH_JFET_N:
+        render_jfet(false);
+        break;
+    case DISPATCH_JFET_P:
+        render_jfet(true);
+        break;
+    case DISPATCH_MOSFET_N:
+        render_mosfet(false);
+        break;
+    case DISPATCH_MOSFET_P:
+        render_mosfet(true);
+        break;
+    case DISPATCH_IGBT_N:
+        render_igbt(false);
+        break;
+    case DISPATCH_IGBT_P:
+        render_igbt(true);
+        break;
+    case DISPATCH_SCR:
         render_thyristor(false);
         break;
-    case CLS_TRIAC:
+    case DISPATCH_TRIAC:
         render_thyristor(true);
         break;
-    case CLS_CAP:
-        acquire_esr((uint8_t)(g_measure.timing_role_r0 & 0xffUL),
-                    (uint8_t)(g_measure.timing_role_r1 & 0xffUL));
-        acquire_voltage_loss((uint8_t)(g_measure.timing_role_r0 & 0xffUL),
-                             (uint8_t)(g_measure.timing_role_r1 & 0xffUL));
+    case DISPATCH_CAPACITOR:
         render_capacitor();
         break;
-    case CLS_IDENT_1:
-    case CLS_IDENT_2:
+    case DISPATCH_MEASURING:
         render_identification_status(1U, 1U);
         break;
-    case CLS_ZENER:
+    case DISPATCH_ZENER:
         render_zener_result();
         break;
+    case DISPATCH_UNKNOWN:
     default:
-        render_dispatch_fallback();
+        /* Unknown/unsupported result: the shared backdrop already includes
+         * the warning icon and key labels. */
+        render_identification_status(1U, 0U);
         break;
     }
 }

@@ -861,3 +861,154 @@ bool timed_inductance_candidate(uint8_t role_r0, uint8_t role_r1)
     }
     return rl_value < 50UL;
 }
+
+/* Acquisition and post-processing that used to happen inside the renderer's
+ * dispatch switch.  Keeping it here means the LCD and a future PC link share
+ * exactly the same measured data; rendering becomes a pure switch on
+ * g_measure.dispatch_kind. */
+static uint8_t fet_jfet_kind(uint16_t flags)
+{
+    if ((flags & 0x20U) != 0U) {
+        return DISPATCH_JFET_N;
+    }
+    if ((flags & 0x10U) != 0U) {
+        return DISPATCH_JFET_P;
+    }
+    return DISPATCH_UNKNOWN;
+}
+
+void measure_dispatch_acquire(void)
+{
+    uint8_t kind = DISPATCH_UNKNOWN;
+
+    switch (g_measure.class_id) {
+    case CLS_RL:
+        if (g_measure.rl_count == 1U) {
+            uint8_t role0 = (uint8_t)(g_measure.rl_role_r0[0] & 0xffU);
+            uint8_t role1 = (uint8_t)(g_measure.rl_role_r1[0] & 0xffU);
+            (void)timed_inductance_candidate(role0, role1);
+            uint32_t ind = g_measure.ind_value;
+            uint32_t rl = g_measure.rl_value[0];
+            bool use_inductor;
+            if (ind == 0UL) {
+                use_inductor = false;
+            } else if (ind >= 20000UL) {
+                use_inductor = true;
+            } else if (ind < 300UL) {
+                use_inductor = (rl < 50UL);
+            } else {
+                use_inductor = (rl < 250UL);
+            }
+            kind = use_inductor ? DISPATCH_INDUCTOR : DISPATCH_RESISTANCE;
+        } else if (g_measure.rl_count == 3U) {
+            kind = DISPATCH_DUAL_RESISTANCE;
+        }
+        break;
+    case CLS_DIODE:
+        if (g_measure.diode_count == 1U) {
+            uint8_t role_r8 = (uint8_t)(g_measure.diode_role8[0] & 0xffU);
+            uint8_t role_r9 = (uint8_t)(g_measure.diode_role9[0] & 0xffU);
+            uint32_t ir = 0UL;
+            for (uint32_t i = 0UL; i < 20UL; ++i) {
+                ir = class3_ir_value_helper(role_r8, role_r9);
+                if (ir != 0UL) {
+                    break;
+                }
+            }
+            g_measure.acq_state = 2U;
+            g_measure.dispatch_arg0 = (uint16_t)ir;
+            g_measure.dispatch_arg1 = class3_cap_value_helper(role_r8, role_r9);
+            kind = DISPATCH_DIODE;
+        } else if (g_measure.diode_count == 2U ||
+                   g_measure.diode_count == 3U) {
+            if (g_measure.diode_count == 3U) {
+                uint8_t max_i = 0U;
+                uint16_t max_v = 0U;
+                for (uint8_t i = 0U; i < 3U; ++i) {
+                    uint16_t v = g_measure.diode_value[i];
+                    if (v > max_v) {
+                        max_v = v;
+                        max_i = i;
+                    }
+                }
+                g_measure.diode_role9[max_i] = 0U;
+                g_measure.diode_role8[max_i] = 0U;
+                g_measure.diode_value[max_i] = 0U;
+            }
+            kind = DISPATCH_DUAL_DIODE;
+        }
+        break;
+    case CLS_BJT:
+        if (g_measure.flags == 13U) {
+            if (g_measure.res754[2] > 10000UL) {
+                g_measure.res754[2] -= 10000UL;
+            }
+            kind = DISPATCH_NPN;
+        } else if (g_measure.flags == 14U) {
+            if (g_measure.res770[2] > 10000UL) {
+                g_measure.res770[2] -= 10000UL;
+            }
+            kind = DISPATCH_PNP;
+        }
+        break;
+    case CLS_FET: {
+        uint16_t flags = g_measure.flags;
+        if ((flags & 0x08U) != 0U) {
+            kind = fet_jfet_kind(flags);
+        } else if ((flags & 0x02U) != 0U) {
+            if ((flags & 0x40U) != 0U) {
+                kind = fet_jfet_kind(flags);
+            } else if ((flags & 0x80U) != 0U) {
+                discharge_probes();
+                if ((flags & 0x20U) != 0U) {
+                    measurement_pair_timing(g_measure.roles754[0],
+                                            g_measure.roles754[2], 0U);
+                    g_measure.acq_state = 2U;
+                    kind = DISPATCH_MOSFET_N;
+                } else if ((flags & 0x10U) != 0U) {
+                    measurement_pair_timing(g_measure.roles770[0],
+                                            g_measure.roles770[2], 0U);
+                    kind = DISPATCH_MOSFET_P;
+                }
+            }
+        } else if ((flags & 0x04U) != 0U) {
+            discharge_probes();
+            if ((flags & 0x20U) != 0U) {
+                measurement_pair_timing(g_measure.roles754[0],
+                                        g_measure.roles754[2], 0U);
+                g_measure.acq_state = 2U;
+                kind = DISPATCH_IGBT_N;
+            } else if ((flags & 0x10U) != 0U) {
+                measurement_pair_timing(g_measure.roles770[0],
+                                        g_measure.roles770[2], 0U);
+                kind = DISPATCH_IGBT_P;
+            }
+        }
+        break;
+    }
+    case CLS_SCR:
+        kind = DISPATCH_SCR;
+        break;
+    case CLS_TRIAC:
+        kind = DISPATCH_TRIAC;
+        break;
+    case CLS_CAP:
+        acquire_esr((uint8_t)(g_measure.timing_role_r0 & 0xffUL),
+                    (uint8_t)(g_measure.timing_role_r1 & 0xffUL));
+        acquire_voltage_loss((uint8_t)(g_measure.timing_role_r0 & 0xffUL),
+                             (uint8_t)(g_measure.timing_role_r1 & 0xffUL));
+        kind = DISPATCH_CAPACITOR;
+        break;
+    case CLS_IDENT_1:
+    case CLS_IDENT_2:
+        kind = DISPATCH_MEASURING;
+        break;
+    case CLS_ZENER:
+        kind = DISPATCH_ZENER;
+        break;
+    default:
+        break;
+    }
+
+    g_measure.dispatch_kind = kind;
+}

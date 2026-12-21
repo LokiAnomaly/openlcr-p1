@@ -76,6 +76,9 @@ void measure_reset_all_results(void)
     g_measure.prev_class = 0;
     g_measure.flags = 0;
     g_measure.prev_flags = 0;
+    g_measure.dispatch_kind = DISPATCH_UNKNOWN;
+    g_measure.dispatch_arg0 = 0;
+    g_measure.dispatch_arg1 = 0;
 }
 
 /* Timing table from stock 0x0800ED8C (45 u16 entries). */

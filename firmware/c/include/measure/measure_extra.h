@@ -17,7 +17,9 @@ void acquire_voltage_loss(uint8_t role_a, uint8_t role_b);
 void zener_sample_and_scale(void);
 bool timed_inductance_candidate(uint8_t role_r0, uint8_t role_r1);
 
-/* Dispatch + LCD result rendering (render.c). */
+/* Dispatch: acquisition/post-processing first, then LCD rendering.  A PC link
+ * can call only measure_dispatch_acquire() and serialize g_measure. */
+void measure_dispatch_acquire(void);
 void measure_dispatch_render(void);
 
 /* Additional screens used by application main loop. */

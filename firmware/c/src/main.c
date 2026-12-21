@@ -488,6 +488,7 @@ static void state_zener_measure(void)
 
 static void state_dispatch(void)
 {
+    measure_dispatch_acquire();
     measure_dispatch_render();
     if (settings_const()->buzzer_on != 0U) {
         lcr_beep_schedule(100U);

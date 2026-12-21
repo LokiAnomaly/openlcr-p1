@@ -20,6 +20,31 @@ typedef enum {
     CLS_ZENER = 15,
 } component_class_t;
 
+/* Result form selected after classification.  Acquisition fills this so the
+ * LCD renderer and a future PC-link serializer can share one decision instead
+ * of repeating class/count/flag logic. */
+typedef enum {
+    DISPATCH_UNKNOWN = 0,       /* identification/fallback screen */
+    DISPATCH_MEASURING,         /* identification in progress */
+    DISPATCH_INDUCTOR,
+    DISPATCH_RESISTANCE,
+    DISPATCH_DUAL_RESISTANCE,
+    DISPATCH_DIODE,
+    DISPATCH_DUAL_DIODE,
+    DISPATCH_NPN,
+    DISPATCH_PNP,
+    DISPATCH_JFET_N,
+    DISPATCH_JFET_P,
+    DISPATCH_MOSFET_N,
+    DISPATCH_MOSFET_P,
+    DISPATCH_IGBT_N,
+    DISPATCH_IGBT_P,
+    DISPATCH_SCR,
+    DISPATCH_TRIAC,
+    DISPATCH_CAPACITOR,
+    DISPATCH_ZENER,
+} dispatch_kind_t;
+
 /* Stock RAM state used by acquisition/classification stages. */
 typedef struct {
     /* 0x20000010.. */
@@ -86,6 +111,13 @@ typedef struct {
     uint32_t ind_value;      /* +4 */
     volatile uint16_t ind_timeout; /* +14 (u16); incremented by TIM3 IRQ */
     volatile uint16_t ind_capture; /* +12 (u16); written by comparator IRQ */
+
+    /* Post-classification dispatch result.  dispatch_arg0/1 carry extra
+     * acquire output that the renderer would otherwise have to recompute
+     * (currently diode Ir and capacitance). */
+    uint8_t dispatch_kind;
+    uint16_t dispatch_arg0;
+    uint16_t dispatch_arg1;
 } measure_state_t;
 
 extern measure_state_t g_measure;
