@@ -99,7 +99,10 @@ size.
   fresh explicit confirmation and port selection. Earlier development
   carriers were transferred with bootloader ACK `ac 55 03 04`; v0.17.0 has not
   been flashed to hardware yet.
-- Standalone builds keep USART1 diagnostic chatter compiled out.
+- Standalone builds keep USART1 diagnostic chatter compiled out. USART1
+  PA9 TX and PA10 RX are hardware-verified at 115200 8N1 through the CH341
+  bridge (16 KiB full-duplex echo, 11.33 KB/s); RX/protocol work is staged on
+  `playground/uart-link` before entering the default image.
 
 ## Configuration and localization
 
@@ -176,6 +179,11 @@ To add a language:
   debounced button press, each continuous menu-scroll repeat, confirm/result/
   IR-decode events, and the continuous continuity tone. Starting a test uses
   the press beep instead of a separate TEST-start tone.
+- **Dispatch split:** `measure_dispatch_acquire()` runs the remaining
+  acquisition/post-processing and stores `dispatch_kind` (plus diode Ir/cap
+  arguments) in `g_measure`; `measure_dispatch_render()` only draws from that
+  state. Standalone `state_dispatch()` calls both, while a future PC link can
+  call acquire alone and serialize the same result without LCD output.
 - **Auto measurement:** six role permutations, classification paths, R/L and
   timing stages; pre-scan discharge/settle and a capacitor confirmation pass
   guard against residual-charge false classifications. Scans and timing use

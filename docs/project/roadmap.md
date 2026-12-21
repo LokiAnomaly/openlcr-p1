@@ -62,9 +62,12 @@
 
 ## Future: UART telemetry and Linux companion
 
-The proposed serial protocol (`OpenLCR/1` JSON lines) and Python capture parser
-are documented in [usb-companion.md](../protocols/usb-companion.md). UART remains compiled
-out of the default standalone build.
+The normal-mode USART1 link is now hardware-verified (PA9 TX and PA10 RX,
+115200 8N1, 16 KiB full-duplex echo at 11.33 KB/s). The protocol direction is
+compact binary framing with device-side acquisition and PC-side formatting,
+documented in [usb-companion.md](../protocols/usb-companion.md). UART remains
+compiled out of the default standalone build until the PC-mode shell and
+protocol are ready.
 
 Recommended repository split:
 

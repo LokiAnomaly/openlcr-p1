@@ -1,8 +1,9 @@
 # Prioritized feature feasibility
 
-> **Current direction (2026-12-21):** standalone functionality first;
-> UART/companion features are deferred for a future Linux Python/GUI
-> companion. **OpenLCR v0.17.0** is built and tested as a single standard
+> **Current direction (2026-12-22):** standalone functionality first, with
+> PC-link groundwork now active. USART1 TX/RX is hardware-verified at
+> 115200 8N1 through the CH341 bridge; the planned protocol is compact binary,
+> not JSON. **OpenLCR v0.17.0** is built and tested as a single standard
 > profile. The current build includes fast automatic-scan probe discharge,
 > calibration-only external-voltage rejection, and **no external battery
 > voltage reading** (removed entirely after safety/benefit audit; internal
@@ -37,7 +38,7 @@
 > unverified. The firmware stores calibration and settings on the final flash
 > page `0x0800FE00–0x08010000`; the application window is
 > `0x08001800–0x0800FE00`. Remaining deferred: forced classes, curve/discharge
-> graphs, pot taper auto, extra languages/glyphs, USB companion, further IR
+> graphs, pot taper auto, extra languages/glyphs, PC companion implementation, further IR
 > protocols/RC6 modes, 433 MHz, auto-scan multi-pass averaging and bench
 > verification. The estimates below are planning guidance, not a commitment
 > to implement every item now.
@@ -51,7 +52,7 @@ boot/calibration constraints.
 
 | Priority and feature | Feasibility and firmware work | Dependency | Est. flash / RAM | Risk and validation | Practical benefit |
 | --- | --- | --- | ---: | --- | --- |
-| High · USB serial result output | Promising. Snapshot the classified result and emit through USART1 after measurement. | Normal-mode PA9-to-USB bridge path and verified result fields. | 400–1,500 / 32–160 | Capture stock traffic first. Measure TX latency, result consistency and probe timing. | Programmatic logging. |
+| High · USB serial result output | Promising. USART1 TX/RX verified; acquire result into `g_measure`, serialize a compact binary result, and keep rendering separate. | PC-mode shell, binary framing, result field mapping. | 1,300–2,500 / 32–160 | Recheck sustained traffic, mode entry/exit, button lock and probe timing; keep ≥800 B free. | Programmatic logging and companion control. |
 | High · Continuous measurement | Conditional. Requeue a completed cycle through the stock state machine and wait for idle/discharge. | Verified analog drive/discharge and duty limits. | 100–450 / 8–32 | Retest charge accumulation, sustained load, battery draw and hot swapping. | Observe intermittent or drifting components. |
 | High · Power-off timeout | Promising. Stock `TIM6` (~5 ms tick) compares `u32[0x200006F0]` against `0x2EE0` (12,000 ticks ≈ 60 s) at `0x0800613A`; the early bring-up image verified `PA8` latch & `PB9` backlight off. | Persistent setting UI & low-battery coordination. | 120–500 / 8–32 | Confirm timeout, long/short presses, low battery and discharge before off. | Bench sessions and battery life. |
 | High · Result formatting | Promising. Patch reviewed format/digit handlers after offline field mapping. | Display font and stock scales. | 80–450 / 0–32 | Golden values at all unit thresholds and clipping limits. | Fewer ambiguous readings. |

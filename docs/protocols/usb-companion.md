@@ -1,29 +1,50 @@
 # Linux measurement companion and proposed protocol
 
-> **Status 2026-12-20:** UART/companion work is **deferred**; a future Linux
-> Python/GUI companion is planned to interface with and control the tester.
-> The default standalone build compiles out the stock `Check Pin` chatter,
-> boot banner and USART1 bring-up (`OPENLCR_FEATURE_SERIAL_DIAG=0` in
-> `firmware/c/include/config.h`) while keeping the USART1 driver source for
-> later use. The protocol below is a proposal only.
+> **Status 2026-12-22:** UART/companion work is **active**. The hardware link
+> is verified: USART1 PA9 TX and PA10 RX work at 115200 8N1 through the CH341
+> USB bridge, including sustained full-duplex traffic. The default standalone
+> build still compiles out USART1 bring-up
+> (`OPENLCR_FEATURE_SERIAL_DIAG=0`); RX and the echo test currently live on
+> the `playground/uart-link` branch. The text record below is historical; the
+> planned protocol is now compact binary framing, not JSON lines.
 
 Normal instrument startup already initializes USART1 at 115200 baud with
 PA9 in AF4. The variadic text formatter at `0x08008F98` supplies the TX
 callback at `0x0800B2D0`. The component scan calls it with a Check Pin
-banner then three one-based pin numbers. This supports a first passive
-test using the **stock** firmware. It establishes an MCU TX path and
-stock diagnostics. Availability on USB and the bridge's normal-mode
-supply and wiring are still open.
+banner then three one-based pin numbers.
 
-## First connection milestone
+## Verified link (2026-12-22)
 
-Compare USB enumeration in normal application and upgrade modes without
-opening the unit. If the stock application exposes a serial interface, listen at
-115200 8N1 during a regular measurement while accounting for modem-line
-changes on open. The Check Pin banner and pin sequence would confirm the
-existing USB logging path. USB silence leaves the bridge's normal-mode
-routing and power unresolved. Internal PA9 or bridge-side probing belongs
-on a matching spare.
+A temporary echo build proved the complete normal-mode path:
+
+- boot banner received;
+- short-line, printable-ASCII and binary-burst echo byte-exact;
+- a 16 KiB sustained echo passed with an exact match at **11.33 KB/s**;
+- all byte values `0x00–0xFF` passed;
+- idle heartbeats arrived across repeated host reconnects.
+
+PA10 is configured as AF4 input with pull-up. The CH341 port occasionally
+re-enumerated between host runs; the companion must reopen the port and
+re-handshake rather than assume one open lasts. Because the CH341 is a
+generic bridge, port selection must be explicit and the device must identify
+itself through the protocol.
+
+## Current direction
+
+- **Binary framing**, not JSON: a small header with sync bytes, length,
+  sequence, command, bounded payload and CRC.
+- **Device acquires and classifies**, then sends fixed-point engine fields,
+  roles/pins and flags. The PC formats units, history, statistics and export.
+- **PC mode** is an explicit device mode: LCD shows only `PC Mode`, buttons
+  are locked except a long TEST exit, and measurements run without drawing
+  results.
+- **Measurement/render split:** `measure_dispatch_acquire()` fills
+  `g_measure` and `dispatch_kind`; `measure_dispatch_render()` only draws.
+  The PC link can reuse the same acquired state without duplicating logic.
+- **No raw ADC streaming** in the baseline. A compact result snapshot is
+  cheap; arbitrary waveform capture would need a separate, targeted profile.
+- **Firmware update stays separate** in `tools/openlcr.py` / the bootloader,
+  never mixed into the companion protocol.
 
 ## Proposed OpenLCR/1 record
 

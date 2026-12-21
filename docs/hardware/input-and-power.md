@@ -233,3 +233,24 @@ v10 fixes this in clean C:
   `0x0800FE00–0x08010000`, holding one 48-byte CRC-32 protected record for
   calibration and settings; the rest of the page stays erased. See
   [recovery.md](../recovery.md).
+
+## 9. USART1 link (hardware-verified 2026-12-22)
+
+- **Pins:** PA9 TX and PA10 RX, both AF4. OpenLCR configures PA10 as an
+  alternate-function input with pull-up so an unplugged or idle line does not
+  float. USART1 runs at **115200 8N1** with `UE | TE | RE`.
+- **Path:** the MCU USART1 pins reach the CH341 USB bridge
+  (`1a86:7523`). The bridge is generic, so it cannot identify the tester by
+  VID/PID; the companion must use an explicit port and protocol handshake.
+- **Measured:** a temporary echo build (playground branch, not the default
+  firmware) passed banner, short-line, printable-ASCII and binary-burst echo,
+  including a **16 KiB sustained full-duplex transfer at 11.33 KB/s with an
+  exact byte-for-byte match** and `0x00–0xFF` coverage. Idle heartbeats were
+  also received correctly across repeated host reconnects.
+- **Observed:** the CH341 port occasionally re-enumerated between host runs,
+  but no bytes were lost during transfers. A companion should reopen the port
+  and re-handshake after a disconnect instead of assuming the first open lasts.
+- **Current firmware:** the default standalone build still compiles USART1
+  bring-up out (`OPENLCR_FEATURE_SERIAL_DIAG=0`). RX support and the echo test
+  live only on the `playground/uart-link` branch until the PC-mode shell and
+  binary protocol land.
