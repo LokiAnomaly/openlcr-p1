@@ -56,9 +56,8 @@
 #define DHT_DETECTING_STATUS 3U
 #define PAIR_COUNT 3U
 #define POT_MISS_LIMIT 3U
-#define POT_LOCK_CYCLES 5U
+#define POT_LOCK_CYCLES 3U
 #define POT_STABLE_CYCLES 3U
-#define POT_LCD_DIV 2U
 #define POT_WEAR_PCT 20U
 #define POT_STATUS_NONE 0U
 #define POT_STATUS_OK 1U
@@ -129,8 +128,6 @@ static uint8_t g_pot_wear_score;
 static uint8_t g_pot_signal_miss;
 static uint8_t g_pot_bad_active;
 static uint8_t g_pot_stable;
-static uint8_t g_pot_lcd_div;
-static uint8_t g_pot_refresh;
 
 /* DHT state. */
 static uint8_t g_dht_status;
@@ -515,8 +512,6 @@ static void pot_reset_state(void)
     g_pot_signal_miss = 0U;
     g_pot_bad_active = 0U;
     g_pot_stable = 0U;
-    g_pot_lcd_div = 0U;
-    g_pot_refresh = 0U;
 }
 
 static void pot_lock_mapping(uint8_t total_idx)
@@ -552,7 +547,6 @@ static void pot_lock_mapping(uint8_t total_idx)
     g_pot_min_pos = 0xffU;
     g_pot_max_pos = 0U;
     g_pot_stable = 0U;
-    g_pot_refresh = 1U;
     g_pot_track_status = POT_STATUS_OK;
 }
 
@@ -586,20 +580,28 @@ static void pot_process_cycle(void)
     }
 
     if (g_pot_mapped == 0U) {
-        if (!raw_ok[0] || !raw_ok[1] || !raw_ok[2]) {
-            g_pot_cand_count = 0U;
-            return;
+        uint64_t det[PAIR_COUNT];
+        for (uint8_t i = 0U; i < PAIR_COUNT; ++i) {
+            if (raw_ok[i]) {
+                det[i] = raw[i];
+            } else if (g_pot_pair_miss[i] > 0U
+                       && g_pot_pair_miss[i] < POT_MISS_LIMIT) {
+                det[i] = g_pot_pair_value[i];
+            } else {
+                g_pot_cand_count = 0U;
+                return;
+            }
         }
         uint8_t best = 0xffU;
         uint64_t best_total = 0ULL;
         for (uint8_t t = 0U; t < PAIR_COUNT; ++t) {
-            uint64_t total = raw[t];
+            uint64_t total = det[t];
             if (total == 0ULL) {
                 continue;
             }
-            uint64_t l1 = raw[(uint8_t)((t + 1U) % PAIR_COUNT)];
-            uint64_t l2 = raw[(uint8_t)((t + 2U) % PAIR_COUNT)];
-            if (l1 * 100ULL >= total * 90ULL || l2 * 100ULL >= total * 90ULL) {
+            uint64_t l1 = det[(uint8_t)((t + 1U) % PAIR_COUNT)];
+            uint64_t l2 = det[(uint8_t)((t + 2U) % PAIR_COUNT)];
+            if (l1 * 100ULL >= total * 97ULL || l2 * 100ULL >= total * 97ULL) {
                 continue;
             }
             uint64_t sum = l1 + l2;
@@ -624,7 +626,7 @@ static void pot_process_cycle(void)
             if (g_pot_cand_count >= POT_LOCK_CYCLES) {
                 pot_lock_mapping(best);
                 for (uint8_t i = 0U; i < PAIR_COUNT; ++i) {
-                    g_pot_pair_value[i] = raw[i];
+                    g_pot_pair_value[i] = det[i];
                     g_pot_pair_miss[i] = 0U;
                 }
             }
@@ -1519,12 +1521,7 @@ void manual_service(uint32_t now)
     g_pair_step = PAIR_COUNT;
     if (mode == (uint8_t)MANUAL_MODE_POT) {
         pot_process_cycle();
-        ++g_pot_lcd_div;
-        if (g_pot_refresh != 0U || g_pot_lcd_div >= POT_LCD_DIV) {
-            g_pot_refresh = 0U;
-            g_pot_lcd_div = 0U;
-            refresh_screen();
-        }
+        refresh_screen();
         g_next_tick = board_tick_5ms() + POT_SCAN_PERIOD_TICKS;
         return;
     }

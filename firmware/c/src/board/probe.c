@@ -1,6 +1,7 @@
 #include "probe.h"
 #include "adc.h"
 #include "board.h"
+#include "inputs.h"
 #include "math.h"
 #include "measure.h"
 
@@ -222,12 +223,27 @@ void drive_probe_and_settle(uint16_t code, uint32_t delay_ms)
     probe_configure(0x0800U);
 }
 
+/* Blocking settle delay used by the stock sample helper.  Pump the 5 ms
+ * button sampler while a manual function is waiting so long MODE presses
+ * still reach the menu instead of being starved by measurement delays. */
+static void sample_delay(uint32_t ms)
+{
+    while (ms >= 5U) {
+        lcr_delay_ms(5U);
+        inputs_tick_5ms();
+        ms -= 5U;
+    }
+    if (ms != 0U) {
+        lcr_delay_ms(ms);
+    }
+}
+
 uint16_t sample_probe_adc(uint16_t code, uint8_t delay_selector)
 {
     if (delay_selector > 5U) {
         /* Stock: nonzero selector subtracts 5 and waits that many ms.
          * Selectors in use are 5/10/20/25; saturate below 5 defensively. */
-        lcr_delay_ms((uint32_t)(uint8_t)(delay_selector - 5U));
+        sample_delay((uint32_t)(uint8_t)(delay_selector - 5U));
     }
 
     /* Stock 0x08006604 clears bit 0 of ADC+0x54 before configuring channel. */
@@ -244,7 +260,7 @@ uint16_t sample_probe_adc(uint16_t code, uint8_t delay_selector)
 
     adc_configure_channel(channel, 1U, 13U);
     (void)adc_convert_once(); /* discard first conversion */
-    lcr_delay_ms(5);
+    sample_delay(5U);
 
     uint32_t sum = 0;
     uint8_t count = g_measure.sample_count;

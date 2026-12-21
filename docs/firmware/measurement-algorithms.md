@@ -262,15 +262,15 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   one pair per main-loop tick.
   Averaging 1x/2x/4x applies to Continuity/Live R blocks. Potentiometer keeps
   the three pair readings, smooths updates, and only locks the end/wiper
-  mapping from fresh raw values after five consecutive consistent detections
+  mapping from fresh raw values after three consecutive consistent detections
   with the wiper away from the endpoints (largest pair clearly above both
   legs). After locking, the mapping cannot flip; transient pair misses are
   held, endpoint leg loss clamps to 0/100%, and sustained wiper/total path
   loss reports `WIPER`/`OPEN` with a fault count. Wear scoring is suspended
   while position readings are moving and leg-sum mismatch above 20% reports
-  `WEAR` only after readings settle. LCD updates are rate-limited; labels are
-  drawn once and only changed value fields repaint. The main screen shows
-  total resistance, wiper pin,
+  `WEAR` only after readings settle. Labels are drawn once per backdrop and
+  only changed value fields repaint. The main screen shows total resistance,
+  wiper pin,
   position %, a live position bar and colored status; `Pot Info` shows L/R
   legs, sweep span, mismatch % and fault count. Taper recognition is
   deferred.

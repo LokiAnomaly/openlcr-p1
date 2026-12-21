@@ -179,7 +179,7 @@ To add a language:
   per backdrop. Continuity displays resistance/threshold/`CONTINUITY`/`OPEN`
   and sounds a continuous tone in range with Buzzer on.
   Potentiometer detects the wiper/end mapping from fresh raw pair readings
-  only while the wiper is clearly inside the track, requiring five
+  only while the wiper is away from the extreme endpoints, requiring three
   consecutive consistent cycles before locking; the mapping then stays fixed
   for the rest of the function so pads and roles never flip near endpoints.
   Per-pair readings use light smoothing; brief misses are held, endpoint leg
@@ -188,9 +188,8 @@ To add a language:
   several cycles (`WEAR`); sustained fault episodes are counted. The main
   screen draws a fixed schematic, a live incremental position bar, total
   resistance, wiper pin + position and colored track status; `Pot Info`
-  (short ZENER) adds L/R legs, sweep span, mismatch % and fault count. LCD
-  values refresh at a limited rate; labels stay static and only changed value
-  fields repaint. Linear/log
+  (short ZENER) adds L/R legs, sweep span, mismatch % and fault count. Static
+  LCD labels stay in place; only changed value fields repaint. Linear/log
   taper auto-recognition remains deferred (needs mechanical angle/controlled
   rotation reference). TEST short toggles Hold/Resume; Hold releases
   PB3/front-end and DHT power.
