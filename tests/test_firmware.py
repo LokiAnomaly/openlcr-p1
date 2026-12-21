@@ -83,22 +83,22 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertFalse(hasattr(flasher, "FULL_FLASH_SHA256"))
         self.assertNotIn("full_flash", (ROOT / "tools" / "builder.py").read_text())
 
-    def test_v29_build_is_reproducible_and_valid(self):
+    def test_build_is_reproducible_and_valid(self):
         with tempfile.TemporaryDirectory() as tmp:
-            out_dir = Path(tmp) / "v29"
-            raw, elf_path = build.build(out_dir, build_date="Dec 20 2026")
+            out_dir = Path(tmp) / "build"
+            raw, elf_path = build.build(out_dir, build_date="Dec 21 2026")
             elf = elf_path.read_bytes()
-            raw_again, _ = build.build(Path(tmp) / "v29-again",
-                                       build_date="Dec 20 2026")
+            raw_again, _ = build.build(Path(tmp) / "build-again",
+                                       build_date="Dec 21 2026")
             self.assertEqual(raw, raw_again)
             self.assertGreater(len(raw), 48 * 4)
-            self.assertIn(b"OpenLCR v0.12.0", raw)
+            self.assertIn(b"OpenLCR v0.13.0", raw)
             self.assertNotIn(b"Stock UI", raw)
             self.assertIn(b"Created by", raw)
             self.assertIn(b"Lefteris Garyfalakis", raw)
             self.assertIn(b"GitHub: @lefterisgar", raw)
             self.assertIn(b"Built:", raw)
-            self.assertIn(b"Dec 20 2026", raw)
+            self.assertIn(b"Dec 21 2026", raw)
             for item in (b"NPN Transistor", b"PNP Transistor", b"JFET", b"MOSFET",
                          b"IGBT", b"N-channel", b"P-channel", b"Dual Diode",
                          b"Dual Resistors", b"Thyristor SCR", b"Thyristor TRIAC",
@@ -165,7 +165,7 @@ class CFirmwareBuildTests(unittest.TestCase):
             e_type, e_machine, _, e_entry = struct.unpack_from("<HHII", elf, 16)
             self.assertEqual((e_type, e_machine, e_entry), (2, 40, vectors[1]))
 
-    def test_v29_configuration_i18n_ir_and_settings(self):
+    def test_configuration_i18n_ir_and_settings(self):
         config = header("config.h").read_text()
         i18n_c = src("i18n.c").read_text()
         lang = (ROOT / "firmware" / "c" / "lang" / "lang_en.inc").read_text()
@@ -176,7 +176,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         decode_c = src("ir_decode.c").read_text()
         settings = src("settings.c").read_text()
         storage = src("storage.c").read_text()
-        self.assertIn('OPENLCR_VERSION          "0.12.0"', config)
+        self.assertIn('OPENLCR_VERSION          "0.13.0"', config)
         self.assertIn("#define OPENLCR_BUILD_DATE       __DATE__", config)
         self.assertNotIn("OPENLCR_STOCK_BASELINE", config)
         self.assertIn("../../lang/lang_en.inc", i18n_c)
@@ -252,7 +252,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("OPENLCR_MANUAL_AVG_CYCLES", header("config.h").read_text())
         self.assertIn("settings_continuity_ohms", settings)
 
-    def test_v29_manual_dht_and_menu_controls(self):
+    def test_manual_dht_and_menu_controls(self):
         menu = src("menu.c").read_text()
         menu_h = header("menu.h").read_text()
         main = src("main.c").read_text()
@@ -478,7 +478,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("measure_state_t first = g_measure", measure)
         self.assertIn("residual", measure.lower())
         self.assertIn("product > 0xffffUL", extra)
-        # v29: fast per-pair manual measurement eliminates full-scan hangs;
+        # current build: fast per-pair manual measurement eliminates full-scan hangs;
         # stock-style backdrops/partial values; Pot/DHT info pages; Modules page;
         # strong-pull-up DHT11 fallback; -Oz selective build; terminology titles.
         self.assertIn("measure_manual_resistance", measure)
@@ -523,14 +523,14 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("oz_files", (ROOT / "tools" / "builder.py").read_text())
 
 
-    def test_v29_packaging_erases_final_persistence_page(self):
+    def test_packaging_erases_final_persistence_page(self):
         stock = ROOT / "APP_LCR-P1-EN_V1.2.0_261111.bin"
         if not stock.is_file():
             self.skipTest("stock firmware sample required")
         with tempfile.TemporaryDirectory() as tmp:
             tmpdir = Path(tmp)
-            out_dir = tmpdir / "v29"
-            raw, _ = build.build(out_dir, build_date="Dec 20 2026")
+            out_dir = tmpdir / "build"
+            raw, _ = build.build(out_dir, build_date="Dec 21 2026")
             usb = tmpdir / "usb.bin"
             result = subprocess.run([
                 sys.executable, str(ROOT / "tools" / "openlcr.py"), "package",

@@ -32,7 +32,7 @@ firmware build/packaging tests when Clang/LLD are available.
 
    ```bash
    make build
-   python3 tools/openlcr.py inspect artifacts/v29/openlcr.bin
+   python3 tools/openlcr.py inspect artifacts/openlcr.bin
    ```
 
    Use `python3 tools/openlcr.py build /tmp/openlcr-dev` for throwaway output.
@@ -41,7 +41,7 @@ firmware build/packaging tests when Clang/LLD are available.
 
    ```bash
    make package
-   python3 tools/openlcr.py flash artifacts/v29/openlcr.bin --dry-run
+   python3 tools/openlcr.py flash artifacts/openlcr.bin --dry-run
    ```
 
 6. Update docs when commands, memory layout, record format or behavior change.
@@ -76,24 +76,22 @@ explicit `--port` and `--confirm-test-device`.
 
 ## Version and release updates
 
-`OPENLCR_VERSION` lives in `firmware/c/include/config.h`. Build labels (`v29`)
-also appear in the Makefile default output, the `tools/openlcr.py` default
-output directory, command examples and status docs.
+`OPENLCR_VERSION` lives in `firmware/c/include/config.h`. Build outputs use the
+fixed `artifacts/` directory and are overwritten on each build; there is no
+separate build-label directory to bump.
 
-When cutting a new build:
+When cutting a new release:
 
 1. Update `OPENLCR_VERSION` and version/feature assertions in
    `tests/test_firmware.py`.
-2. Update the build label and output directory in `Makefile`,
-   `tools/openlcr.py` and the command examples.
-3. Reproduce with a pinned date, for example:
-   `python3 tools/openlcr.py build artifacts/v29 --build-date "Dec 20 2026"`.
-4. Record raw size, reset address, SHA-256, free space, carrier size/SHA-256
+2. Reproduce with a pinned date, for example:
+   `python3 tools/openlcr.py build artifacts --build-date "Dec 21 2026"`.
+3. Record raw size, reset address, SHA-256, free space, carrier size/SHA-256
    and `.bss` size in `README.md`, `firmware/README.md`,
    `docs/project/roadmap.md` and `docs/firmware/memory-map.md` where stated.
-5. Run `make test`, then
-   `python3 tools/openlcr.py flash artifacts/v29/openlcr.bin --dry-run`.
-6. Update `docs/project/roadmap.md` deferred and verified items as appropriate.
+4. Run `make test`, then
+   `python3 tools/openlcr.py flash artifacts/openlcr.bin --dry-run`.
+5. Update `docs/project/roadmap.md` deferred and verified items as appropriate.
 
 ## Commits and docs
 

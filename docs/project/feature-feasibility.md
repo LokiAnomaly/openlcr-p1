@@ -1,9 +1,9 @@
 # Prioritized feature feasibility
 
-> **Current direction (2026-12-20):** standalone functionality first;
+> **Current direction (2026-12-21):** standalone functionality first;
 > UART/companion features are deferred for a future Linux Python/GUI
-> companion. **OpenLCR v0.12.0 / build v29** is built and tested as a single
-> standard profile. v29 fixes manual-mode hangs with fast cooperative per-pair
+> companion. **OpenLCR v0.13.0** is built and tested as a single
+> standard profile. The current build includes manual-mode fixes with cooperative per-pair
 > resistance measurement, unifies Continuity/Live-R/Potentiometer UI around
 > stock diagrams/pads plus partial values, adds the ZENER Pot Info analyzer
 > (wiper/legs/position/span/faults/WEAR/OPEN), DHT Info diagnostics and

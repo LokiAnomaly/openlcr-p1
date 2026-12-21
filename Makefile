@@ -7,13 +7,13 @@ TOOL ?= tools/openlcr.py
 
 all: build
 
-# Standard OpenLCR v29 image (application 0x08001800-0x0800FE00, persistence page 0x0800FE00).
+# Standard OpenLCR image (application 0x08001800-0x0800FE00, persistence page 0x0800FE00).
 build:
-	$(PYTHON) $(TOOL) build "$(OUT)/v29"
+	$(PYTHON) $(TOOL) build "$(OUT)"
 
 # Package the built image into the 59,324-byte USB carrier.
 package: build
-	$(PYTHON) $(TOOL) package "$(OUT)/v29/openlcr.bin" --stock "$(STOCK)" --output "$(OUT)/v29/openlcr-usb.bin"
+	$(PYTHON) $(TOOL) package "$(OUT)/openlcr.bin" --stock "$(STOCK)" --output "$(OUT)/openlcr-usb.bin"
 
 # Build and run the host, firmware-build and packaging tests.
 test:

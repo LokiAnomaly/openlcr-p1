@@ -34,14 +34,14 @@ make build
 python3 tools/openlcr.py build
 ```
 
-The default output directory is `artifacts/v29/`, producing `openlcr.bin`,
+The default output directory is `artifacts/`, producing `openlcr.bin`,
 `openlcr.elf` and `openlcr.map`. Pass a directory to write elsewhere, and
-`--build-date "Dec 20 2026"` to pin the build date for reproducible releases.
+`--build-date "Dec 21 2026"` to pin the build date for reproducible releases.
 
 ### Inspect
 
 ```bash
-python3 tools/openlcr.py inspect artifacts/v29/openlcr.bin
+python3 tools/openlcr.py inspect artifacts/openlcr.bin
 python3 tools/openlcr.py inspect APP_LCR-P1-EN_V1.2.0_261111.bin
 ```
 
@@ -54,8 +54,8 @@ carrier plan, and never opens a serial port.
 ```bash
 make package
 # or
-python3 tools/openlcr.py package artifacts/v29/openlcr.bin \
-    --output artifacts/v29/openlcr-usb.bin
+python3 tools/openlcr.py package artifacts/openlcr.bin \
+    --output artifacts/openlcr-usb.bin
 ```
 
 `--stock` overrides the default bundled `APP_LCR-P1-EN_V1.2.0_261111.bin`
@@ -81,8 +81,8 @@ device model.
 ### Flash
 
 ```bash
-python3 tools/openlcr.py flash artifacts/v29/openlcr.bin --dry-run
-python3 tools/openlcr.py flash artifacts/v29/openlcr.bin \
+python3 tools/openlcr.py flash artifacts/openlcr.bin --dry-run
+python3 tools/openlcr.py flash artifacts/openlcr.bin \
     --port /dev/ttyUSB0 --confirm-test-device
 ```
 
@@ -104,8 +104,8 @@ page, so calibration does not survive a reflash.
 ## Makefile shortcuts
 
 ```bash
-make build      # build artifacts/v29/openlcr.bin
-make package    # build and package artifacts/v29/openlcr-usb.bin
+make build      # build artifacts/openlcr.bin
+make package    # build and package artifacts/openlcr-usb.bin
 make test       # run the full host test suite
 make clean      # remove artifacts and __pycache__ directories
 ```

@@ -8,9 +8,9 @@ provides a standalone C11 firmware with stock-style measurements, a Tools menu,
 IR decoding, Zener/voltage mode, manual Continuity/Live-R/Potentiometer modes
 and experimental DHT11/DHT22 support.
 
-> **Status:** OpenLCR v0.12.0 / build v29. Single standard profile:
-> **57,775 B** raw (`SHA-256 a1cb5dcd…e19339`, reset `0x0800DED1`), leaving
-> 1,105 B below the persistence page (`0x0800FE00`). Flashing is always an
+> **Status:** OpenLCR v0.13.0. Single standard profile:
+> **58,340 B** raw (`SHA-256 cda59136…6f4d`, reset `0x0800E0E1`), leaving
+> 540 B below the persistence page (`0x0800FE00`). Flashing is always an
 > explicit, port-selected, confirmed operation.
 
 ## Repository layout
@@ -40,8 +40,8 @@ sample is bundled for packaging and flash-size tests. Flashing a release image
 does not need the compiler toolchain.
 
 ```bash
-make build       # standard v29 -> artifacts/v29/openlcr.bin
-make package     # build and package artifacts/v29/openlcr-usb.bin
+make build       # standard build -> artifacts/openlcr.bin
+make package     # build and package artifacts/openlcr-usb.bin
 make test        # host + build + updater + parser tests
 ```
 
@@ -49,9 +49,9 @@ The unified tool covers the same steps directly:
 
 ```bash
 python3 tools/openlcr.py build
-python3 tools/openlcr.py inspect artifacts/v29/openlcr.bin
-python3 tools/openlcr.py package artifacts/v29/openlcr.bin \
-    --output artifacts/v29/openlcr-usb.bin
+python3 tools/openlcr.py inspect artifacts/openlcr.bin
+python3 tools/openlcr.py package artifacts/openlcr.bin \
+    --output artifacts/openlcr-usb.bin
 python3 tools/openlcr.py ports
 ```
 
@@ -61,7 +61,7 @@ persistence page as erased (`0xFF`) and verifies the CH341 bridge
 (`1a86:7523`):
 
 ```bash
-python3 tools/openlcr.py flash artifacts/v29/openlcr.bin \
+python3 tools/openlcr.py flash artifacts/openlcr.bin \
     --port /dev/ttyUSB0 --confirm-test-device
 ```
 

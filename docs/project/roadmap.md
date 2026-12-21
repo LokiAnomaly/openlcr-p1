@@ -1,13 +1,13 @@
 # Roadmap
 
-## Current state: OpenLCR v0.12.0 / build v29
+## Current state: OpenLCR v0.13.0
 
-- **Single standard profile:** 57,775 B raw, reset `0x0800DED1`, SHA-256
-  `a1cb5dcd3f7eb0f8459494b43d2c7c9d6c6b1fbeb72ad3789d738d0c18e19339`
-  (reproducible with `OPENLCR_BUILD_DATE="Dec 20 2026"`); carrier 59,324 B
-  SHA-256 `de5b3ad72e38a971ae3727ddbf9809f6bf538b95a594b692e17dbebf04ffee21`,
-  116 packets with the final persistence page erased. 1,105 B remain free
-  below the persistence page; `.bss` is 1,640 B.
+- **Single standard profile:** 58,340 B raw, reset `0x0800E0E1`, SHA-256
+  `cda59136bf42792465e12210cc65be81e3638e6f94d7742ac998af45c4ee6f4d`
+  (reproducible with `OPENLCR_BUILD_DATE="Dec 21 2026"`); carrier 59,324 B
+  SHA-256 `6a6d587b792d4bb19f103ef83934ff9525cf4f768971a3e18b77caf74cb0ee63`,
+  116 packets with the final persistence page erased. 540 B remain free
+  below the persistence page; `.bss` is 1,688 B.
 - **Persistence:** calibration and settings share one 48-byte CRC-32 record
   on the final flash page `0x0800FE00–0x08010000`; the application occupies
   `0x08001800–0x0800FE00`.
@@ -19,11 +19,11 @@
 - **Tests:** host logic, build reproducibility, updater framing, packaging and
   measurement-parser tests (`make test`).
 - **Highlights:** responsive manual Continuity/Live-R/Potentiometer modes with
-  fast bounded per-pair resistance measurement, locked potentiometer terminal
+  bounded per-pair resistance measurement, locked potentiometer terminal
   mapping with smoothed readings, position bar and WEAR/WIPER/OPEN diagnostics,
-  Pot Info and DHT Info pages, a dedicated Modules menu page, DHT strong-pull-up
-  retry, IR Info/NEC fixes, cached/partial LCD redraws across result, IR,
-  manual and menu screens, and `-Oz` UI sizing.
+  compile-time Zener/manual averaging parameters, consistent auto-off presets,
+  Modules menu page, DHT strong-pull-up retry, IR Info/NEC fixes, value-only
+  LCD updates across result, IR, manual and menu screens, and `-Oz` UI sizing.
 
 ## Deferred standalone features
 
@@ -35,7 +35,7 @@
 - Extra languages and non-ASCII glyphs.
 - Further IR protocols/RC6 modes, 433 MHz support.
 - Auto-scan multi-pass averaging.
-- Bench verification of the v29 manual/DHT/display-cache changes.
+- Bench verification of the current manual/potentiometer/DHT/display-cache changes.
 
 ## Future: UART telemetry and Linux companion
 

@@ -1,7 +1,7 @@
 # Firmware developer guide
 
 This directory contains the OpenLCR-P1 C11 firmware sources and linker script.
-The active firmware lives under [c/](c/) (OpenLCR v0.12.0 / build v29). The
+The active firmware lives under [c/](c/) (OpenLCR v0.13.0). The
 builder, packager and flasher live in [../tools/](../tools/) and are documented
 in [tools/README.md](../tools/README.md).
 
@@ -9,7 +9,7 @@ in [tools/README.md](../tools/README.md).
 
 | Path | Purpose |
 | --- | --- |
-| `c/include/config.h` | Firmware version (`0.12.0`), `__DATE__`-based build date, language selection, feature switches and factory defaults. |
+| `c/include/config.h` | Firmware version (`0.13.0`), `__DATE__`-based build date, language selection, feature switches and factory defaults. |
 | `c/include/board/` | N32G032 register/board headers, ADC, inputs, LCD, probe and timing interfaces. |
 | `c/include/measure/` | Measurement, calibration, inductance tables, manual modes and DHT interfaces. |
 | `c/include/storage/` | Settings and flash persistence interfaces. |
@@ -36,12 +36,12 @@ change loop, build constraints and release checklist.
 
 ```bash
 make test                 # host logic + build + updater + parser tests
-make build                # builds artifacts/v29/openlcr.bin (standard v29)
-make package              # builds artifacts/v29/openlcr-usb.bin
+make build                # builds artifacts/openlcr.bin (standard build)
+make package              # builds artifacts/openlcr-usb.bin
 
-python3 tools/openlcr.py inspect artifacts/v29/openlcr.bin
-python3 tools/openlcr.py package artifacts/v29/openlcr.bin \
-    --output artifacts/v29/openlcr-usb.bin
+python3 tools/openlcr.py inspect artifacts/openlcr.bin
+python3 tools/openlcr.py package artifacts/openlcr.bin \
+    --output artifacts/openlcr-usb.bin
 ```
 
 The build uses Clang (Xilinx Vivado 2025.2 Clang 16 auto-detected, or
@@ -52,13 +52,13 @@ contract. Writable statics must be zero-initialized (`.bss` only); the linker
 asserts that `.data` is empty because the raw binary has no separate RAM load
 segment.
 
-Release artifact v29 (reproducible with `OPENLCR_BUILD_DATE="Dec 20 2026"`):
-raw `artifacts/v29/openlcr.bin` is 57,775 bytes, reset `0x0800DED1`, SHA-256
-`a1cb5dcd3f7eb0f8459494b43d2c7c9d6c6b1fbeb72ad3789d738d0c18e19339`;
-carrier `artifacts/v29/openlcr-usb.bin` is 59,324 bytes, SHA-256
-`de5b3ad72e38a971ae3727ddbf9809f6bf538b95a594b692e17dbebf04ffee21`.
-Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 1,105
-bytes free before the persistence page; `.bss` is 1,640 bytes. Without a
+Current release artifact (reproducible with `OPENLCR_BUILD_DATE="Dec 21 2026"`):
+raw `artifacts/openlcr.bin` is 58,340 bytes, reset `0x0800E0E1`, SHA-256
+`cda59136bf42792465e12210cc65be81e3638e6f94d7742ac998af45c4ee6f4d`;
+carrier `artifacts/openlcr-usb.bin` is 59,324 bytes, SHA-256
+`6a6d587b792d4bb19f103ef83934ff9525cf4f768971a3e18b77caf74cb0ee63`.
+Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 540
+bytes free before the persistence page; `.bss` is 1,688 bytes. Without a
 pinned build date the `__DATE__` string changes the hash but not the layout or
 size.
 
@@ -92,9 +92,9 @@ size.
   valid OpenLCR image, writes the final persistence page erased (`0xFF`),
   requires `--port` and `--confirm-test-device` and validates the CH341 bridge
   (`1a86:7523`). Never transfer firmware without
-  fresh explicit confirmation and port selection. A v29 standard carrier was
-  previously transferred to `/dev/ttyUSB0` with bootloader ACK `ac 55 03 04`;
-  this updated build has not been flashed to hardware yet.
+  fresh explicit confirmation and port selection. Earlier development
+  carriers were transferred with bootloader ACK `ac 55 03 04`; this build has
+  not been flashed to hardware yet.
 - Standalone builds keep USART1 diagnostic chatter compiled out.
 
 ## Configuration and localization
@@ -136,7 +136,7 @@ To add a language:
 
 - **Boot:** settings defaults, board/clock/timers, inputs, ADC, read-only
   calibration load, settings load from the persistence record, splash (FNIRSI
-  logo + centered `OpenLCR v0.12.0`), then open-socket calibration if no valid
+  logo + centered `OpenLCR v0.13.0`), then open-socket calibration if no valid
   record.
 - **Main loop:** TIM6-paced 5 ms ticks, 20 ms debounced button events, battery
   supervision (5 s low-battery countdown), configurable auto-off (30s / 60s /
@@ -225,8 +225,8 @@ To add a language:
   potentiometer linear/log taper auto-recognition.
 - Extra languages/glyphs, further IR protocols/RC6 modes, 433 MHz.
 - USB companion/UART telemetry (see [../docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md)).
-- Auto-scan multi-pass averaging and bench verification of v29 manual/DHT
-  changes.
+- Auto-scan multi-pass averaging and bench verification of the current
+  manual/pot/DHT changes.
 
 See [../docs/firmware/architecture.md](../docs/firmware/architecture.md) for the module and
 memory overview and [../docs/recovery.md](../docs/recovery.md) for flashing

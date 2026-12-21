@@ -90,7 +90,7 @@ def print_package_result(carrier: flasher.Carrier, output: Path | None = None) -
 
 
 def cmd_build(args) -> int:
-    directory = args.directory if args.directory is not None else Path("artifacts/v29")
+    directory = args.directory if args.directory is not None else Path("artifacts")
     try:
         raw, elf = builder.build(directory, verbose=args.verbose, build_date=args.build_date)
     except (OSError, RuntimeError, subprocess.CalledProcessError, ValueError) as exc:
@@ -204,9 +204,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     build_parser_ = sub.add_parser("build", help="build the OpenLCR-P1 firmware")
     build_parser_.add_argument("directory", nargs="?", type=Path, default=None,
-                               help="output directory (default: artifacts/v29)")
+                               help="output directory (default: artifacts)")
     build_parser_.add_argument("--build-date",
-                               help='override OPENLCR_BUILD_DATE (for example "Dec 20 2026")')
+                               help='override OPENLCR_BUILD_DATE (for example "Dec 21 2026")')
     build_parser_.add_argument("-v", "--verbose", action="store_true")
     build_parser_.set_defaults(func=cmd_build)
 
