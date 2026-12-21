@@ -280,7 +280,7 @@ uint16_t sample_probe_adc(uint16_t code, uint8_t delay_selector)
  * low threshold for the full 500-sample window, a battery/external-voltage
  * class (9) is reported with source index, polarity and dominant value.
  */
-void discharge_and_check_probes(void)
+void discharge_and_check_probes(bool cancelable)
 {
     if (g_measure.class_id == (uint8_t)CLS_BATTERY) {
         return;
@@ -288,6 +288,10 @@ void discharge_and_check_probes(void)
 
     uint16_t attempts = 0;
     for (;;) {
+        if (cancelable && measure_cancel_poll()) {
+            probe_configure(0x1000U);
+            return;
+        }
         probe_configure(0x1000U);
         probe_drive(0x0800U, false);
 
@@ -312,6 +316,10 @@ void discharge_and_check_probes(void)
         uint16_t count = 0U;
         uint16_t d = 0U, e = 0U, f = 0U;
         for (;;) {
+            if (cancelable && measure_cancel_poll()) {
+                probe_configure(0x1000U);
+                return;
+            }
             d = sample_probe_adc(2U, 20U);
             e = sample_probe_adc(8U, 0U);
             f = sample_probe_adc(64U, 0U);
@@ -340,6 +348,10 @@ void discharge_and_check_probes(void)
 
         /* Stock waits count milliseconds before retrying the discharge. */
         for (uint16_t i = 0U; i < count; ++i) {
+            if ((i & 0x0fU) == 0U && cancelable && measure_cancel_poll()) {
+                probe_configure(0x1000U);
+                return;
+            }
             lcr_delay_ms(1U);
         }
         ++attempts;
@@ -347,6 +359,11 @@ void discharge_and_check_probes(void)
             probe_configure(0x1000U);
             return;
         }
+    }
+
+    if (cancelable && measure_cancelled()) {
+        probe_configure(0x1000U);
+        return;
     }
 
     /* External voltage/battery detection path. */

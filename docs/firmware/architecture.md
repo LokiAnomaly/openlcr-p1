@@ -26,7 +26,7 @@ that `.data` is empty because the raw binary has no separate RAM load segment.
 | `include/board/`, `src/board/` | N32G032 register map/board clocks, power, inputs, ADC, probe, timing and ST7735 LCD. |
 | `include/measure/`, `src/measure/` | Stock-order measurement/classification, calibration, inductance tables, manual modes and DHT11/DHT22. |
 | `include/storage/`, `src/storage/` | Settings validation and final-page flash persistence. |
-| `include/ui/`, `src/ui/` | i18n string tables/UTF-8 helpers, UI assets/fonts, renderers and Tools/Modules menu. |
+| `include/ui/`, `src/ui/` | i18n string tables/UTF-8 helpers, UI assets/fonts, renderers and Tools/Extras menu. |
 | `include/ir/`, `src/ir/` | PC14 IR switch, IR capture, multi-protocol decode, NEC decoder and IR Info screens. |
 | `include/system/`, `src/system/` | Vector table/reset startup, freestanding ABI helpers and integer math. |
 | `src/main.c` | Boot sequence, calibration gate, 5 ms tick loop, battery/auto-off, state machine and routing. |
@@ -47,9 +47,9 @@ recursively sorted by basename to keep link order deterministic. See
    battery supervision (5 s low-battery countdown), configurable auto-off
    (30s / 60s / 120s / 300s / Off, applied in every mode) and a state machine
    for idle, measurement, Zener measurement and dispatch.
-4. Manual modes and the Tools/Modules menu are serviced cooperatively so TEST
-   and MODE remain responsive; long operations poll for cancellation where
-   safe.
+4. Manual modes and the Tools/Extras menu are serviced cooperatively so TEST
+   and MODE remain responsive; scan, dispatch acquisitions and Zener sampling
+   poll TEST cancellation.
 
 ## Persistence
 
@@ -76,11 +76,13 @@ each reflash and calibration runs once on first boot.
 - In component mode (PC14 low), short MODE toggles Zener mode; in IR mode
   (PC14 high), short MODE cycles IR screens and Zener is never enabled.
 - Long MODE in idle opens Tools. In menus, TEST short = OK/edit, ZENER short =
-  next/back, long ZENER = repeat next, long TEST = leave menu. Modules and
-  Test mode open transient manual functions directly; leaving Tools returns to
-  normal Auto measurement without any persisted On/Off state.
-- Result titles use component nouns (`Capacitor`, `Resistor`, `Dual
-  Resistors`); quantity labels remain Capacitance/Resistance/Inductance.
+  next/back, long ZENER = repeat next, long TEST = leave menu. Extras opens
+  the four transient manual functions directly (Continuity, Live R, DHT,
+  Potentiometer); leaving Tools returns to normal Auto measurement without any
+  persisted On/Off state.
+- Result screens use the shared title + divider header. Result titles use
+  component nouns (`Capacitor`, `Resistor`, `Dual Resistors`, `N-channel
+  MOSFET`); quantity labels remain Capacitance/Resistance/Inductance.
 
 ## Build-time configuration
 

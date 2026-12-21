@@ -994,6 +994,11 @@ static void pot_screen_update(void)
 
 /* -------------------- DHT screen updates -------------------- */
 
+static uint8_t label_value_x(text_id_t label)
+{
+    return (uint8_t)(4U + i18n_text_cells(LCR_TR(label)) * 6U + 6U);
+}
+
 static void dht_info_screen_update(void)
 {
     if (g_info_bg_valid == 0U) {
@@ -1004,6 +1009,12 @@ static void dht_info_screen_update(void)
         for (uint8_t i = 0U; i < 6U; ++i) {
             g_info_lines[i][0] = '\0';
         }
+        text_at(4U, 28U, LCR_TR(STR_DHT_TYPE_LABEL), MANUAL_FG);
+        text_at(4U, 42U, LCR_TR(STR_DHT_PINS_LABEL), MANUAL_FG);
+        text_at(4U, 56U, LCR_TR(STR_DHT_RAW_LABEL), MANUAL_FG);
+        text_at(4U, 70U, LCR_TR(STR_DHT_CHECK_LABEL), MANUAL_FG);
+        text_at(4U, 84U, LCR_TR(STR_DHT_FRAMES_ERR), MANUAL_FG);
+        text_at(4U, 98U, LCR_TR(STR_DHT_LAST_LABEL), MANUAL_FG);
     }
     char line[24];
     char val[24];
@@ -1015,13 +1026,10 @@ static void dht_info_screen_update(void)
     } else if (g_dht_type == DHT_TYPE_DHT22) {
         type_s = LCR_TR(STR_TEST_DHT22);
     }
-    build_labeled(line, LCR_TR(STR_DHT_TYPE_LABEL), type_s);
-    patch_field(g_info_lines[0], sizeof(g_info_lines[0]), line, 4U, 28U, 120U);
+    patch_field(g_info_lines[0], sizeof(g_info_lines[0]), type_s,
+                label_value_x(STR_DHT_TYPE_LABEL), 28U, 120U);
 
     line[0] = '\0';
-    n = 0U;
-    ui_text_append(line, &n, LCR_TR(STR_DHT_PINS_LABEL), 21U);
-    ui_text_append(line, &n, " ", 21U);
     if (g_dht_detected != 0U) {
         for (uint8_t role = 0U; role < 3U; ++role) {
             if (role != 0U) {
@@ -1037,12 +1045,11 @@ static void dht_info_screen_update(void)
     } else {
         ui_text_append(line, &n, "--", 21U);
     }
-    patch_field(g_info_lines[1], sizeof(g_info_lines[1]), line, 4U, 42U, 120U);
+    patch_field(g_info_lines[1], sizeof(g_info_lines[1]), line,
+                label_value_x(STR_DHT_PINS_LABEL), 42U, 120U);
 
     line[0] = '\0';
     n = 0U;
-    ui_text_append(line, &n, LCR_TR(STR_DHT_RAW_LABEL), 21U);
-    ui_text_append(line, &n, " ", 21U);
     if (g_dht_have_raw != 0U) {
         static const char hex[] = "0123456789ABCDEF";
         for (uint8_t i = 0U; i < 5U; ++i) {
@@ -1053,34 +1060,31 @@ static void dht_info_screen_update(void)
     } else {
         ui_text_append(line, &n, "--", 21U);
     }
-    patch_field(g_info_lines[2], sizeof(g_info_lines[2]), line, 4U, 56U, 120U);
+    patch_field(g_info_lines[2], sizeof(g_info_lines[2]), line,
+                label_value_x(STR_DHT_RAW_LABEL), 56U, 120U);
 
     line[0] = '\0';
     n = 0U;
-    ui_text_append(line, &n, LCR_TR(STR_DHT_CHECK_LABEL), 21U);
-    ui_text_append(line, &n, " ", 21U);
     if (g_dht_have_raw == 0U) {
         ui_text_append(line, &n, "--", 21U);
     } else {
         ui_text_append(line, &n, LCR_TR(g_dht_checksum_ok ? STR_STATUS_OK : STR_STATUS_ERR), 21U);
     }
-    patch_field(g_info_lines[3], sizeof(g_info_lines[3]), line, 4U, 70U, 120U);
+    patch_field(g_info_lines[3], sizeof(g_info_lines[3]), line,
+                label_value_x(STR_DHT_CHECK_LABEL), 70U, 120U);
 
     line[0] = '\0';
     n = 0U;
-    ui_text_append(line, &n, LCR_TR(STR_DHT_FRAMES_ERR), 21U);
-    ui_text_append(line, &n, " ", 21U);
     ui_format_u32(g_dht_frames, val);
     ui_text_append(line, &n, val, 21U);
     ui_text_append(line, &n, "/", 21U);
     ui_format_u32(g_dht_errors, val);
     ui_text_append(line, &n, val, 21U);
-    patch_field(g_info_lines[4], sizeof(g_info_lines[4]), line, 4U, 84U, 120U);
+    patch_field(g_info_lines[4], sizeof(g_info_lines[4]), line,
+                label_value_x(STR_DHT_FRAMES_ERR), 84U, 120U);
 
     line[0] = '\0';
     n = 0U;
-    ui_text_append(line, &n, LCR_TR(STR_DHT_LAST_LABEL), 21U);
-    ui_text_append(line, &n, " ", 21U);
     const char *last_s = "--";
     if (g_dht_last_status == 0U) {
         last_s = LCR_TR(STR_STATUS_OK);
@@ -1092,7 +1096,8 @@ static void dht_info_screen_update(void)
         last_s = LCR_TR(STR_DHT_BAD_DATA);
     }
     ui_text_append(line, &n, last_s, 21U);
-    patch_field(g_info_lines[5], sizeof(g_info_lines[5]), line, 4U, 98U, 120U);
+    patch_field(g_info_lines[5], sizeof(g_info_lines[5]), line,
+                label_value_x(STR_DHT_LAST_LABEL), 98U, 120U);
 }
 
 static void dht_screen_update(void)
@@ -1140,6 +1145,8 @@ static void dht_screen_update(void)
         } else {
             text_at(4U, 80U, LCR_TR(STR_DHT_HUMIDITY), MANUAL_DIM);
             text_at(4U, 95U, LCR_TR(STR_DHT_TEMP), MANUAL_DIM);
+            text_at(112U, 80U, "%", MANUAL_DIM);
+            text_at(112U, 95U, "C", MANUAL_DIM);
         }
     }
     bool recheck = (g_dht_status == (uint8_t)DHT_TIMEOUT);
@@ -1154,26 +1161,17 @@ static void dht_screen_update(void)
         return;
     }
     char num[12];
-    char val[12];
-    uint8_t n = 0U;
-    val[0] = '\0';
     format_tenths((int32_t)g_dht_humi_tenths, num);
-    ui_text_append(val, &n, num, 11U);
-    ui_text_append(val, &n, "%", 11U);
-    if (!ui_text_same(g_dht_drawn_hum, val)) {
-        lcr_lcd_fill_rect(64U, 80U, 64U, 12U, MANUAL_BG);
-        text_at(68U, 80U, val, MANUAL_FG);
-        ui_text_copy(g_dht_drawn_hum, val, sizeof(g_dht_drawn_hum));
+    if (!ui_text_same(g_dht_drawn_hum, num)) {
+        lcr_lcd_fill_rect(64U, 80U, 42U, 12U, MANUAL_BG);
+        text_at(68U, 80U, num, MANUAL_FG);
+        ui_text_copy(g_dht_drawn_hum, num, sizeof(g_dht_drawn_hum));
     }
-    n = 0U;
-    val[0] = '\0';
     format_tenths(g_dht_temp_tenths, num);
-    ui_text_append(val, &n, num, 11U);
-    ui_text_append(val, &n, "C", 11U);
-    if (!ui_text_same(g_dht_drawn_temp, val)) {
-        lcr_lcd_fill_rect(64U, 95U, 64U, 12U, MANUAL_BG);
-        text_at(68U, 95U, val, MANUAL_FG);
-        ui_text_copy(g_dht_drawn_temp, val, sizeof(g_dht_drawn_temp));
+    if (!ui_text_same(g_dht_drawn_temp, num)) {
+        lcr_lcd_fill_rect(64U, 95U, 42U, 12U, MANUAL_BG);
+        text_at(68U, 95U, num, MANUAL_FG);
+        ui_text_copy(g_dht_drawn_temp, num, sizeof(g_dht_drawn_temp));
     }
 }
 

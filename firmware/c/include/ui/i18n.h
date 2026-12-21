@@ -22,6 +22,7 @@ typedef enum {
     STR_CAL_FAILED,          /* Calibration failed */
     STR_USING_DEFAULTS,      /* Using defaults */
     STR_CAL_KEPT,            /* Keeping previous */
+    STR_CALIBRATED,          /* Calibrated */
     STR_CAL_RUNNING,         /* Calibrating... */
     STR_KEEP_OPEN,           /* Keep sockets open */
     STR_REMOVE_PARTS,        /* Remove all parts */
@@ -46,11 +47,12 @@ typedef enum {
 
     STR_NPN_TRANSISTOR,      /* NPN Transistor */
     STR_PNP_TRANSISTOR,      /* PNP Transistor */
-    STR_JFET,                /* JFET */
-    STR_MOSFET,              /* MOSFET */
-    STR_IGBT,                /* IGBT */
-    STR_N_CHANNEL,           /* N-channel */
-    STR_P_CHANNEL,           /* P-channel */
+    STR_N_JFET,              /* N-channel JFET */
+    STR_P_JFET,              /* P-channel JFET */
+    STR_N_MOSFET,            /* N-channel MOSFET */
+    STR_P_MOSFET,            /* P-channel MOSFET */
+    STR_N_IGBT,              /* N-channel IGBT */
+    STR_P_IGBT,              /* P-channel IGBT */
     STR_THYRISTOR_SCR,       /* Thyristor SCR */
     STR_THYRISTOR_TRIAC,     /* Thyristor TRIAC */
     STR_DUAL_DIODE,          /* Dual Diode */
@@ -85,9 +87,8 @@ typedef enum {
     STR_VEXT,                /* Vext: */
 
     STR_MENU_TITLE,          /* Tools */
-    STR_MENU_MODULES,        /* Modules */
-    STR_MENU_TEST_MODE,      /* Test mode */
-    STR_MENU_CONT_THRESH,    /* Continuity */
+    STR_MENU_EXTRAS,         /* Extras */
+    STR_CONTINUITY,          /* Continuity */
     STR_MENU_BUZZER,         /* Buzzer */
     STR_MENU_AUTO_OFF,       /* Auto-off */
     STR_MENU_CALIBRATION,    /* Calibration */
@@ -136,7 +137,6 @@ typedef enum {
     STR_IR_REPEAT_FRAME,     /* Repeat frame */
     STR_IR_DECODE_FAILED,    /* Decode failed */
 
-    STR_TEST_CONT,           /* Cont */
     STR_TEST_LIVER,          /* Live R */
     STR_TEST_DHT,            /* DHT */
     STR_TEST_DHT11,          /* DHT11 */

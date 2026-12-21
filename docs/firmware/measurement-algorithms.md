@@ -247,17 +247,20 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
 
 - **Automatic scan:** six role permutations with pre-scan discharge/settle and
   a capacitor confirmation pass; classification, R/L/C, ESR, Vloss and timing
-  stages follow the recovered stock order. TEST during an automatic scan
-  aborts cooperatively (discharge probes, wait for release, release PB3,
-  return to idle); Zener sampling and post-scan dispatch acquisitions are not
-  abortable.
+  stages follow the recovered stock order. TEST during an automatic scan,
+  post-scan dispatch acquisition (ESR/Vloss, diode, inductance, FET timing)
+  or Zener sampling aborts cooperatively (discharge probes, wait for release,
+  release PB3, return to idle); cancelling a Zener measurement also disables
+  Zener/PF6.
 - **Calibration:** open-socket flow (socket pads 1/2/3, MODE skip), PB3
   bracketing, validation of ADC scale and timing bytes with defaults fallback
-  on first boot or previous-calibration retention when recalibrating. Standard
-  builds persist calibration and settings together in one CRC-32 protected
-  record on the final flash page `0x0800FE00–0x08010000`.
-- **Manual functions (transient, opened from Tools; no persisted On/Off
-  state):** Continuity, Live-R and Potentiometer use
+  on first boot or previous-calibration retention when recalibrating. The
+  Calibration menu page shows status/action while Diagnostics holds the
+  numeric calibration values. Standard builds persist calibration and settings
+  together in one CRC-32 protected record on the final flash page
+  `0x0800FE00–0x08010000`.
+- **Manual functions (transient, opened from Tools → Extras; no persisted
+  On/Off state):** Continuity, Live-R and Potentiometer use
   `measure_manual_resistance(r0, r1, r2)` with stock settling/sampling
   selectors, direct scaled ADC averages and cooperative TEST cancellation,
   one pair per main-loop tick.
@@ -280,8 +283,10 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   saturation using `OPENLCR_ZENER_SAMPLES` samples (stock default 10),
   reverse-insertion warning.
 - **DHT11/DHT22 (experimental):** six 3-pin permutations with strong-pull-up
-  retry, 20 ms start and adaptive pulse thresholds; DHT Info shows type,
-  pinout, raw bytes, checksum, frames/errors and last status.
+  retry, 20 ms start and adaptive pulse thresholds; the screen uses a more
+  proportional sensor icon with static `%`/`C` units and number-only value
+  refreshes. DHT Info draws its labels once and patches only changed values
+  (type, pinout, raw bytes, checksum, frames/errors, last status).
 - **Persistence:** one 48-byte CRC-32 protected record on the final flash
   page holds the 16-byte calibration payload and the 8-byte settings payload.
   Calibration and settings are rewritten together because the page erases as

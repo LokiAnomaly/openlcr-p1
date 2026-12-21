@@ -20,7 +20,7 @@ in [tools/README.md](../tools/README.md).
 | `c/src/board/` | Board/clock/power, inputs, ADC, probe, timing and ST7735 LCD drivers. |
 | `c/src/measure/` | Measurement engine, calibration, inductance tables, manual modes and experimental DHT11/DHT22. |
 | `c/src/storage/` | Settings validation and final-page flash persistence. |
-| `c/src/ui/` | i18n lookup, UI assets/fonts, renderers and Tools/Modules menu. |
+| `c/src/ui/` | i18n lookup, UI assets/fonts, renderers and Tools/Extras menu. |
 | `c/src/ir/` | IR capture, multi-protocol decode and NEC decoder. |
 | `c/src/system/` | Vector table/reset startup, freestanding ABI runtime and integer math. |
 | `c/lang/lang_en.inc` | Data-only English string table. |
@@ -163,17 +163,17 @@ To add a language:
 - **Auto measurement:** six role permutations, classification paths, R/L and
   timing stages; pre-scan discharge/settle and a capacitor confirmation pass
   guard against residual-charge false classifications. Pressing TEST during
-  the automatic component scan aborts it safely (discharge probes, wait for
-  release, release PB3, return to idle); Zener's 2 s sample and post-scan
-  dispatch acquisitions are not abortable.
+  the scan, dispatch acquisitions or Zener sample aborts safely (discharge
+  probes, wait for release, release PB3, return to idle; cancelling a Zener
+  measurement also turns off PF6/Zener mode).
 - **Zener mode:** PF6 on, ADC channel 2 sampled/scaled with saturation;
   `OPENLCR_ZENER_SAMPLES` sets the ADC sample count (stock default 10);
   reverse-insertion warning screen.
-- **Manual functions / Modules (component mode, PC14 low):** Tools → Modules
-  lists DHT and Potentiometer; Tools → Test mode lists Cont and Live R. TEST
-  opens the selected function directly and exits the menu; there is no
-  On/Off state and no persisted test mode. ZENER short selects a row, long
-  ZENER goes back. Entering Tools from an active function stops it and
+- **Manual functions / Extras (component mode, PC14 low):** Tools → Extras
+  lists Continuity, Live R, DHT and Potentiometer. TEST opens the selected
+  function directly and exits the menu; there is no On/Off state and no
+  persisted test mode. ZENER short steps through the choices, long ZENER goes
+  back. Entering Tools from an active function stops it and
   returning home resumes normal Auto measurement. Continuity/Live
   R/Potentiometer use the bounded per-pair `measure_manual_resistance()`
   primitive with stock settling/sampling selectors (one pair per main loop
@@ -200,27 +200,32 @@ To add a language:
   `OPENLCR_MANUAL_AVG_CYCLES` sets the number of measurement blocks averaged
   for Continuity/Live R (default 1, fastest); potentiometer uses its own fixed
   smoothing for responsive tracking, and auto component scan stays single-pass.
-- **Experimental DHT11/DHT22:** Tools → Modules hosts the single `DHT`
-  function. Entering or
-  resuming DHT probes the six 3-pin VDD/DATA/GND permutations in order
-  (`V-D-G`, `G-V-D`, `G-D-V`, `V-G-D`, `D-V-G`, `D-G-V`) with a
-  strong sense-pin pull-up retry, locks the successful mode and renders a
-  white DHT22 / blue DHT11 icon with values. Short ZENER toggles `DHT Info`
-  (type, pins, raw 5-byte hex, checksum, frames/errors, last status); TEST
-  rechecks when absent. DHT remains experimental: an external 4.7k–10k DATA
-  pull-up is recommended and frontend current/voltage limits are unverified.
+- **Experimental DHT11/DHT22:** Tools → Extras hosts the single `DHT`
+  function. Entering or resuming DHT probes the six 3-pin VDD/DATA/GND
+  permutations in order (`V-D-G`, `G-V-D`, `G-D-V`, `V-G-D`, `D-V-G`,
+  `D-G-V`) with a strong sense-pin pull-up retry, locks the successful mode
+  and renders a more compact white DHT22 / blue DHT11 icon with values.
+  Only the number fields repaint; static `%` and `C` units and labels stay
+  on the panel. Short ZENER toggles `DHT Info` (type, pins, raw 5-byte hex,
+  checksum, frames/errors, last status); its labels are drawn once and only
+  changed values are patched. TEST rechecks when absent. DHT remains
+  experimental: an external 4.7k–10k DATA pull-up is recommended and frontend
+  current/voltage limits are unverified.
 - **IR mode:** PC14 high selects IR; TIM4/EXTI capture and multi-protocol
   decode (NEC, RC6 and others), waveform/Info screens, optional decode beep.
-- **Tools menu:** flat paged overlay with Modules (DHT/Potentiometer), Test
-  mode (Cont/Live R), Continuity threshold, Buzzer, Auto-off, Calibration,
+- **Tools menu:** flat paged overlay with Extras (Continuity, Live R, DHT,
+  Potentiometer), Continuity threshold, Buzzer, Auto-off, Calibration,
   Diagnostics, Restore defaults and About. Manual functions are opened
-  directly, not toggled On/Off. Settings save to the persistence page with
-  CRC-32.
-- **Display refresh:** result screens reuse their title/diagram and clear only
-  the value rows when the component/role layout is unchanged; identification
-  backdrops are cached; IR result/info/history rows are patched only when
-  changed; manual/Continuity/Potentiometer/DHT screens patch individual value
-  rows. Menu list navigation repaints only the affected rows (page changes
+  directly, not toggled On/Off. Calibration shows `Calibrated` or `Using
+  defaults` status plus the recalculate action; Diagnostics shows the battery
+  and numeric calibration values (Scale, T21, T20, T10). Settings save to the
+  persistence page with CRC-32.
+- **Display refresh:** result screens use the shared title + divider header
+  and reuse their title/diagram, clearing only value rows when the
+  component/role layout is unchanged; identification backdrops are cached; IR
+  result/info/history rows are patched only when changed;
+  manual/Continuity/Potentiometer/DHT screens patch individual value rows;
+  DHT Info labels and DHT `%`/`C` units stay static. Menu list navigation repaints only the affected rows (page changes
   repaint only the list area). Full clears reset all caches.
 
 ## Deferred / not yet implemented

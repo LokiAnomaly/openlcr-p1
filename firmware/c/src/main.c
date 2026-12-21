@@ -475,7 +475,11 @@ static void state_busy_check(void)
  * probes, wait for button release, release PB3 and return to idle. */
 static void abort_measurement_cleanup(void)
 {
-    discharge_and_check_probes();
+    if (zener_enabled()) {
+        g_measure.zener_flags &= (uint8_t)~1U;
+        set_pf6(false);
+    }
+    discharge_and_check_probes(false);
     while (input_test_pressed()) {
         lcr_delay_ms(10U);
     }
@@ -512,13 +516,25 @@ static void state_zener_measure(void)
         g_measure.sample_count = (uint8_t)OPENLCR_ZENER_SAMPLES;
         zener_sample_and_scale();
         g_measure.sample_count = 10U;
+        if (measure_cancelled()) {
+            abort_measurement_cleanup();
+            return;
+        }
     }
     g_state = (uint8_t)APP_STATE_DISPATCH;
 }
 
 static void state_dispatch(void)
 {
+    if (measure_cancelled()) {
+        abort_measurement_cleanup();
+        return;
+    }
     measure_dispatch_render();
+    if (measure_cancelled()) {
+        abort_measurement_cleanup();
+        return;
+    }
     if (settings_const()->buzzer_on != 0U) {
         lcr_beep_schedule(100U);
     }

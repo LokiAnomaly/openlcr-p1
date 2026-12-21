@@ -1,9 +1,9 @@
-/* Flat Tools overlay: Modules, Test mode, settings, diagnostics, calibration
- * and about.  Modules opens DHT or Potentiometer directly; Test mode opens
- * Continuity or Live R directly.  Manual functions are transient: they have
- * no On/Off state and are never stored in settings.
+/* Flat Tools overlay: Extras, settings, diagnostics, calibration and about.
+ * Extras opens the four transient manual functions (Continuity, Live R, DHT
+ * and Potentiometer) directly; they have no On/Off state and are never stored
+ * in settings.
  *
- * Layout is a single vertical list with six visible rows per page (9 items ->
+ * Layout is a single vertical list with six visible rows per page (8 items ->
  * two pages).  Moving within a page repaints only the two affected rows; a
  * page change repaints only the list rows and the page badge, leaving the
  * title/divider/hint untouched.  Full redraws are used only for detail pages.
@@ -40,8 +40,7 @@
 
 /* List order; must match kMenuItems[]. */
 enum {
-    ITEM_MODULES = 0,
-    ITEM_TEST_MODE,
+    ITEM_EXTRAS = 0,
     ITEM_CONT_THRESH,
     ITEM_BUZZER,
     ITEM_AUTO_OFF,
@@ -54,8 +53,7 @@ enum {
 
 typedef enum {
     SCREEN_LIST = 0,
-    SCREEN_MODULES,
-    SCREEN_TEST_MODE,
+    SCREEN_EXTRAS,
     SCREEN_CALIBRATION,
     SCREEN_DIAGNOSTICS,
     SCREEN_CONFIRM_RESET,
@@ -63,9 +61,8 @@ typedef enum {
 } menu_screen_t;
 
 static const text_id_t kMenuItems[ITEM_COUNT] = {
-    STR_MENU_MODULES,
-    STR_MENU_TEST_MODE,
-    STR_MENU_CONT_THRESH,
+    STR_MENU_EXTRAS,
+    STR_CONTINUITY,
     STR_MENU_BUZZER,
     STR_MENU_AUTO_OFF,
     STR_MENU_CALIBRATION,
@@ -105,8 +102,8 @@ static void screen_begin(void)
 
 static void draw_title_divider(text_id_t title)
 {
-    text_centered(3U, LCR_TR(title), MENU_FG);
-    lcr_lcd_fill_rect(0U, 17U, 128U, 1U, MENU_DIM);
+    text_centered(4U, LCR_TR(title), MENU_FG);
+    lcr_lcd_fill_rect(0U, 18U, 128U, 1U, MENU_DIM);
 }
 
 static void draw_label_value(uint8_t y, text_id_t label, uint32_t value)
@@ -194,7 +191,7 @@ static void draw_page_badge(void)
     badge[1] = '/';
     badge[2] = (char)('0' + MENU_PAGES);
     badge[3] = '\0';
-    text_at((uint8_t)(128U - 3U * 6U - 3U), 3U, badge, MENU_FG, MENU_BG);
+    text_at((uint8_t)(128U - 3U * 6U - 3U), 4U, badge, MENU_FG, MENU_BG);
 }
 
 /* Repaint only the six list rows and the page badge (used on page changes).
@@ -218,8 +215,8 @@ static void draw_page_rows(void)
 static void draw_list_full(void)
 {
     screen_begin();
-    text_at(4U, 3U, LCR_TR(STR_MENU_TITLE), MENU_FG, MENU_BG);
-    lcr_lcd_fill_rect(0U, 17U, 128U, 1U, MENU_DIM);
+    text_at(4U, 4U, LCR_TR(STR_MENU_TITLE), MENU_FG, MENU_BG);
+    lcr_lcd_fill_rect(0U, 18U, 128U, 1U, MENU_DIM);
     draw_page_rows();
     text_centered(114U, LCR_TR(STR_MENU_HINT), MENU_FG);
 }
@@ -238,13 +235,13 @@ static void advance_selection(void)
     }
 }
 
-static const text_id_t kSensorChoices[2] = { STR_TEST_DHT, STR_POT_TITLE };
-static const text_id_t kTestChoices[2] = { STR_TEST_CONT, STR_TEST_LIVER };
-
-static const text_id_t *choice_items(void)
-{
-    return (g_screen == SCREEN_MODULES) ? kSensorChoices : kTestChoices;
-}
+static const text_id_t kModeChoices[4] = {
+    STR_CONTINUITY, STR_TEST_LIVER, STR_TEST_DHT, STR_POT_TITLE
+};
+static const uint8_t kModeValues[4] = {
+    MANUAL_MODE_CONTINUITY, MANUAL_MODE_LIVE_R, MANUAL_MODE_DHT, MANUAL_MODE_POT
+};
+#define MENU_CHOICE_COUNT ((uint8_t)4)
 
 static void draw_choice_row(uint8_t slot)
 {
@@ -253,21 +250,22 @@ static void draw_choice_row(uint8_t slot)
     uint16_t fg = selected ? MENU_BG : MENU_FG;
     uint16_t bg = selected ? MENU_FG : MENU_BG;
     lcr_lcd_fill_rect(0U, (uint8_t)(y - 1U), 128U, 14U, bg);
-    text_at(4U, y, LCR_TR(choice_items()[slot]), fg, bg);
+    text_at(4U, y, LCR_TR(kModeChoices[slot]), fg, bg);
 }
 
 static void draw_choice_rows(void)
 {
-    draw_choice_row(0U);
-    draw_choice_row(1U);
+    for (uint8_t slot = 0U; slot < MENU_CHOICE_COUNT; ++slot) {
+        draw_choice_row(slot);
+    }
 }
 
-static void draw_choice_detail(menu_screen_t screen, text_id_t title)
+static void draw_choice_detail(void)
 {
-    g_screen = screen;
+    g_screen = SCREEN_EXTRAS;
     g_choice_sel = 0U;
     screen_begin();
-    draw_title_divider(title);
+    draw_title_divider(STR_MENU_EXTRAS);
     draw_choice_rows();
     text_centered(114U, LCR_TR(STR_OPEN_HINT), MENU_FG);
 }
@@ -276,10 +274,10 @@ static void draw_calibration_detail(void)
 {
     screen_begin();
     draw_title_divider(STR_MENU_CALIBRATION);
-    draw_label_value(34U, STR_DIAG_SCALE, (uint32_t)adc_get_scale());
-    draw_label_value(48U, STR_DIAG_T21, (uint32_t)g_cal_payload[8]);
-    draw_label_value(62U, STR_DIAG_T20, (uint32_t)g_cal_payload[7]);
-    draw_label_value(76U, STR_DIAG_T10, (uint32_t)g_cal_payload[6]);
+    bool calibrated = (g_cal_payload[6] != 0U || g_cal_payload[7] != 0U
+                       || g_cal_payload[8] != 0U);
+    text_centered(50U, LCR_TR(calibrated ? STR_CALIBRATED : STR_USING_DEFAULTS),
+                  calibrated ? MENU_FG : MENU_DIM);
     text_centered(114U, LCR_TR(STR_CAL_HINT), MENU_FG);
 }
 
@@ -468,11 +466,8 @@ static menu_result_t handle_list_event(uint8_t event)
         return MENU_RESULT_CONTINUE;
     case INPUT_EVENT_TEST_SHORT:
         switch (g_selected) {
-        case ITEM_MODULES:
-            draw_choice_detail(SCREEN_MODULES, STR_MENU_MODULES);
-            break;
-        case ITEM_TEST_MODE:
-            draw_choice_detail(SCREEN_TEST_MODE, STR_MENU_TEST_MODE);
+        case ITEM_EXTRAS:
+            draw_choice_detail();
             break;
         case ITEM_CONT_THRESH:
             settings_step_continuity();
@@ -538,23 +533,17 @@ menu_result_t menu_handle_event(uint8_t event)
         draw_list_full();
         return MENU_RESULT_CONTINUE;
     }
-    if (g_screen == SCREEN_MODULES || g_screen == SCREEN_TEST_MODE) {
+    if (g_screen == SCREEN_EXTRAS) {
         switch (event) {
         case INPUT_EVENT_MODE_SHORT: {
             uint8_t old_sel = g_choice_sel;
-            g_choice_sel = (g_choice_sel != 0U) ? 0U : 1U;
+            g_choice_sel = (uint8_t)((g_choice_sel + 1U) % MENU_CHOICE_COUNT);
             draw_choice_row(old_sel);
             draw_choice_row(g_choice_sel);
             return MENU_RESULT_CONTINUE;
         }
         case INPUT_EVENT_TEST_SHORT:
-            if (g_screen == SCREEN_MODULES) {
-                g_open_mode = (g_choice_sel == 0U) ? (uint8_t)MANUAL_MODE_DHT
-                                                   : (uint8_t)MANUAL_MODE_POT;
-            } else {
-                g_open_mode = (g_choice_sel == 0U) ? (uint8_t)MANUAL_MODE_CONTINUITY
-                                                   : (uint8_t)MANUAL_MODE_LIVE_R;
-            }
+            g_open_mode = kModeValues[g_choice_sel];
             return MENU_RESULT_OPEN;
         default:
             return MENU_RESULT_CONTINUE;

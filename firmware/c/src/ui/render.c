@@ -37,6 +37,12 @@ static void title_centered(uint8_t y, const char *s)
     text(ui_center_x_cells(i18n_text_cells(s)), y, s);
 }
 
+static void screen_header(text_id_t title)
+{
+    title_centered(4U, LCR_TR(title));
+    lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
+}
+
 static void stock_glyph_color(uint8_t x, uint8_t y, char c,
                               uint16_t fg, uint16_t bg)
 {
@@ -791,7 +797,7 @@ static void render_npn(bool pnp)
     bool full = result_begin(result_key(RK_NPN,
                                         (pnp ? 0x40U : 0U) | roles_key(roles)), 87U);
     if (full) {
-        title_centered(8U, LCR_TR(pnp ? STR_PNP_TRANSISTOR : STR_NPN_TRANSISTOR));
+        screen_header(pnp ? STR_PNP_TRANSISTOR : STR_NPN_TRANSISTOR);
         symbol_bjt(pnp);
     }
 
@@ -813,8 +819,7 @@ static void render_jfet(bool pnp)
     bool full = result_begin(result_key(RK_JFET,
                                         (pnp ? 0x40U : 0U) | roles_key(roles)), 87U);
     if (full) {
-        title_centered(3U, LCR_TR(STR_JFET));
-        title_centered(16U, LCR_TR(pnp ? STR_P_CHANNEL : STR_N_CHANNEL));
+        screen_header(pnp ? STR_P_JFET : STR_N_JFET);
         symbol_jfet(pnp);
     }
 
@@ -851,8 +856,7 @@ static void render_mosfet(bool pnp)
     bool full = result_begin(result_key(RK_MOSFET,
                                         (pnp ? 0x40U : 0U) | roles_key(roles)), 95U);
     if (full) {
-        title_centered(3U, LCR_TR(STR_MOSFET));
-        title_centered(16U, LCR_TR(pnp ? STR_P_CHANNEL : STR_N_CHANNEL));
+        screen_header(pnp ? STR_P_MOSFET : STR_N_MOSFET);
         symbol_mosfet(pnp);
     }
 
@@ -878,8 +882,7 @@ static void render_igbt(bool pnp)
                                               (pnp ? 0x40U : 0U) | roles_key(roles)),
                                    87U, 90U);
     if (full) {
-        title_centered(3U, LCR_TR(STR_IGBT));
-        title_centered(16U, LCR_TR(pnp ? STR_P_CHANNEL : STR_N_CHANNEL));
+        screen_header(pnp ? STR_P_IGBT : STR_N_IGBT);
         symbol_igbt(pnp);
     }
 
@@ -902,7 +905,7 @@ static void render_diode(uint16_t ir_arg, uint16_t cap_arg)
     uint32_t key = result_key(RK_DIODE, ((uint32_t)role8 << 8) | role9);
     bool full = result_begin(key, 87U);
     if (full) {
-        title_centered(8U, LCR_TR(STR_DIODE));
+        screen_header(STR_DIODE);
         diagram_diode(role8, role9);
     }
 
@@ -995,7 +998,7 @@ static void render_dual_diode_dispatch(void)
                   | ((uint32_t)b9 << 6) | ((uint32_t)b8 << 8);
     bool full = result_begin(result_key(RK_DUAL_DIODE, bits), 87U);
     if (full) {
-        title_centered(8U, LCR_TR(STR_DUAL_DIODE));
+        screen_header(STR_DUAL_DIODE);
         diagram_dual_diode(a9, a8, b9, b8);
     }
     text(5U, 87U, LCR_TR(STR_VF1));
@@ -1016,7 +1019,7 @@ static void render_capacitor(void)
     uint8_t role1 = (uint8_t)(g_measure.timing_role_r1 & 0xffU);
     bool full = result_begin(result_key(RK_CAP, ((uint32_t)role0 << 8) | role1), 87U);
     if (full) {
-        title_centered(8U, LCR_TR(STR_CAPACITANCE));
+        screen_header(STR_CAPACITANCE);
         diagram_capacitor(role0, role1);
     }
 
@@ -1130,7 +1133,7 @@ static void render_inductor(void)
     bool full = result_begin(result_key(RK_INDUCTOR, ((uint32_t)role0 << 8) | role1), 87U);
     if (full) {
         /* Stock passes character count 10 for the 8-character "Inductor". */
-        title_centered(8U, LCR_TR(STR_INDUCTOR));
+        screen_header(STR_INDUCTOR);
         diagram_inductor(role0, role1);
     }
 
@@ -1182,7 +1185,7 @@ static void render_resistance(void)
     uint8_t role1 = (uint8_t)(g_measure.rl_role_r1[0] & 0xffU);
     bool full = result_begin(result_key(RK_RES, ((uint32_t)role0 << 8) | role1), 87U);
     if (full) {
-        title_centered(8U, LCR_TR(STR_RESISTANCE));
+        screen_header(STR_RESISTANCE);
         diagram_resistor(role0, role1);
     }
     text(5U, 87U, LCR_TR(STR_VALUE));
@@ -1245,7 +1248,7 @@ static void render_dual_resistance(uint8_t label_left, uint8_t label_mid,
                   | ((uint32_t)label_right << 16);
     bool full = result_begin(result_key(RK_DUAL_RES, bits), 87U);
     if (full) {
-        title_centered(8U, LCR_TR(STR_DUAL_RESISTANCE));
+        screen_header(STR_DUAL_RESISTANCE);
         diagram_dual_resistor(label_left, label_mid, label_right);
     }
     text(5U, 87U, LCR_TR(STR_L_VALUE));
@@ -1260,7 +1263,7 @@ static void render_thyristor(bool bothway)
                                         (bothway ? 0x40U : 0U)
                                         | roles_key(g_measure.roles754)), 87U);
     if (full) {
-        title_centered(8U, LCR_TR(bothway ? STR_THYRISTOR_TRIAC : STR_THYRISTOR_SCR));
+        screen_header(bothway ? STR_THYRISTOR_TRIAC : STR_THYRISTOR_SCR);
         if (bothway) {
             symbol_triac();
         } else {
@@ -1278,7 +1281,7 @@ static void render_battery(void)
                   | ((uint32_t)(g_measure.battery_polarity & 3U) << 2);
     bool full = result_begin(result_key(RK_BATTERY, bits), 87U);
     if (full) {
-        title_centered(8U, LCR_TR(STR_BATTERY));
+        screen_header(STR_BATTERY);
         diagram_battery();
     }
     text(5U, 87U, LCR_TR(STR_BAT));
@@ -1304,8 +1307,7 @@ void render_zener_result(void)
 {
     bool full = result_begin(result_key(RK_ZENER, 0U), 87U);
     if (full) {
-        title_centered(3U, LCR_TR(STR_VOLTAGE_REGULATOR));
-        title_centered(16U, LCR_TR(STR_DIODE));
+        screen_header(STR_VOLTAGE_REGULATOR);
         symbol_zener();
     }
     text(6U, 87U, LCR_TR(STR_VEXT));
@@ -1524,7 +1526,7 @@ void ui_draw_ir_info(const ir_info_t *info)
     }
     if (g_ir_info_valid == 0U || g_ir_info_layout != layout) {
         clear_screen();
-        title_centered(5U, LCR_TR(STR_IR_INFO_TITLE));
+        title_centered(4U, LCR_TR(STR_IR_INFO_TITLE));
         lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
         title_centered(114U, LCR_TR(STR_IR_NEXT_HINT));
         for (uint8_t i = 0U; i < 6U; ++i) {
@@ -1609,7 +1611,7 @@ void ui_draw_ir_history(const ir_history_t *history)
     uint8_t nonempty = (history != 0 && history->count != 0U) ? 1U : 0U;
     if (g_ir_history_valid == 0U || g_ir_history_nonempty != nonempty) {
         clear_screen();
-        title_centered(5U, LCR_TR(STR_IR_HISTORY));
+        title_centered(4U, LCR_TR(STR_IR_HISTORY));
         lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
         if (nonempty == 0U) {
             title_centered(54U, LCR_TR(STR_IR_NO_FRAME));
@@ -1655,7 +1657,7 @@ void ui_draw_resistance_backdrop(uint8_t mode, uint8_t valid,
                                  uint8_t role_a, uint8_t role_b)
 {
     clear_screen();
-    title_centered(4U, LCR_TR(mode == 0U ? STR_MENU_CONT_THRESH : STR_TEST_LIVER));
+    title_centered(4U, LCR_TR(mode == 0U ? STR_CONTINUITY : STR_TEST_LIVER));
     lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
     if (valid != 0U && role_a <= 2U && role_b <= 2U && role_a != role_b) {
         diagram_resistor(role_a, role_b);
@@ -1729,30 +1731,30 @@ void ui_draw_dht_background(uint8_t type, uint8_t detected,
                         title_fg, BG_BLACK);
     lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
 
-    /* Trapezoid top cap (y20..26) narrowing toward the top. */
-    for (uint8_t row = 0U; row < 7U; ++row) {
-        uint8_t half = (uint8_t)(20U + row);
+    /* Trapezoid top cap (y20..25) narrowing toward the top. */
+    for (uint8_t row = 0U; row < 6U; ++row) {
+        uint8_t half = (uint8_t)(14U + row);
         lcr_lcd_fill_rect((uint8_t)(64U - half), (uint8_t)(20U + row),
                            (uint8_t)(half * 2U), 1U, body);
     }
     /* Rounded circular opening in the cap. */
-    fill_rounded_rect(60U, 21U, 68U, 26U, 2U, BG_BLACK);
-    fill_rounded_rect(62U, 22U, 66U, 25U, 1U, body);
-    /* Main rectangular housing. */
-    fill_rounded_rect(36U, 27U, 92U, 51U, 1U, body);
+    fill_rounded_rect(59U, 20U, 69U, 25U, 2U, BG_BLACK);
+    fill_rounded_rect(61U, 21U, 67U, 24U, 1U, body);
+    /* Main rectangular housing (40 x 26 px, closer to a real DHT body). */
+    fill_rounded_rect(44U, 26U, 84U, 52U, 1U, body);
     /* Grille: 4 rows x (3 center slots + 2 side slots). */
     for (uint8_t row = 0U; row < 4U; ++row) {
         uint8_t y = (uint8_t)(30U + row * 5U);
-        lcr_lcd_fill_rect(40U, y, 9U, 3U, BG_BLACK);
-        lcr_lcd_fill_rect(79U, y, 9U, 3U, BG_BLACK);
+        lcr_lcd_fill_rect(48U, y, 6U, 3U, BG_BLACK);
+        lcr_lcd_fill_rect(74U, y, 6U, 3U, BG_BLACK);
         lcr_lcd_fill_rect(56U, y, 4U, 3U, BG_BLACK);
         lcr_lcd_fill_rect(62U, y, 4U, 3U, BG_BLACK);
         lcr_lcd_fill_rect(68U, y, 4U, 3U, BG_BLACK);
     }
-    static const uint8_t kPadX[3] = {29U, 55U, 81U};
-    static const uint8_t kLeadX[3] = {38U, 64U, 90U};
+    static const uint8_t kPadX[3] = {36U, 56U, 76U};
+    static const uint8_t kLeadX[3] = {44U, 64U, 84U};
     for (uint8_t role = 0U; role < 3U; ++role) {
-        lcr_lcd_fill_rect((uint8_t)(kLeadX[role] - 1U), 51U, 2U, 4U, FG_WHITE);
+        lcr_lcd_fill_rect((uint8_t)(kLeadX[role] - 1U), 51U, 2U, 5U, FG_WHITE);
         uint16_t color = DIAGRAM_GRAY;
         char fn = '?';
         if (detected != 0U) {
@@ -1768,12 +1770,12 @@ void ui_draw_dht_background(uint8_t type, uint8_t detected,
             }
         }
         uint8_t px = kPadX[role];
-        fill_rounded_rect(px, 55U, (uint8_t)(px + 18U), 69U, 1U, color);
+        fill_rounded_rect(px, 56U, (uint8_t)(px + 16U), 70U, 1U, color);
         char label[3];
         label[0] = (char)('1' + role);
         label[1] = fn;
         label[2] = '\0';
-        lcr_lcd_draw_text12((uint8_t)(px + 3U), 56U, label, FG_WHITE, color);
+        lcr_lcd_draw_text12((uint8_t)(px + 2U), 57U, label, FG_WHITE, color);
     }
 }
 
@@ -1821,7 +1823,7 @@ void ui_draw_ir_result(const ir_decoded_t *decoded, bool full_reset)
              || (uint8_t)(repeat ? 1U : 0U) != g_ir_result_repeat;
     if (full) {
         clear_screen();
-        title_centered(5U, LCR_TR(ir_protocol_text_id(decoded->protocol)));
+        screen_header(ir_protocol_text_id(decoded->protocol));
         g_ir_result_protocol = decoded->protocol;
         g_ir_result_repeat = repeat ? 1U : 0U;
         g_ir_result_drawn = true;
@@ -1926,32 +1928,46 @@ static void render_fet_dispatch(uint16_t flags)
             render_dispatch_fallback();
             return;
         }
-        discharge_and_check_probes();
+        discharge_and_check_probes(true);
+        if (measure_cancelled()) {
+            return;
+        }
         if ((flags & 0x20U) != 0U) {
             measurement_pair_timing(g_measure.roles754[0],
                                     g_measure.roles754[2], 0U);
             g_measure.acq_state = 2U;
-            render_mosfet(false);
+            if (!measure_cancelled()) {
+                render_mosfet(false);
+            }
         } else if ((flags & 0x10U) != 0U) {
             measurement_pair_timing(g_measure.roles770[0],
                                     g_measure.roles770[2], 0U);
-            render_mosfet(true);
+            if (!measure_cancelled()) {
+                render_mosfet(true);
+            }
         } else {
             render_dispatch_fallback();
         }
         return;
     }
     if ((flags & 0x04U) != 0U) {
-        discharge_and_check_probes();
+        discharge_and_check_probes(true);
+        if (measure_cancelled()) {
+            return;
+        }
         if ((flags & 0x20U) != 0U) {
             measurement_pair_timing(g_measure.roles754[0],
                                     g_measure.roles754[2], 0U);
             g_measure.acq_state = 2U;
-            render_igbt(false);
+            if (!measure_cancelled()) {
+                render_igbt(false);
+            }
         } else if ((flags & 0x10U) != 0U) {
             measurement_pair_timing(g_measure.roles770[0],
                                     g_measure.roles770[2], 0U);
-            render_igbt(true);
+            if (!measure_cancelled()) {
+                render_igbt(true);
+            }
         } else {
             render_dispatch_fallback();
         }
@@ -1971,6 +1987,9 @@ void measure_dispatch_render(void)
             uint8_t role0 = (uint8_t)(g_measure.rl_role_r0[0] & 0xffU);
             uint8_t role1 = (uint8_t)(g_measure.rl_role_r1[0] & 0xffU);
             (void)timed_inductance_candidate(role0, role1);
+            if (measure_cancelled()) {
+                break;
+            }
             uint32_t ind = g_measure.ind_value;
             uint32_t rl = g_measure.rl_value[0];
             bool use_inductor;
@@ -2037,12 +2056,18 @@ void measure_dispatch_render(void)
             uint32_t ir = 0UL;
             for (uint32_t i = 0UL; i < 20UL; ++i) {
                 ir = class3_ir_value_helper(role_r8, role_r9);
-                if (ir != 0UL) {
+                if (ir != 0UL || measure_cancelled()) {
                     break;
                 }
             }
+            if (measure_cancelled()) {
+                break;
+            }
             g_measure.acq_state = 2U;
             uint16_t cap = class3_cap_value_helper(role_r8, role_r9);
+            if (measure_cancelled()) {
+                break;
+            }
             render_diode((uint16_t)ir, cap);
         } else if (g_measure.diode_count == 2U ||
                    g_measure.diode_count == 3U) {
@@ -2092,8 +2117,14 @@ void measure_dispatch_render(void)
     case CLS_CAP:
         acquire_esr((uint8_t)(g_measure.timing_role_r0 & 0xffUL),
                     (uint8_t)(g_measure.timing_role_r1 & 0xffUL));
+        if (measure_cancelled()) {
+            break;
+        }
         acquire_voltage_loss((uint8_t)(g_measure.timing_role_r0 & 0xffUL),
                              (uint8_t)(g_measure.timing_role_r1 & 0xffUL));
+        if (measure_cancelled()) {
+            break;
+        }
         render_capacitor();
         break;
     case CLS_BATTERY:

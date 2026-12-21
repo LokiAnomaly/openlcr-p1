@@ -204,7 +204,11 @@ void probe_timing_ramp_candidate(uint8_t r0, uint8_t r1)
         g_measure.acq_state = 3U;
         return;
     }
-    discharge_and_check_probes();
+    discharge_and_check_probes(true);
+    if (measure_cancelled()) {
+        g_measure.acq_state = 3U;
+        return;
+    }
     if (g_measure.class_id == (uint8_t)CLS_BATTERY) {
         return;
     }
@@ -300,7 +304,11 @@ void probe_timing_acquisition_candidate(uint8_t r0, uint8_t r1)
         g_measure.acq_state = 3U;
         return;
     }
-    discharge_and_check_probes();
+    discharge_and_check_probes(true);
+    if (measure_cancelled()) {
+        g_measure.acq_state = 3U;
+        return;
+    }
     if (g_measure.class_id == (uint8_t)CLS_BATTERY) {
         return;
     }
@@ -342,7 +350,7 @@ void probe_timing_acquisition_candidate(uint8_t r0, uint8_t r1)
         return;
     }
 
-    discharge_and_check_probes();
+    discharge_and_check_probes(true);
     timing_capture_stop();
     g_measure.timing_flags &= (uint8_t)~2U;
     if (measure_cancelled()) {
@@ -460,7 +468,7 @@ void measure_component_scan(void)
     /* Always start from a discharged frontend and a short settle window.
      * Residual charge from a previously measured capacitor or from handling
      * can otherwise create a false RC timing hit on the first scan. */
-    discharge_and_check_probes();
+    discharge_and_check_probes(true);
     if (measure_cancelled()) {
         return;
     }
@@ -480,7 +488,7 @@ void measure_component_scan(void)
          * turning a valid reading into "unknown". */
         measure_state_t first = g_measure;
         measure_reset_all_results();
-        discharge_and_check_probes();
+        discharge_and_check_probes(true);
         lcr_delay_ms(5U);
         if (!measure_cancelled()) {
             measure_scan_pass();
@@ -1194,7 +1202,7 @@ void rl_candidate_acquisition(void)
     }
     if (g_measure.scan_stage == 5U || g_measure.scan_stage == 6U) {
         g_measure.sample_count = 10U;
-        discharge_and_check_probes();
+        discharge_and_check_probes(true);
         return;
     }
 
@@ -1210,7 +1218,10 @@ void rl_candidate_acquisition(void)
     g_measure.rl_pin_prev = pinmask;
 
     g_measure.sample_count = 50U;
-    discharge_and_check_probes();
+    discharge_and_check_probes(true);
+    if (measure_cancelled()) {
+        return;
+    }
     if (g_measure.class_id == (uint8_t)CLS_BATTERY) {
         return;
     }
@@ -1302,7 +1313,7 @@ void rl_candidate_acquisition(void)
     }
     if (A >= 4850U) {
         g_measure.sample_count = 10U;
-        discharge_and_check_probes();
+        discharge_and_check_probes(true);
         return;
     }
 

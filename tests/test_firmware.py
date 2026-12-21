@@ -104,14 +104,14 @@ class CFirmwareBuildTests(unittest.TestCase):
                          b"Dual Resistors", b"Thyristor SCR", b"Thyristor TRIAC",
                          b"Measuring...", b"Power off in"):
                 self.assertIn(item, raw)
-            for old in (b"Averaging", b"Sensors",
+            for old in (b"Averaging", b"Modules", b"Test mode",
                         b"Field-Effect", b"Tube(", b"JEFT", b"Transistor(NPN)",
                         b"Thyristor(one way)", b"Two diode", b"Two Resistance",
                         b"Test-In-Process", b"Please pull out", b"short connector",
                         b"s power off in", b"Backlight", b"Continuity thresh",
                         b"Not available yet", b"Waiting..."):
                 self.assertNotIn(old, raw)
-            for item in (b"Tools", b"Test mode", b"Continuity",
+            for item in (b"Tools", b"Extras", b"Continuity", b"Calibrated",
                          b"Buzzer", b"Auto-off", b"Calibration",
                          b"Diagnostics", b"Restore defaults", b"About",
                          b"TEST:OK ZENER:Next", b"TEST:OK ZENER:Back",
@@ -132,7 +132,7 @@ class CFirmwareBuildTests(unittest.TestCase):
                          b"Thresh:", b"Total:", b"Pos:",
                          b"Humidity:", b"Temp:", b"Detecting pinout...",
                          b"No response", b"Checksum err", b"TEST: Recheck",
-                         b"Modules", b"Potentiometer", b"DHT Info", b"Pot Info",
+                         b"Potentiometer", b"DHT Info", b"Pot Info",
                          b"ZENER:Back", b"TEST:Hold ZENER:Info",
                          b"TEST:Open ZENER:Next", b"Track:", b"Span:",
                          b"Mis:", b"Turn wiper", b"WIPER",
@@ -197,7 +197,9 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn('[STR_DHT_DETECTING] = "Detecting pinout...",', lang)
         self.assertIn('[STR_TEST_DHT] = "DHT",', lang)
         self.assertIn('[STR_DHT_RECHECK_HINT] = "TEST: Recheck",', lang)
-        self.assertIn('[STR_MENU_MODULES] = "Modules",', lang)
+        self.assertIn('[STR_MENU_EXTRAS] = "Extras",', lang)
+        self.assertIn('[STR_CONTINUITY] = "Continuity",', lang)
+        self.assertIn('[STR_CALIBRATED] = "Calibrated",', lang)
         self.assertIn('[STR_CAL_KEPT] = "Keeping previous",', lang)
         self.assertIn('[STR_AUTO_300S] = "300s",', lang)
         self.assertIn('[STR_HOLD_INFO_HINT] = "TEST:Hold ZENER:Info",', lang)
@@ -267,12 +269,12 @@ class CFirmwareBuildTests(unittest.TestCase):
         storage = src("storage.c").read_text()
         manual = src("manual.c").read_text()
         dht = src("dht.c").read_text()
-        for item in ("STR_MENU_MODULES", "STR_MENU_TEST_MODE", "STR_MENU_CONT_THRESH",
+        for item in ("STR_MENU_EXTRAS", "STR_CONTINUITY",
                      "STR_MENU_BUZZER", "STR_MENU_AUTO_OFF", "STR_MENU_CALIBRATION",
                      "STR_MENU_DIAGNOSTICS", "STR_MENU_DEFAULTS", "STR_MENU_ABOUT",
-                     "STR_CAL_HINT", "STR_CONFIRM_RESET",
+                     "STR_CAL_HINT", "STR_CONFIRM_RESET", "STR_CALIBRATED",
                      "STR_DIAG_SCALE", "STR_ABOUT_AUTHOR", "STR_ABOUT_GITHUB",
-                     "STR_ABOUT_BUILT", "STR_TEST_CONT", "STR_TEST_LIVER",
+                     "STR_ABOUT_BUILT", "STR_TEST_LIVER",
                      "STR_TEST_DHT", "STR_POT_TITLE",
                      "STR_CONT_5", "STR_CONT_10", "STR_CONT_50", "STR_CONT_100"):
             self.assertIn(item, menu)
@@ -286,9 +288,11 @@ class CFirmwareBuildTests(unittest.TestCase):
                    "MENU_RESULT_RECALIBRATE", "MENU_RESULT_OPEN",
                    "menu_open_mode", "draw_page_rows", "format_iso_date",
                    "menu_tick_5ms", "g_nav_repeat", "draw_battery_icon",
-                   "SCREEN_MODULES", "SCREEN_TEST_MODE", "draw_choice_detail",
-                   "draw_choice_rows"):
+                   "SCREEN_EXTRAS", "ITEM_EXTRAS", "kModeChoices[4]",
+                   "kModeValues[4]", "draw_choice_detail", "draw_choice_rows"):
             self.assertIn(fn, menu + menu_h)
+        self.assertNotIn("SCREEN_MODULES", menu)
+        self.assertNotIn("SCREEN_TEST_MODE", menu)
         # Manual functions: transient open/stop, hold, averaging, relay, DHT.
         for fn in ("manual_mode_active", "manual_start", "manual_service",
                    "manual_toggle_hold", "manual_stop", "manual_request_redraw",
@@ -346,8 +350,12 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("dht_detect_type", manual)
         self.assertIn("dht_humidity_tenths", manual)
         self.assertIn("dht_temperature_tenths", manual)
-        self.assertIn("lcr_lcd_fill_rect(64U, 80U, 64U, 12U, MANUAL_BG);", manual)
-        self.assertIn("lcr_lcd_fill_rect(64U, 95U, 64U, 12U, MANUAL_BG);", manual)
+        self.assertIn("lcr_lcd_fill_rect(64U, 80U, 42U, 12U, MANUAL_BG);", manual)
+        self.assertIn("lcr_lcd_fill_rect(64U, 95U, 42U, 12U, MANUAL_BG);", manual)
+        self.assertIn('text_at(112U, 80U, "%", MANUAL_DIM);', manual)
+        self.assertIn('text_at(112U, 95U, "C", MANUAL_DIM);', manual)
+        self.assertIn("label_value_x", manual)
+        self.assertIn("text_at(4U, 28U, LCR_TR(STR_DHT_TYPE_LABEL), MANUAL_FG);", manual)
         self.assertNotIn("STR_DHT_PINOUT", manual + render)
         self.assertIn("kPadX[3]", render)
         self.assertIn("ui_draw_dht_background", render)
@@ -358,8 +366,9 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("body = FG_WHITE;", render)
         self.assertIn("body = PAD_MID_BLUE;", render)
         self.assertIn("title_fg = PAD_MID_BLUE;", render)
-        self.assertIn("fill_rounded_rect(60U, 21U, 68U, 26U, 2U, BG_BLACK);", render)
-        self.assertIn("fill_rounded_rect(62U, 22U, 66U, 25U, 1U, body);", render)
+        self.assertIn("fill_rounded_rect(59U, 20U, 69U, 25U, 2U, BG_BLACK);", render)
+        self.assertIn("fill_rounded_rect(61U, 21U, 67U, 24U, 1U, body);", render)
+        self.assertIn("fill_rounded_rect(44U, 26U, 84U, 52U, 1U, body);", render)
         self.assertIn("for (uint8_t row = 0U; row < 4U; ++row)", render)
         self.assertIn("lcr_delay_ms(20U);", dht)
         self.assertIn("g_bit_widths[40]", dht)
@@ -531,6 +540,12 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("g_dht_checksum_ok", manual)
         self.assertIn("strong_pullup", dht)
         self.assertIn("STR_POT_TITLE", render)
+        self.assertIn("screen_header", render)
+        self.assertIn("screen_header(pnp ? STR_P_JFET : STR_N_JFET);", render)
+        self.assertIn("screen_header(STR_VOLTAGE_REGULATOR);", render)
+        self.assertIn("discharge_and_check_probes(true)", extra + measure)
+        self.assertIn("measure_cancel_poll()", extra)
+        self.assertIn("if (measure_cancelled()) {\n        abort_measurement_cleanup();", main)
         self.assertIn("oz_files", (ROOT / "tools" / "builder.py").read_text())
 
 

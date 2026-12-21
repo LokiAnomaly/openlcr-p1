@@ -22,9 +22,11 @@
   bounded per-pair resistance measurement, locked potentiometer terminal
   mapping with smoothed readings, position bar and WEAR/WIPER/OPEN diagnostics,
   compile-time Zener/manual averaging parameters, consistent auto-off presets,
-  Modules menu page, consistent menu/IR layout, DHT strong-pull-up retry,
-  IR Info/NEC fixes, value-only LCD updates across result, IR, manual and
-  menu screens, and `-Oz` UI sizing.
+  consolidated Extras menu page, shared title/divider headers across result,
+  manual, IR, DHT and menu screens, TEST cancellation through scan/dispatch/
+  Zener measurements, more proportional DHT icon with static units/labels and
+  value-only updates, DHT strong-pull-up retry, IR Info/NEC fixes, and `-Oz`
+  UI sizing.
 
 ## Deferred standalone features
 

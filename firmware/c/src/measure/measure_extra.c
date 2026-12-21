@@ -149,6 +149,10 @@ uint32_t class3_ir_value_helper(uint8_t role_a, uint8_t role_b)
 
     uint16_t sample = adc_get_scale();
     for (uint32_t n = 0; n < 1000UL; ++n) {
+        if (measure_cancel_poll()) {
+            probe_configure(0x1000U);
+            return 0U;
+        }
         uint16_t prev = sample;
         sample = sample_probe_adc(kProbeSense[role_b], 0U);
         probe_configure(kProbeDriveA[role_b]);
@@ -176,6 +180,10 @@ uint16_t class3_cap_value_helper(uint8_t role_a, uint8_t role_b)
     uint32_t sum = 0U;
     uint32_t count = 0U;
     for (uint32_t round = 0UL; round < 100UL; ++round) {
+        if (measure_cancel_poll()) {
+            probe_configure(0x1000U);
+            return 0U;
+        }
         probe_drive(kProbeSense[role_a], true);
         probe_drive(kProbeSense[role_b], false);
         probe_drive(kProbeDriveA[role_a], true);
@@ -317,7 +325,10 @@ void acquire_esr(uint8_t role_a, uint8_t role_b)
     volatile uint32_t *moder_db = gpio_moder_ptr(db_port_b);
     volatile uint32_t *odr_db = gpio_odr_ptr(db_port_b);
 
-    discharge_and_check_probes();
+    discharge_and_check_probes(true);
+    if (measure_cancelled()) {
+        return;
+    }
 
     /* Setup: drive the role-a sense pin low, hold the role-b sense pin low
      * for 10 ms as a discharge, then release both to analog, pulse drive-A
@@ -343,6 +354,11 @@ void acquire_esr(uint8_t role_a, uint8_t role_b)
 
     uint32_t s0 = 1UL, s1 = 1UL, s2 = 0UL, s3 = 0UL;
     for (uint32_t round = 0UL; round < 100UL; ++round) {
+        if (measure_cancel_poll()) {
+            probe_configure(0x1000U);
+            g_measure.esr_centiohm = 0U;
+            return;
+        }
         uint16_t sample0;
         uint16_t sample1;
         uint16_t sample2;
@@ -483,12 +499,18 @@ void acquire_voltage_loss(uint8_t role_a, uint8_t role_b)
     if (g_measure.loss_percent != 0U) {
         return;
     }
+    if (measure_cancel_poll()) {
+        return;
+    }
 
     uint8_t channel_a = kSenseChan[role_a];
     uint8_t pin_a = kDriveAPin[role_a];
     uint8_t port_a_b = kDriveAPortB[role_a];
 
-    discharge_and_check_probes();
+    discharge_and_check_probes(true);
+    if (measure_cancelled()) {
+        return;
+    }
 
     /* Role-b sense pin: MODER output, OTYPER cleared, ODR cleared (low). */
     probe_drive(kProbeSense[role_b], false);
@@ -515,6 +537,10 @@ void acquire_voltage_loss(uint8_t role_a, uint8_t role_b)
 
     /* Stock loop increments its halfword counter by 2 until >= delay_count. */
     for (uint16_t i = 0U; i < delay_count; i = (uint16_t)(i + 2U)) {
+        if ((i & 0x3fU) == 0U && measure_cancel_poll()) {
+            probe_configure(0x1000U);
+            return;
+        }
         lcr_delay_us(5U);
     }
 
@@ -523,7 +549,15 @@ void acquire_voltage_loss(uint8_t role_a, uint8_t role_b)
 
     uint32_t early = adc_two_convert_word(channel_a);
     for (uint16_t i = 0U; i < delay_count; ++i) {
+        if ((i & 0x3fU) == 0U && measure_cancel_poll()) {
+            probe_configure(0x1000U);
+            return;
+        }
         lcr_delay_us(5U);
+    }
+    if (measure_cancelled()) {
+        probe_configure(0x1000U);
+        return;
     }
     uint32_t late = adc_two_convert_word(channel_a);
 
@@ -536,14 +570,15 @@ void acquire_voltage_loss(uint8_t role_a, uint8_t role_b)
             g_measure.loss_percent = (uint8_t)(ratio & 0xffUL);
         }
     }
-    discharge_and_check_probes();
+    discharge_and_check_probes(true);
 }
 
 /* Stock 0x08004790 Zener sampling, range flag and class gating.  The
- * function blocks for 2 s (systick_delay_ticks(2000)) after every sample,
- * exactly like stock.  bit1 of zener_flags is set first, then cleared for the
- * 101..999 mV? (scaled x10) low band; class 15 is cleared outside the
- * 101..33000 window (including <=100) while the reading is still stored. */
+ * function waits 2 s (systick_delay_ticks(2000)) after every sample like
+ * stock, in 5 ms chunks that poll TEST cancellation.  bit1 of zener_flags is
+ * set first, then cleared for the 101..999 mV? (scaled x10) low band; class 15
+ * is cleared outside the 101..33000 window (including <=100) while the reading
+ * is still stored. */
 void zener_sample_and_scale(void)
 {
     if ((g_measure.zener_flags & 1U) == 0U) {
@@ -562,7 +597,12 @@ void zener_sample_and_scale(void)
     } else if ((uint32_t)value > 33000UL || value <= 100U) {
         g_measure.class_id = 0U;
     }
-    lcr_delay_ms(2000U);
+    for (uint32_t i = 0UL; i < 400UL; ++i) {
+        if (measure_cancel_poll()) {
+            break;
+        }
+        lcr_delay_ms(5U);
+    }
 }
 
 /* Stock 0x08004D5C piecewise-linear response-curve lookup.  Breakpoints are
@@ -763,19 +803,23 @@ bool timed_inductance_candidate(uint8_t role_r0, uint8_t role_r1)
     /* Up to 20 precheck samples (stock order: role_r1 sel10, then role_r0
      * sel0); stop early once both sense nodes are low. */
     for (uint32_t i = 0UL; i < 20UL; ++i) {
+        if (measure_cancel_poll()) {
+            probe_configure(0x1000U);
+            return false;
+        }
         uint16_t b = sample_probe_adc(kProbeSense[role_r1], 10U);
         uint16_t a = sample_probe_adc(kProbeSense[role_r0], 0U);
         if (b < 4U && a < 4U) {
             break;
         }
     }
-    discharge_and_check_probes();
-    if (g_measure.class_id == (uint8_t)CLS_BATTERY) {
+    discharge_and_check_probes(true);
+    if (measure_cancelled() || g_measure.class_id == (uint8_t)CLS_BATTERY) {
         return false;
     }
     probe_configure(0x0200U);
-    discharge_and_check_probes();
-    if (g_measure.class_id == (uint8_t)CLS_BATTERY) {
+    discharge_and_check_probes(true);
+    if (measure_cancelled() || g_measure.class_id == (uint8_t)CLS_BATTERY) {
         return false;
     }
     probe_configure(0x0200U);
@@ -799,25 +843,28 @@ bool timed_inductance_candidate(uint8_t role_r0, uint8_t role_r1)
 
     uint32_t guard = 0UL;
     while ((g_measure.ind_flags & 2U) != 0U) {
-        if (g_measure.ind_timeout > 9521U) {
+        if (measure_cancel_poll() || g_measure.ind_timeout > 9521U) {
             break;
         }
         if (++guard > 100000UL) {
             break;
         }
     }
-    if ((g_measure.ind_flags & 2U) != 0U) {
-        /* Timeout: stop timers and release the probe; no inductor result. */
+    if (measure_cancelled() || (g_measure.ind_flags & 2U) != 0U) {
+        /* Timeout/cancel: stop timers and release the probe; no inductor result. */
         timing_capture_stop();
         g_measure.ind_flags = 0U;
         probe_configure(0x1000U);
         return false;
     }
 
-    discharge_and_check_probes();
+    discharge_and_check_probes(true);
     timing_capture_stop();
     g_measure.ind_flags = (uint8_t)(g_measure.ind_flags & (uint8_t)~3U);
     probe_configure(0x1000U);
+    if (measure_cancelled()) {
+        return false;
+    }
 
     /* Stock reads the combined 32-bit capture word (capture in the low
      * halfword, TIM3 overflow count in the high halfword), subtracts the

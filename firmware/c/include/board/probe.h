@@ -50,6 +50,8 @@ void probe_configure_input_float(uint16_t code);
 void probe_drive(uint16_t code, bool high);
 void drive_probe_and_settle(uint16_t code, uint32_t delay_ms);
 uint16_t sample_probe_adc(uint16_t code, uint8_t delay_selector);
-void discharge_and_check_probes(void);
+/* Discharge probes and check for external voltage/battery.  When cancelable
+ * is true, TEST aborts the discharge loop and returns with probes analog. */
+void discharge_and_check_probes(bool cancelable);
 
 #endif /* OPENLCR_C_PROBE_H */
