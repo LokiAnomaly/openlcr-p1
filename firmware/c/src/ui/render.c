@@ -1370,7 +1370,7 @@ void render_identification_status(uint8_t status, uint8_t detail)
             lcr_lcd_fill_rect(58U, 45U, 22U, 33U, BG_BLACK);
             g_warning_visible = false;
         }
-        title_centered(3U, LCR_TR(STR_VOLTAGE_REGULATION));
+        title_centered(3U, LCR_TR(STR_VOLTAGE_REGULATOR));
         title_centered(16U, LCR_TR(STR_DIODE));
         title_centered(48U, LCR_TR(STR_MEASURING));
     } else {
@@ -1381,7 +1381,7 @@ void render_identification_status(uint8_t status, uint8_t detail)
         if (status == 0U && detail == 2U) {
             title_centered(13U, LCR_TR(STR_IR_DECODING));
         } else if (status == 0U && detail == 3U) {
-            title_centered(3U, LCR_TR(STR_VOLTAGE_REGULATION));
+            title_centered(3U, LCR_TR(STR_VOLTAGE_REGULATOR));
             title_centered(16U, LCR_TR(STR_DIODE));
         } else if (status == 0U && detail == 4U) {
             title_centered(13U, LCR_TR(STR_MEASURING));

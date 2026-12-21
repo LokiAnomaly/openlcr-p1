@@ -425,10 +425,12 @@ static void state_idle(uint8_t event)
         /* In IR mode TEST no longer starts recalibration; calibration lives
          * in Tools -> Calibration. */
     } else if (event == INPUT_EVENT_MODE_SHORT) {
-        if (input_ir_switch_high()) {
+        if (manual_mode_active()) {
+            (void)manual_handle_mode_short();
+        } else if (input_ir_switch_high()) {
             /* Handled after update_mode_and_screen so IR is active first. */
             ir_screen_step = true;
-        } else if (!manual_handle_mode_short()) {
+        } else {
             toggle_zener_mode();
         }
     }
@@ -497,13 +499,21 @@ static void abort_measurement_cleanup(void)
     g_measure.sample_count = 10U;
 }
 
+static bool cancel_measurement_if_requested(void)
+{
+    if (!measure_cancelled()) {
+        return false;
+    }
+    abort_measurement_cleanup();
+    return true;
+}
+
 static void state_measure(void)
 {
     if (g_measure.class_id == 0U) {
         measure_component_scan();
     }
-    if (measure_cancelled()) {
-        abort_measurement_cleanup();
+    if (cancel_measurement_if_requested()) {
         return;
     }
     g_state = (uint8_t)APP_STATE_DISPATCH;
@@ -516,8 +526,7 @@ static void state_zener_measure(void)
         g_measure.sample_count = (uint8_t)OPENLCR_ZENER_SAMPLES;
         zener_sample_and_scale();
         g_measure.sample_count = 10U;
-        if (measure_cancelled()) {
-            abort_measurement_cleanup();
+        if (cancel_measurement_if_requested()) {
             return;
         }
     }
@@ -526,13 +535,11 @@ static void state_zener_measure(void)
 
 static void state_dispatch(void)
 {
-    if (measure_cancelled()) {
-        abort_measurement_cleanup();
+    if (cancel_measurement_if_requested()) {
         return;
     }
     measure_dispatch_render();
-    if (measure_cancelled()) {
-        abort_measurement_cleanup();
+    if (cancel_measurement_if_requested()) {
         return;
     }
     if (settings_const()->buzzer_on != 0U) {
@@ -641,17 +648,7 @@ int main(void)
         }
         if (event == INPUT_EVENT_TEST_LONG) {
 #if OPENLCR_FEATURE_MENU
-            if (g_menu_active != 0U) {
-                /* First hold in any menu page returns home; a second hold at
-                 * home then powers off. */
-                menu_flush_settings();
-                g_menu_active = 0U;
-                g_screen_state = 0U;
-                g_idle_ticks = 0UL;
-                g_auto_expired = 0U;
-                g_bat_last_tick = board_tick_5ms();
-                event = 0U;
-            } else
+            if (g_menu_active == 0U)
 #endif
             {
                 menu_flush_settings();

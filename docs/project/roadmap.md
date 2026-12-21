@@ -24,9 +24,10 @@
   compile-time Zener/manual averaging parameters, consistent auto-off presets,
   consolidated Extras menu page, shared title/divider headers across result,
   manual, IR, DHT and menu screens, TEST cancellation through scan/dispatch/
-  Zener measurements, more proportional DHT icon with static units/labels and
-  value-only updates, DHT strong-pull-up retry, IR Info/NEC fixes, and `-Oz`
-  UI sizing.
+  Zener measurements, press/menu-repeat beeps, hierarchical long-TEST back in
+  menus, manual-mode Zener suppression, more proportional DHT icon with static
+  units/labels and value-only updates, DHT strong-pull-up retry, IR Info/NEC
+  fixes, and `-Oz` UI sizing.
 
 ## Deferred standalone features
 

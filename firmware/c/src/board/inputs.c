@@ -8,6 +8,7 @@
  * events are discarded. */
 #include "inputs.h"
 #include "board.h"
+#include "settings.h"
 
 #define INPUT_DEBOUNCE_TICKS 4U
 #define INPUT_LONG_TICKS     200U
@@ -101,6 +102,9 @@ static void button_fsm_step(void)
                 g_btn_pressed[btn] = 1U;
                 g_btn_hold[btn] = 0U;
                 g_btn_long_sent[btn] = 0U;
+                if (settings_const()->buzzer_on != 0U) {
+                    lcr_beep_schedule(20U);
+                }
             } else if (g_btn_hold[btn] < 0xffffU) {
                 ++g_btn_hold[btn];
             }

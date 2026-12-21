@@ -11,9 +11,9 @@
  *            TEST long = leave menu to home (handled by main; hold TEST again
  *            at home to power off)
  *   choice : TEST short = open, ZENER short = next choice,
- *            ZENER long = back to list, TEST long = home
+ *            ZENER long = back to list, TEST long = back to list
  *   detail : TEST short = OK/back (calibration: recalibrate; confirm: yes),
- *            ZENER short/long = back/no, TEST long = home
+ *            ZENER short/long = back/no, TEST long = back to list
  * Opening disables Zener/PF6 and IR; flipping the PC14 IR/transistor switch
  * exits the menu to that mode.  Settings are saved once before leaving.
  */

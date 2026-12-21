@@ -190,9 +190,11 @@ v10 fixes this in clean C:
   occur; the firmware releases PB3 as early as possible.
 - **Cancellation:** TEST during an automatic scan, post-scan dispatch
   acquisition or Zener sample stops the measurement and returns safely to idle
-  (cancelling Zener also turns off PF6). In manual modes TEST toggles
-  Hold/Resume; leaving via long MODE/Tools, the IR switch, or (in resistance
-  modes) Zener stops the function.
+  (cancelling Zener also turns off PF6). Every debounced button press beeps
+  when the Buzzer setting is on, as does each continuous menu-scroll repeat.
+  In manual modes TEST toggles Hold/Resume; short ZENER never activates Zener
+  mode (DHT/Pot toggle Info; resistance modes ignore it), and leaving via long
+  MODE/Tools or the IR switch stops the function.
 - **Manual modes / DHT:** Continuity, Live-R and Potentiometer run one bounded
   resistance pair per main-loop tick with cooperative TEST cancellation.
   DHT11/DHT22 is experimental: the six 3-pin permutations are probed with

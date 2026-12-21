@@ -76,10 +76,12 @@ each reflash and calibration runs once on first boot.
 - In component mode (PC14 low), short MODE toggles Zener mode; in IR mode
   (PC14 high), short MODE cycles IR screens and Zener is never enabled.
 - Long MODE in idle opens Tools. In menus, TEST short = OK/edit, ZENER short =
-  next/back, long ZENER = repeat next, long TEST = leave menu. Extras opens
-  the four transient manual functions directly (Continuity, Live R, DHT,
-  Potentiometer); leaving Tools returns to normal Auto measurement without any
-  persisted On/Off state.
+  next/back, long ZENER = repeat next; long TEST backs out of a detail page to
+  the Tools list and exits to home only from the list. Extras opens the four
+  transient manual functions directly (Continuity, Live R, DHT, Potentiometer);
+  short MODE/ZENER never enters Zener mode while a manual function is active.
+  Leaving Tools returns to normal Auto measurement without any persisted
+  On/Off state.
 - Result screens use the shared title + divider header. Result titles use
   component nouns (`Capacitor`, `Resistor`, `Dual Resistors`, `N-channel
   MOSFET`); quantity labels remain Capacitance/Resistance/Inductance.

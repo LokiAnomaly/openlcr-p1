@@ -152,14 +152,16 @@ To add a language:
   high) short MODE cycles IR screens and never enables Zener (entering IR
   clears any active Zener/PF6). Long MODE in idle opens Tools in either mode.
   In Tools, TEST short = OK/edit/open, ZENER short = next/back, long ZENER =
-  continuous next while held, and long TEST = leave menu to home (hold TEST
-  again at home to power off). Hints list TEST first (`TEST:OK ZENER:Next`,
+  continuous next while held; long TEST in a detail page goes back to the
+  Tools list, while long TEST on the list leaves to home (hold TEST again at
+  home to power off). Hints list TEST first (`TEST:OK ZENER:Next`,
   `TEST:OK ZENER:Back`, `TEST:Recal ZENER:Back`, `TEST:Yes ZENER:No`).
   Flipping the PC14 switch while Tools is open saves and exits directly into
   that mode.
 - **Buzzer:** PB8 uses AF5 (`TIM8_CH1`) via `GPIOB_AFRH`, with TIM8 `BDTR`
-  MOE bit15 and `CR1` ARPE+CEN enabled. The Buzzer setting gates
-  confirm/TEST/result/IR-decode beeps and the continuous continuity tone.
+  MOE bit15 and `CR1` ARPE+CEN enabled. The Buzzer setting gates beeps on every
+  debounced button press, each continuous menu-scroll repeat, confirm/TEST/
+  result/IR-decode events, and the continuous continuity tone.
 - **Auto measurement:** six role permutations, classification paths, R/L and
   timing stages; pre-scan discharge/settle and a capacitor confirmation pass
   guard against residual-charge false classifications. Pressing TEST during
@@ -173,7 +175,10 @@ To add a language:
   lists Continuity, Live R, DHT and Potentiometer. TEST opens the selected
   function directly and exits the menu; there is no On/Off state and no
   persisted test mode. ZENER short steps through the choices, long ZENER goes
-  back. Entering Tools from an active function stops it and
+  back. While a manual function is active, short ZENER never enables Zener
+  mode: DHT/Potentiometer toggle their Info page and Continuity/Live R ignore
+  it; long ZENER opens Tools and stops the function. Entering Tools from an
+  active function stops it and
   returning home resumes normal Auto measurement. Continuity/Live
   R/Potentiometer use the bounded per-pair `measure_manual_resistance()`
   primitive with stock settling/sampling selectors (one pair per main loop

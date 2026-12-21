@@ -423,7 +423,8 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("lcr_lcd_fill_rect(22U, 74U, 106U, 18U, BG_BLACK);", render)
         self.assertNotIn("g_beep_mode", board)
         self.assertNotIn("buzzer_schedule_internal", board)
-        # Mapping: ZENER/MODE short/long = next/scroll; TEST short = OK; long TEST exits to home.
+        # Mapping: ZENER/MODE short/long = next/scroll; TEST short = OK;
+        # long TEST backs out of detail pages and exits to home from the list.
         self.assertIn("case INPUT_EVENT_MODE_SHORT:\n        g_nav_repeat = false;\n        advance_selection();", menu)
         self.assertIn("case INPUT_EVENT_MODE_LONG:", menu)
         self.assertIn("case INPUT_EVENT_TEST_SHORT:\n        switch (g_selected)", menu)
@@ -433,13 +434,9 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertNotIn("handle_ir_calibration", main)
         self.assertNotIn("cal_request", main)
         self.assertNotIn("GPIOB_BSRR", measure)
-        after_event = main.split("uint8_t event = input_pop_event();", 1)[1]
-        long_block = after_event.split("if (event == INPUT_EVENT_TEST_LONG) {", 1)[1]
-        long_block = long_block.split("#if OPENLCR_FEATURE_MENU\n        if (g_menu_active != 0U) {\n            /* A deliberate", 1)[0]
-        self.assertIn("menu_flush_settings();", long_block)
-        self.assertIn("g_menu_active = 0U;", long_block)
-        self.assertIn("power_off_long_press();", long_block)
-        self.assertLess(long_block.index("g_menu_active = 0U;"), long_block.index("power_off_long_press();"))
+        self.assertIn("if (event == INPUT_EVENT_TEST_LONG) {\n#if OPENLCR_FEATURE_MENU\n            if (g_menu_active == 0U)\n#endif\n            {\n                menu_flush_settings();\n                power_off_long_press();\n            }\n        }", main)
+        self.assertIn("if (event == INPUT_EVENT_TEST_LONG) {\n        if (g_screen == SCREEN_LIST) {\n            return MENU_RESULT_EXIT;", menu)
+        self.assertIn("return MENU_RESULT_CONTINUE;\n    }\n    if (g_screen == SCREEN_LIST) {", menu)
         self.assertIn("lcr_lcd_fill_rect(0U, 21U, 128U, 90U, MENU_BG);", menu)
         self.assertIn("g_page = new_page;\n        draw_page_rows();", menu)
         # Buzzer: PB8 AF5 via GPIOB_AFRH + TIM8 MOE/BDTR bit15.
@@ -545,7 +542,8 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("screen_header(STR_VOLTAGE_REGULATOR);", render)
         self.assertIn("discharge_and_check_probes(true)", extra + measure)
         self.assertIn("measure_cancel_poll()", extra)
-        self.assertIn("if (measure_cancelled()) {\n        abort_measurement_cleanup();", main)
+        self.assertIn("cancel_measurement_if_requested", main)
+        self.assertIn("abort_measurement_cleanup();", main)
         self.assertIn("oz_files", (ROOT / "tools" / "builder.py").read_text())
 
 
@@ -635,6 +633,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         render = src("render.c").read_text()
         main = src("main.c").read_text()
         board = src("board.c").read_text()
+        menu = src("menu.c").read_text()
         startup = src("startup.c").read_text()
         self.assertIn("symbol_mosfet", render)
         self.assertIn("symbol_bjt", render)
@@ -660,4 +659,8 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("irq20_tim6_handler", startup)
         self.assertIn("lcr_beep_schedule(50U)", main)
         self.assertIn("lcr_beep_schedule(100U)", main)
+        self.assertIn("lcr_beep_schedule(20U)", src("inputs.c").read_text())
+        self.assertIn("lcr_beep_schedule(15U)", menu)
+        self.assertIn("if (manual_mode_active()) {\n            (void)manual_handle_mode_short();", main)
+        self.assertIn("} else {\n            toggle_zener_mode();\n        }", main)
         self.assertIn("ui_draw_low_power_screen", main)

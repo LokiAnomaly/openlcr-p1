@@ -39,7 +39,6 @@ typedef enum {
     STR_ADDRESS_CODE,        /* Address Code */
     STR_COMMAND_CODE,        /* Command Code */
     STR_VOLTAGE_REGULATOR,   /* Voltage Regulator */
-    STR_VOLTAGE_REGULATION,  /* Voltage Regulation */
     STR_DIODE,               /* Diode */
     STR_REVERSE_INSERTION,   /* +/- Reverse */
     STR_INSERTION,           /* Insertion ! */

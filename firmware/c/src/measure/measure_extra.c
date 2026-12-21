@@ -150,7 +150,6 @@ uint32_t class3_ir_value_helper(uint8_t role_a, uint8_t role_b)
     uint16_t sample = adc_get_scale();
     for (uint32_t n = 0; n < 1000UL; ++n) {
         if (measure_cancel_poll()) {
-            probe_configure(0x1000U);
             return 0U;
         }
         uint16_t prev = sample;
@@ -181,7 +180,6 @@ uint16_t class3_cap_value_helper(uint8_t role_a, uint8_t role_b)
     uint32_t count = 0U;
     for (uint32_t round = 0UL; round < 100UL; ++round) {
         if (measure_cancel_poll()) {
-            probe_configure(0x1000U);
             return 0U;
         }
         probe_drive(kProbeSense[role_a], true);
@@ -327,7 +325,7 @@ void acquire_esr(uint8_t role_a, uint8_t role_b)
 
     discharge_and_check_probes(true);
     if (measure_cancelled()) {
-        return;
+        goto cancelled;
     }
 
     /* Setup: drive the role-a sense pin low, hold the role-b sense pin low
@@ -355,9 +353,7 @@ void acquire_esr(uint8_t role_a, uint8_t role_b)
     uint32_t s0 = 1UL, s1 = 1UL, s2 = 0UL, s3 = 0UL;
     for (uint32_t round = 0UL; round < 100UL; ++round) {
         if (measure_cancel_poll()) {
-            probe_configure(0x1000U);
-            g_measure.esr_centiohm = 0U;
-            return;
+            goto cancelled;
         }
         uint16_t sample0;
         uint16_t sample1;
@@ -475,6 +471,9 @@ void acquire_esr(uint8_t role_a, uint8_t role_b)
     }
     uint16_t result = (uint16_t)(corrected & 0xffffUL);
     g_measure.esr_centiohm = (result < 500U) ? result : 0U;
+    return;
+cancelled:
+    g_measure.esr_centiohm = 0U;
 }
 
 /* Stock 0x08004408 capacitor voltage-loss tail, ported at the direct-GPIO /
@@ -538,7 +537,6 @@ void acquire_voltage_loss(uint8_t role_a, uint8_t role_b)
     /* Stock loop increments its halfword counter by 2 until >= delay_count. */
     for (uint16_t i = 0U; i < delay_count; i = (uint16_t)(i + 2U)) {
         if ((i & 0x3fU) == 0U && measure_cancel_poll()) {
-            probe_configure(0x1000U);
             return;
         }
         lcr_delay_us(5U);
@@ -550,13 +548,11 @@ void acquire_voltage_loss(uint8_t role_a, uint8_t role_b)
     uint32_t early = adc_two_convert_word(channel_a);
     for (uint16_t i = 0U; i < delay_count; ++i) {
         if ((i & 0x3fU) == 0U && measure_cancel_poll()) {
-            probe_configure(0x1000U);
             return;
         }
         lcr_delay_us(5U);
     }
     if (measure_cancelled()) {
-        probe_configure(0x1000U);
         return;
     }
     uint32_t late = adc_two_convert_word(channel_a);
@@ -804,7 +800,6 @@ bool timed_inductance_candidate(uint8_t role_r0, uint8_t role_r1)
      * sel0); stop early once both sense nodes are low. */
     for (uint32_t i = 0UL; i < 20UL; ++i) {
         if (measure_cancel_poll()) {
-            probe_configure(0x1000U);
             return false;
         }
         uint16_t b = sample_probe_adc(kProbeSense[role_r1], 10U);

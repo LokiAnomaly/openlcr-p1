@@ -444,6 +444,9 @@ void menu_tick_5ms(void)
     if (g_nav_repeat_ticks >= MENU_REPEAT_TICKS) {
         g_nav_repeat_ticks = 0U;
         advance_selection();
+        if (settings_const()->buzzer_on != 0U) {
+            lcr_beep_schedule(15U);
+        }
     }
 }
 
@@ -522,6 +525,15 @@ menu_result_t menu_handle_event(uint8_t event)
     if (event == INPUT_EVENT_MODE_REL) {
         g_nav_repeat = false;
         g_nav_repeat_ticks = 0U;
+    }
+    if (event == INPUT_EVENT_TEST_LONG) {
+        if (g_screen == SCREEN_LIST) {
+            return MENU_RESULT_EXIT;
+        }
+        g_screen = SCREEN_LIST;
+        g_nav_repeat = false;
+        draw_list_full();
+        return MENU_RESULT_CONTINUE;
     }
     if (g_screen == SCREEN_LIST) {
         return handle_list_event(event);

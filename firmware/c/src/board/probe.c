@@ -289,8 +289,7 @@ void discharge_and_check_probes(bool cancelable)
     uint16_t attempts = 0;
     for (;;) {
         if (cancelable && measure_cancel_poll()) {
-            probe_configure(0x1000U);
-            return;
+            goto cancelled;
         }
         probe_configure(0x1000U);
         probe_drive(0x0800U, false);
@@ -317,8 +316,7 @@ void discharge_and_check_probes(bool cancelable)
         uint16_t d = 0U, e = 0U, f = 0U;
         for (;;) {
             if (cancelable && measure_cancel_poll()) {
-                probe_configure(0x1000U);
-                return;
+                goto cancelled;
             }
             d = sample_probe_adc(2U, 20U);
             e = sample_probe_adc(8U, 0U);
@@ -349,8 +347,7 @@ void discharge_and_check_probes(bool cancelable)
         /* Stock waits count milliseconds before retrying the discharge. */
         for (uint16_t i = 0U; i < count; ++i) {
             if ((i & 0x0fU) == 0U && cancelable && measure_cancel_poll()) {
-                probe_configure(0x1000U);
-                return;
+                goto cancelled;
             }
             lcr_delay_ms(1U);
         }
@@ -362,8 +359,7 @@ void discharge_and_check_probes(bool cancelable)
     }
 
     if (cancelable && measure_cancelled()) {
-        probe_configure(0x1000U);
-        return;
+        goto cancelled;
     }
 
     /* External voltage/battery detection path. */
@@ -411,4 +407,7 @@ void discharge_and_check_probes(bool cancelable)
         break;
     }
     g_measure.class_id = (uint8_t)CLS_BATTERY;
+    return;
+cancelled:
+    probe_configure(0x1000U);
 }

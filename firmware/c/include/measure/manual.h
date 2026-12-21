@@ -1,8 +1,10 @@
 /* Transient manual functions: Continuity, Live R, Potentiometer and
- * experimental DHT11/DHT22 sensor test.  They are opened from the Tools menu,
- * are active only until stopped or until the menu/Zener/IR/low-power path
- * takes over, and are never stored in settings.  All are driven from the main
- * loop only while the tester is idle in component mode (PC14 low, Zener off). */
+ * experimental DHT11/DHT22 sensor test.  They are opened from Tools -> Extras,
+ * active only until stopped or until the Tools menu, IR switch or low-power
+ * path takes over, and are never stored in settings.  Short MODE/ZENER never
+ * enters Zener mode while a manual function is active (DHT/Pot toggle Info;
+ * resistance modes ignore it).  All run only while idle in component mode
+ * (PC14 low, Zener off). */
 #ifndef OPENLCR_C_MANUAL_H
 #define OPENLCR_C_MANUAL_H
 
