@@ -1,12 +1,12 @@
 # Roadmap
 
-## Current state: OpenLCR v0.13.1
+## Current state: OpenLCR v0.14.0
 
-- **Single standard profile:** 58,188 B raw, reset `0x0800E009`, SHA-256
-  `af46f925aacf59010d9bfd69b61a6bb68c053210b5c4f134052b8012af3a6e98`
+- **Single standard profile:** 58,641 B raw, reset `0x0800E199`, SHA-256
+  `598ca092967cf4845bb10ee9dbe52977d8077c7546773984092bb25e58fec997`
   (reproducible with `OPENLCR_BUILD_DATE="Dec 21 2026"`); carrier 59,324 B
-  SHA-256 `c22c43e77bf1af7ff35f08cbfd64480542516f9f24cdf1058bcfe18c7ac75e0f`,
-  116 packets with the final persistence page erased. 692 B remain free
+  SHA-256 `05fc81b04a2bb8bf2e85d4e49c8c38f93d0f3ad9116c0f00b0ce382031308679`,
+  116 packets with the final persistence page erased. 239 B remain free
   below the persistence page; `.bss` is 1,688 B.
 - **Persistence:** calibration and settings share one 48-byte CRC-32 record
   on the final flash page `0x0800FE00–0x08010000`; the application occupies
