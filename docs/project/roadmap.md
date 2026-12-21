@@ -21,7 +21,7 @@
 - **Highlights:** responsive manual Continuity/Live-R/Potentiometer modes with
   fast bounded per-pair resistance measurement, locked potentiometer terminal
   mapping with smoothed readings, position bar and WEAR/WIPER/OPEN diagnostics,
-  Pot Info and DHT Info pages, a dedicated Sensors menu page, DHT strong-pull-up
+  Pot Info and DHT Info pages, a dedicated Modules menu page, DHT strong-pull-up
   retry, IR Info/NEC fixes, cached/partial LCD redraws across result, IR,
   manual and menu screens, and `-Oz` UI sizing.
 

@@ -3,7 +3,7 @@
  * Continuity or Live R directly.  Manual functions are transient: they have
  * no On/Off state and are never stored in settings.
  *
- * Layout is a single vertical list with six visible rows per page (10 items ->
+ * Layout is a single vertical list with six visible rows per page (9 items ->
  * two pages).  Moving within a page repaints only the two affected rows; a
  * page change repaints only the list rows and the page badge, leaving the
  * title/divider/hint untouched.  Full redraws are used only for detail pages.
@@ -40,9 +40,8 @@
 
 /* List order; must match kMenuItems[]. */
 enum {
-    ITEM_SENSORS = 0,
+    ITEM_MODULES = 0,
     ITEM_TEST_MODE,
-    ITEM_AVERAGING,
     ITEM_CONT_THRESH,
     ITEM_BUZZER,
     ITEM_AUTO_OFF,
@@ -55,7 +54,7 @@ enum {
 
 typedef enum {
     SCREEN_LIST = 0,
-    SCREEN_SENSORS,
+    SCREEN_MODULES,
     SCREEN_TEST_MODE,
     SCREEN_CALIBRATION,
     SCREEN_DIAGNOSTICS,
@@ -64,9 +63,8 @@ typedef enum {
 } menu_screen_t;
 
 static const text_id_t kMenuItems[ITEM_COUNT] = {
-    STR_MENU_SENSORS,
+    STR_MENU_MODULES,
     STR_MENU_TEST_MODE,
-    STR_MENU_AVERAGING,
     STR_MENU_CONT_THRESH,
     STR_MENU_BUZZER,
     STR_MENU_AUTO_OFF,
@@ -145,14 +143,6 @@ static const char *item_value_text(uint8_t item)
         case SETTINGS_CONT_10OHM:
         default: return LCR_TR(STR_CONT_10);
         }
-    case ITEM_AVERAGING:
-        if (s->averaging_code == (uint8_t)SETTINGS_AVG_2X) {
-            return LCR_TR(STR_AVG_2X);
-        }
-        if (s->averaging_code == (uint8_t)SETTINGS_AVG_4X) {
-            return LCR_TR(STR_AVG_4X);
-        }
-        return LCR_TR(STR_AVG_1X);
     case ITEM_BUZZER:
         return settings_buzzer_text();
     case ITEM_AUTO_OFF:
@@ -163,6 +153,8 @@ static const char *item_value_text(uint8_t item)
             return LCR_TR(STR_AUTO_60S);
         case SETTINGS_AUTO_OFF_120S:
             return LCR_TR(STR_AUTO_120S);
+        case SETTINGS_AUTO_OFF_300S:
+            return LCR_TR(STR_AUTO_300S);
         case SETTINGS_AUTO_OFF_OFF:
         default:
             return LCR_TR(STR_OFF);
@@ -258,7 +250,7 @@ static const text_id_t kTestChoices[2] = { STR_TEST_CONT, STR_TEST_LIVER };
 
 static const text_id_t *choice_items(void)
 {
-    return (g_screen == SCREEN_SENSORS) ? kSensorChoices : kTestChoices;
+    return (g_screen == SCREEN_MODULES) ? kSensorChoices : kTestChoices;
 }
 
 static void draw_choice_row(uint8_t slot)
@@ -483,19 +475,14 @@ static menu_result_t handle_list_event(uint8_t event)
         return MENU_RESULT_CONTINUE;
     case INPUT_EVENT_TEST_SHORT:
         switch (g_selected) {
-        case ITEM_SENSORS:
-            draw_choice_detail(SCREEN_SENSORS, STR_MENU_SENSORS);
+        case ITEM_MODULES:
+            draw_choice_detail(SCREEN_MODULES, STR_MENU_MODULES);
             break;
         case ITEM_TEST_MODE:
             draw_choice_detail(SCREEN_TEST_MODE, STR_MENU_TEST_MODE);
             break;
         case ITEM_CONT_THRESH:
             settings_step_continuity();
-            g_dirty = true;
-            draw_row(g_selected, true);
-            break;
-        case ITEM_AVERAGING:
-            settings_step_averaging();
             g_dirty = true;
             draw_row(g_selected, true);
             break;
@@ -558,7 +545,7 @@ menu_result_t menu_handle_event(uint8_t event)
         draw_list_full();
         return MENU_RESULT_CONTINUE;
     }
-    if (g_screen == SCREEN_SENSORS || g_screen == SCREEN_TEST_MODE) {
+    if (g_screen == SCREEN_MODULES || g_screen == SCREEN_TEST_MODE) {
         switch (event) {
         case INPUT_EVENT_MODE_SHORT: {
             uint8_t old_sel = g_choice_sel;
@@ -568,7 +555,7 @@ menu_result_t menu_handle_event(uint8_t event)
             return MENU_RESULT_CONTINUE;
         }
         case INPUT_EVENT_TEST_SHORT:
-            if (g_screen == SCREEN_SENSORS) {
+            if (g_screen == SCREEN_MODULES) {
                 g_open_mode = (g_choice_sel == 0U) ? (uint8_t)MANUAL_MODE_DHT
                                                    : (uint8_t)MANUAL_MODE_POT;
             } else {

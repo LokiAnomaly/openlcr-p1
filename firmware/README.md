@@ -20,7 +20,7 @@ in [tools/README.md](../tools/README.md).
 | `c/src/board/` | Board/clock/power, inputs, ADC, probe, timing and ST7735 LCD drivers. |
 | `c/src/measure/` | Measurement engine, calibration, inductance tables, manual modes and experimental DHT11/DHT22. |
 | `c/src/storage/` | Settings validation/migration and final-page flash persistence. |
-| `c/src/ui/` | i18n lookup, UI assets/fonts, renderers and Tools/Sensors menu. |
+| `c/src/ui/` | i18n lookup, UI assets/fonts, renderers and Tools/Modules menu. |
 | `c/src/ir/` | IR capture, multi-protocol decode and NEC decoder. |
 | `c/src/system/` | Vector table/reset startup, freestanding ABI runtime and integer math. |
 | `c/lang/lang_en.inc` | Data-only English string table. |
@@ -68,16 +68,14 @@ size.
   page `0x0800FE00–0x08010000`. One 48-byte CRC-32 protected record starts at
   `0x0800FE00`; the rest of the page stays erased (`0xFF`). The stock record at
   `0x0800FFD0` is not read.
-- **Record layout:** at offset `0x00` magic `0x4F4C4350`, version `2`, payload
+- **Record layout:** at offset `0x00` magic `0x4F4C4350`, version `3`, payload
   length `32`; at `0x0C` the 16-byte calibration payload (ADC scale at `+12`
   and timed-path bytes); at `0x1C` the 8-byte settings payload `{buzzer_on,
-  auto_off_code, averaging_code, continuity_code, 0, 0, 0, 0}`; at `0x24`
-  eight reserved zero bytes; at `0x2C` CRC-32 over the first 44 bytes.
-  The page erases as a unit, so settings and calibration are always rewritten
-  together and verified.
-- **Settings compatibility:** the payload is fixed at 8 bytes; the legacy
-  4-byte settings deserializer remains available for old payloads. Manual
-  functions are transient and never stored as settings.
+  auto_off_code, continuity_code, 0, 0, 0, 0, 0}`; at `0x24` eight reserved
+  zero bytes; at `0x2C` CRC-32 over the first 44 bytes. The page erases as a
+  unit, so settings and calibration are always rewritten together and verified.
+- **Settings compatibility:** the payload is fixed at 8 bytes. Manual functions
+  are transient and never stored as settings.
 - **Calibration validation:** ADC scale must be `3000..7000` and timing bytes
   `1..200`; implausible results restore defaults (scale `4940`, zero timing)
   and are never persisted. Records with an invalid scale are rejected on load.
@@ -104,7 +102,9 @@ size.
 `c/include/config.h` centralizes `OPENLCR_VERSION`, `OPENLCR_BUILD_DATE`
 (defaults to `__DATE__`; About converts it to ISO `yyyy-mm-dd`), `OPENLCR_LANG`
 (one language per image, default English), feature switches (`SERIAL_DIAG`,
-`CAL_REPORT`, `TEST_BEEP`, `MENU`) and factory defaults. Every visible label
+`TEST_BEEP`, `MENU`), measurement compile-time parameters
+(`OPENLCR_ZENER_SAMPLES`, `OPENLCR_MANUAL_AVG_CYCLES`) and factory defaults.
+Every visible label
 uses a `text_id_t` ID and `LCR_TR(id)`.
 
 Each language is a single `c/lang/lang_xx.inc` file containing only designated
@@ -139,8 +139,8 @@ To add a language:
   logo + centered `OpenLCR v0.12.0`), then open-socket calibration if no valid
   record.
 - **Main loop:** TIM6-paced 5 ms ticks, 20 ms debounced button events, battery
-  supervision (5 s low-battery countdown), configurable auto-off (suspended
-  in IR and while a manual function is active), state machine
+  supervision (5 s low-battery countdown), configurable auto-off (30s / 60s /
+  120s / 300s / Off, applied consistently in every mode), state machine
   `IDLE / BUSY_CHECK / MEASURE / ZENER_MEASURE / DISPATCH` plus the Tools menu
   and active manual mode service.
 - **Inputs:** PC13 TEST, PF7 MODE/ZENER, PC14 transistor/IR switch. In
@@ -162,10 +162,10 @@ To add a language:
   the automatic component scan aborts it safely (discharge probes, wait for
   release, release PB3, return to idle); Zener's 2 s sample and post-scan
   dispatch acquisitions are not abortable.
-- **Zener mode:** PF6 on, ADC channel 2 sampled/scaled with saturation; the
-  Averaging setting multiplies the ADC sample count (1x/2x/4x = 10/20/40);
+- **Zener mode:** PF6 on, ADC channel 2 sampled/scaled with saturation;
+  `OPENLCR_ZENER_SAMPLES` sets the ADC sample count (stock default 10);
   reverse-insertion warning screen.
-- **Manual functions / Sensors (component mode, PC14 low):** Tools → Sensors
+- **Manual functions / Modules (component mode, PC14 low):** Tools → Modules
   lists DHT and Potentiometer; Tools → Test mode lists Cont and Live R. TEST
   opens the selected function directly and exits the menu; there is no
   On/Off state and no persisted test mode. ZENER short selects a row, long
@@ -193,10 +193,10 @@ To add a language:
   taper auto-recognition remains deferred (needs mechanical angle/controlled
   rotation reference). TEST short toggles Hold/Resume; Hold releases
   PB3/front-end and DHT power.
-  Averaging 1x/2x/4x averages Continuity/Live R measurement blocks;
-  potentiometer uses its own fixed smoothing for responsive tracking, and auto
-  component scan stays single-pass.
-- **Experimental DHT11/DHT22:** Tools → Sensors hosts the single `DHT`
+  `OPENLCR_MANUAL_AVG_CYCLES` sets the number of measurement blocks averaged
+  for Continuity/Live R (default 1, fastest); potentiometer uses its own fixed
+  smoothing for responsive tracking, and auto component scan stays single-pass.
+- **Experimental DHT11/DHT22:** Tools → Modules hosts the single `DHT`
   function. Entering or
   resuming DHT probes the six 3-pin VDD/DATA/GND permutations in order
   (`V-D-G`, `G-V-D`, `G-D-V`, `V-G-D`, `D-V-G`, `D-G-V`) with a
@@ -207,11 +207,11 @@ To add a language:
   pull-up is recommended and frontend current/voltage limits are unverified.
 - **IR mode:** PC14 high selects IR; TIM4/EXTI capture and multi-protocol
   decode (NEC, RC6 and others), waveform/Info screens, optional decode beep.
-- **Tools menu:** flat paged overlay with Sensors (DHT/Potentiometer), Test
-  mode (Cont/Live R), Averaging, Continuity threshold, Buzzer, Auto-off,
-  Calibration, Diagnostics, Restore defaults and About. Manual functions are
-  opened directly, not toggled On/Off. Settings save to the persistence page
-  with CRC-32.
+- **Tools menu:** flat paged overlay with Modules (DHT/Potentiometer), Test
+  mode (Cont/Live R), Continuity threshold, Buzzer, Auto-off, Calibration,
+  Diagnostics, Restore defaults and About. Manual functions are opened
+  directly, not toggled On/Off. Settings save to the persistence page with
+  CRC-32.
 - **Display refresh:** result screens reuse their title/diagram and clear only
   the value rows when the component/role layout is unchanged; identification
   backdrops are cached; IR result/info/history rows are patched only when

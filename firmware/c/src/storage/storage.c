@@ -7,7 +7,7 @@
  *
  * Record layout at 0x0800FE00 (48 bytes, rest of page left 0xFF):
  *   0x00 u32 magic
- *   0x04 u32 version (2)
+ *   0x04 u32 version (3)
  *   0x08 u32 payload length (32)
  *   0x0C 16-byte calibration payload
  *   0x1C 8-byte settings payload
@@ -15,7 +15,7 @@
  *   0x2C u32 CRC-32 over bytes 0x00..0x2B
  *
  * Settings payload at 0x1C:
- *   buzzer_on, auto_off_code, averaging_code, continuity_code, 0, 0, 0, 0
+ *   buzzer_on, auto_off_code, continuity_code, 0, 0, 0, 0, 0
  */
 #include "storage.h"
 
@@ -42,7 +42,7 @@
 #define PERSIST_PAGE_ADDR STORAGE_PAGE_ADDR
 #define PERSIST_PAGE_END  0x08010000UL
 #define RECORD_MAGIC STORAGE_RECORD_MAGIC
-#define RECORD_VERSION 2UL
+#define RECORD_VERSION 3UL
 #define RECORD_PAYLOAD_LEN 32UL
 #define RECORD_SIZE 48UL
 #define RECORD_CRC_OFFSET 44UL

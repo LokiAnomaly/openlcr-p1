@@ -27,6 +27,7 @@
 #include "manual.h"
 
 #include "board.h"
+#include "config.h"
 #include "dht.h"
 #include "dht_decode.h"
 #include "i18n.h"
@@ -181,7 +182,7 @@ static uint8_t g_info_bg_valid;
 static uint8_t g_info_pot_mapped;
 static char g_info_lines[7][24];
 
-/* Block-averaging accumulator (1x/2x/4x settings). */
+/* Block-averaging accumulator (compile-time cycle count). */
 static uint8_t g_acc_count;
 static uint64_t g_acc_res;
 static uint8_t g_acc_ra;
@@ -724,7 +725,7 @@ static void reset_accumulator(void)
 static bool accumulate_sample(const manual_sample_t *sample, bool *cleared)
 {
     *cleared = false;
-    uint8_t factor = settings_averaging_factor();
+    uint8_t factor = (uint8_t)OPENLCR_MANUAL_AVG_CYCLES;
     if (factor == 0U) {
         factor = 1U;
     }

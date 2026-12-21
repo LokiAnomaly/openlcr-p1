@@ -18,8 +18,9 @@ typedef enum {
     SETTINGS_AUTO_OFF_30S = 0,
     SETTINGS_AUTO_OFF_60S = 1,
     SETTINGS_AUTO_OFF_120S = 2,
-    SETTINGS_AUTO_OFF_OFF = 3,
-    SETTINGS_AUTO_OFF_COUNT = 4
+    SETTINGS_AUTO_OFF_300S = 3,
+    SETTINGS_AUTO_OFF_OFF = 4,
+    SETTINGS_AUTO_OFF_COUNT = 5
 } settings_auto_off_t;
 
 typedef enum {
@@ -30,45 +31,29 @@ typedef enum {
     SETTINGS_CONT_COUNT = 4
 } settings_continuity_t;
 
-typedef enum {
-    SETTINGS_AVG_1X = 0,
-    SETTINGS_AVG_2X = 1,
-    SETTINGS_AVG_4X = 2,
-    SETTINGS_AVG_COUNT = 3
-} settings_averaging_t;
-
-/* Serialized payload layout: buzzer_on, auto_off_code, averaging_code,
- * continuity_code, then four reserved zero bytes.  Manual functions are
- * transient and not stored. */
+/* Serialized payload layout: buzzer_on, auto_off_code, continuity_code,
+ * then five reserved zero bytes.  Manual functions are transient and not
+ * stored. */
 typedef struct {
     uint8_t buzzer_on;         /* 0/1 */
     uint8_t auto_off_code;     /* settings_auto_off_t */
-    uint8_t averaging_code;    /* settings_averaging_t (Zener + manual scans) */
     uint8_t continuity_code;   /* settings_continuity_t */
-    uint8_t reserved[4];       /* must be 0 */
+    uint8_t reserved[5];       /* must be 0 */
 } openlcr_settings_t;
 
 /* Reset the RAM settings to the compile-time factory defaults from config.h. */
 void settings_reset_defaults(void);
 
-openlcr_settings_t *settings_get(void);
 const openlcr_settings_t *settings_const(void);
 
 bool settings_validate(const openlcr_settings_t *s);
 
-void settings_set_buzzer(bool on);
 void settings_toggle_buzzer(void);
 void settings_step_auto_off(void);
-void settings_step_averaging(void);
 void settings_step_continuity(void);
-
-/* Upgrade a v23 4-byte settings payload (buzzer, auto-off, averaging) to the
- * current layout, keeping current defaults for fields added later. */
-bool settings_deserialize_v1(const uint8_t in[4]);
 
 /* Derived helper values used by the application loop. */
 uint32_t settings_auto_off_ticks(void);   /* 0 = auto-off disabled */
-uint8_t settings_averaging_factor(void);  /* 1, 2 or 4 */
 uint16_t settings_continuity_ohms(void);  /* 5, 10, 50 or 100 */
 const char *settings_buzzer_text(void);
 

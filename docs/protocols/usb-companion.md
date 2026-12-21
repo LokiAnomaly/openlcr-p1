@@ -2,11 +2,10 @@
 
 > **Status 2026-12-20:** UART/companion work is **deferred**; a future Linux
 > Python/GUI companion is planned to interface with and control the tester.
-> The default standalone build compiles out the stock `Check Pin` chatter and
-> boot banner/`cal:` report (`OPENLCR_FEATURE_SERIAL_DIAG=0`,
-> `OPENLCR_FEATURE_CAL_REPORT=0` in `firmware/c/include/config.h`) while
-> keeping the USART1 driver for later use. The protocol below is a proposal
-> only.
+> The default standalone build compiles out the stock `Check Pin` chatter,
+> boot banner and USART1 bring-up (`OPENLCR_FEATURE_SERIAL_DIAG=0` in
+> `firmware/c/include/config.h`) while keeping the USART1 driver source for
+> later use. The protocol below is a proposal only.
 
 Normal instrument startup already initializes USART1 at 115200 baud with
 PA9 in AF4. The variadic text formatter at `0x08008F98` supplies the TX

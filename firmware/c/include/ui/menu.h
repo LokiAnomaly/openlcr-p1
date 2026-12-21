@@ -1,10 +1,10 @@
 /* Flat Tools overlay opened by holding MODE/ZENER while idle.
  *
- * Implemented entries: Sensors (DHT / Potentiometer), Test mode (Cont /
- * Live R), Averaging (1x/2x/4x), Continuity threshold (5/10/50/100 OHM),
- * Buzzer, Auto-off, Calibration (status and recalibrate action), Diagnostics,
- * Restore defaults and About.  Sensors and Test mode open transient manual
- * functions directly; they have no On/Off state.
+ * Implemented entries: Modules (DHT / Potentiometer), Test mode (Cont /
+ * Live R), Continuity threshold (5/10/50/100 OHM), Buzzer, Auto-off,
+ * Calibration (status and recalibrate action), Diagnostics, Restore defaults
+ * and About.  Modules and Test mode open transient manual functions directly;
+ * they have no On/Off state.
  *
  * Controls:
  *   list   : TEST short = OK/edit/open, ZENER short = next item,

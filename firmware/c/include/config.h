@@ -2,9 +2,8 @@
  *
  * Everything that selects a build profile lives here: firmware version,
  * build date, localization, optional features and factory defaults.  Runtime
- * user settings (buzzer, auto-off, averaging, test mode, continuity threshold)
- * are stored in the final-page persistence record; defaults apply on a
- * fresh/restored device.
+ * user settings (buzzer, auto-off, continuity threshold) are stored in the
+ * final-page persistence record; defaults apply on a fresh/restored device.
  *
  * Override any setting from the compiler command line with -DNAME=value.
  */
@@ -38,16 +37,21 @@
  * Optional features
  * -------------------------------------------------------------------------- */
 
-/* Stock USART1 "Check Pin" diagnostic chatter.  Off by default: standalone
- * measurements must not be delayed by 115200-baud UART writes and the serial
- * link is reserved for the future Linux companion protocol. */
+/* Stock USART1 "Check Pin" diagnostic chatter and UART initialization.
+ * Off by default: the serial link is reserved for the future PC companion
+ * mode; enabling this compiles the stock diagnostics and USART1 bring-up. */
 #ifndef OPENLCR_FEATURE_SERIAL_DIAG
 #define OPENLCR_FEATURE_SERIAL_DIAG 0
 #endif
 
-/* Read-only boot calibration report on USART1 (requires SERIAL_DIAG). */
-#ifndef OPENLCR_FEATURE_CAL_REPORT
-#define OPENLCR_FEATURE_CAL_REPORT 0
+/* Zener ADC sample count (stock default is 10). */
+#ifndef OPENLCR_ZENER_SAMPLES
+#define OPENLCR_ZENER_SAMPLES 10U
+#endif
+
+/* Measurement blocks averaged for Continuity/Live R (1 = fastest). */
+#ifndef OPENLCR_MANUAL_AVG_CYCLES
+#define OPENLCR_MANUAL_AVG_CYCLES 1U
 #endif
 
 /* PB8/TIM8_CH1 2.7 kHz buzzer beeps on TEST start and result dispatch. */

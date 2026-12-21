@@ -62,40 +62,6 @@ static ir_decoded_t g_ir_last;
 static uint8_t g_ir_has_last;
 static uint8_t g_ir_screen;
 
-#if OPENLCR_FEATURE_CAL_REPORT
-/* Optional read-only diagnostic: report whether the persistence record at
- * 0x0800FE00 has the expected magic and print its 16 calibration payload
- * bytes. This diagnostic itself never writes flash. */
-static void uart_put_hex8(uint8_t v)
-{
-    static const char hex[] = "0123456789ABCDEF";
-    lcr_uart_putc(hex[(v >> 4) & 0x0fU]);
-    lcr_uart_putc(hex[v & 0x0fU]);
-}
-
-static void print_calibration_status(void)
-{
-    const volatile uint8_t *record =
-        (const volatile uint8_t *)(uintptr_t)STORAGE_RECORD_ADDR;
-    uint32_t magic = (uint32_t)record[0]
-                   | ((uint32_t)record[1] << 8)
-                   | ((uint32_t)record[2] << 16)
-                   | ((uint32_t)record[3] << 24);
-    lcr_uart_puts("cal:");
-    lcr_uart_puts((g_cal_valid && magic == STORAGE_RECORD_MAGIC) ? "valid" : "invalid");
-    lcr_uart_puts(" magic=");
-    uart_put_hex8((uint8_t)(magic >> 24));
-    uart_put_hex8((uint8_t)(magic >> 16));
-    uart_put_hex8((uint8_t)(magic >> 8));
-    uart_put_hex8((uint8_t)magic);
-    lcr_uart_puts(" payload=");
-    for (uint32_t i = 0U; i < 16UL; ++i) {
-        uart_put_hex8(g_cal_payload[i]);
-    }
-    lcr_uart_puts("\r\n");
-}
-#endif
-
 static void draw_boot_splash(void)
 {
     ui_draw_startup_screen();
@@ -541,10 +507,8 @@ static void state_measure(void)
 static void state_zener_measure(void)
 {
     if (g_busy != 0U) {
-        /* Averaging setting multiplies the Zener ADC sample count (10 -> 20
-         * or 40 samples); automatic component timing remains at stock speed. */
-        uint8_t factor = settings_averaging_factor();
-        g_measure.sample_count = (uint8_t)(10U * factor);
+        /* Zener sample count is compile-time configurable (stock default 10). */
+        g_measure.sample_count = (uint8_t)OPENLCR_ZENER_SAMPLES;
         zener_sample_and_scale();
         g_measure.sample_count = 10U;
     }
@@ -609,9 +573,6 @@ int main(void)
     }
 #if OPENLCR_FEATURE_SERIAL_DIAG
     lcr_uart_puts(OPENLCR_VERSION_STRING " C firmware\r\n");
-#if OPENLCR_FEATURE_CAL_REPORT
-    print_calibration_status();
-#endif
 #endif
 
     g_bat_last_tick = board_tick_5ms();
@@ -626,19 +587,9 @@ int main(void)
         inputs_tick_5ms();
 
         /* Auto-power-off idle tick accounting (runtime setting; 0 = off).
-         * Suspend while IR or a manual function is active so probing,
-         * observation and turning a potentiometer do not time out; the Tools
-         * menu keeps the configured timeout. */
-        bool suspend_auto_off = input_ir_switch_high() || manual_mode_active();
-#if OPENLCR_FEATURE_MENU
-        if (g_menu_active != 0U) {
-            suspend_auto_off = false;
-        }
-#endif
-        if (suspend_auto_off) {
-            g_idle_ticks = 0UL;
-            g_auto_expired = 0U;
-        } else if (delta != 0UL) {
+         * The timer applies consistently everywhere; select Off or a longer
+         * preset for extended sessions in any mode. */
+        if (delta != 0UL) {
             uint32_t auto_ticks = settings_auto_off_ticks();
             if (auto_ticks == 0UL) {
                 g_idle_ticks = 0UL;

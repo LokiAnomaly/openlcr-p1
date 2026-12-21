@@ -7,7 +7,7 @@
 > resistance measurement, unifies Continuity/Live-R/Potentiometer UI around
 > stock diagrams/pads plus partial values, adds the ZENER Pot Info analyzer
 > (wiper/legs/position/span/faults/WEAR/OPEN), DHT Info diagnostics and
-> strong-pull-up retry, a dedicated Sensors menu page (DHT/Potentiometer), and
+> strong-pull-up retry, a dedicated Modules menu page (DHT/Potentiometer), and
 > Capacitor/Resistor titles; UI modules use `-Oz`. Curve tracer/capacitor
 > discharge graphs, pot linear/log taper recognition (needs a mechanical angle
 > reference) and forced component-class Test modes are deferred as

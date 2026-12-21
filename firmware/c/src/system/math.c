@@ -46,25 +46,6 @@ int32_t sdiv32(int32_t dividend, int32_t divisor)
     return ((dividend < 0) != (divisor < 0)) ? -(int32_t)q : (int32_t)q;
 }
 
-uint32_t isqrt32(uint32_t value)
-{
-    uint32_t result = 0;
-    uint32_t bit = 1UL << 30;
-    while (bit > value) {
-        bit >>= 2;
-    }
-    while (bit != 0UL) {
-        if (value >= result + bit) {
-            value -= result + bit;
-            result = (result >> 1) + bit;
-        } else {
-            result >>= 1;
-        }
-        bit >>= 2;
-    }
-    return result;
-}
-
 uint32_t udiv64_32(uint64_t numerator, uint32_t denominator)
 {
     if (denominator == 0UL) {
@@ -116,14 +97,4 @@ uint64_t lmul64(uint64_t a, uint64_t b)
     uint64_t p10 = mul32x32(a1, b0);
     uint32_t mid = (uint32_t)(p01 + p10);
     return p00 + ((uint64_t)mid << 32);
-}
-
-uint32_t f32_round_scale(uint32_t value, uint32_t numerator, uint32_t denominator)
-{
-    if (denominator == 0UL) {
-        return 0;
-    }
-    uint64_t product = lmul64(value, numerator);
-    product += (uint64_t)(denominator / 2UL);
-    return udiv64_32(product, denominator);
 }

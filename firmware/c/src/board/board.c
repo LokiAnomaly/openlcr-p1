@@ -248,17 +248,24 @@ void lcr_init(void)
     RCC_APB2ENR |= RCC_APB2_MASK;
     board_timers_init();
 
-    /* Latch power (PA8 high) and configure PA9 as USART1 TX (AF4). */
+    /* Latch power (PA8 high).  Configure PA9 as USART1 TX only when the
+     * serial feature is compiled in; otherwise leave the pin untouched. */
     GPIOA_BSRR = LCR_PWR_LATCH_PIN;
+#if OPENLCR_FEATURE_SERIAL_DIAG
     GPIOA_AFRH = (GPIOA_AFRH & ~0xf0UL) | 0x40UL;
     GPIOA_MODER = (GPIOA_MODER & ~LCR_PA8_PA9_MODES) | LCR_PA8_OUT_PA9_AF;
+#else
+    GPIOA_MODER = (GPIOA_MODER & ~0x000f0000UL) | 0x00010000UL;
+#endif
 
     /* Keep Zener boost enable (PF6) explicitly driven LOW and output. */
     GPIOF_BRR = LCR_ZENER_EN_PIN;
     GPIOF_OTYPER &= ~LCR_ZENER_EN_PIN;
     GPIOF_MODER = (GPIOF_MODER & ~LCR_PF6_MODE_MASK) | LCR_PF6_MODE_OUT;
 
+#if OPENLCR_FEATURE_SERIAL_DIAG
     lcr_uart_init(LCR_UART_BAUD);
+#endif
 
     /* 1 ms SysTick for LCD init delays; inputs_init switches this to 20 ms. */
     SYSTICK_CTRL = 0;
@@ -313,6 +320,7 @@ void lcr_delay_ms(uint32_t ms)
     }
 }
 
+#if OPENLCR_FEATURE_SERIAL_DIAG
 void lcr_uart_init(uint32_t baud)
 {
     if (baud == 0UL) {
@@ -352,6 +360,7 @@ void lcr_uart_puts(const char *s)
         lcr_uart_putc(*s++);
     }
 }
+#endif
 
 void lcr_power_off(void)
 {

@@ -260,7 +260,8 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   `measure_manual_resistance(r0, r1, r2)` with stock settling/sampling
   selectors, direct scaled ADC averages and cooperative TEST cancellation,
   one pair per main-loop tick.
-  Averaging 1x/2x/4x applies to Continuity/Live R blocks. Potentiometer keeps
+  `OPENLCR_MANUAL_AVG_CYCLES` controls averaging of Continuity/Live R blocks
+  (default 1). Potentiometer keeps
   the three pair readings, smooths updates, and only locks the end/wiper
   mapping from fresh raw values after three consecutive consistent detections
   with the wiper away from the endpoints (largest pair clearly above both
@@ -275,7 +276,8 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   legs, sweep span, mismatch % and fault count. Taper recognition is
   deferred.
 - **Zener mode:** PF6 boost enabled, ADC channel 2 sampled/scaled with
-  saturation and averaging, reverse-insertion warning.
+  saturation using `OPENLCR_ZENER_SAMPLES` samples (stock default 10),
+  reverse-insertion warning.
 - **DHT11/DHT22 (experimental):** six 3-pin permutations with strong-pull-up
   retry, 20 ms start and adaptive pulse thresholds; DHT Info shows type,
   pinout, raw bytes, checksum, frames/errors and last status.

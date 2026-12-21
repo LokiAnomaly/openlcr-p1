@@ -382,60 +382,47 @@ int main(void)
     settings_reset_defaults();
     check(settings_const()->buzzer_on == 1U, "settings default buzzer on");
     check(settings_const()->auto_off_code == SETTINGS_AUTO_OFF_60S, "settings default auto-off 60s");
-    check(settings_const()->averaging_code == SETTINGS_AVG_1X, "settings default 1x averaging");
     check(settings_const()->continuity_code == SETTINGS_CONT_10OHM, "settings default continuity 10 ohm");
     check(settings_continuity_ohms() == 10U, "settings continuity ohms 10");
     check(settings_auto_off_ticks() == 12000UL, "settings auto-off ticks 60s");
-    check(settings_averaging_factor() == 1U, "settings averaging factor 1x");
     settings_toggle_buzzer();
     settings_step_auto_off();
-    settings_step_averaging();
     settings_step_continuity();
     check(settings_const()->buzzer_on == 0U, "settings buzzer toggles off");
-    check(settings_const()->auto_off_code == SETTINGS_AUTO_OFF_120S, "settings auto-off steps");
+    check(settings_const()->auto_off_code == SETTINGS_AUTO_OFF_120S, "settings auto-off steps to 120s");
     check(settings_auto_off_ticks() == 24000UL, "settings auto-off ticks 120s");
-    check(settings_averaging_factor() == 2U, "settings averaging factor 2x");
     check(settings_continuity_ohms() == 50U, "settings continuity steps to 50 ohm");
+    settings_step_auto_off();
+    check(settings_const()->auto_off_code == SETTINGS_AUTO_OFF_300S, "settings auto-off steps to 300s");
+    check(settings_auto_off_ticks() == 60000UL, "settings auto-off ticks 300s");
+    settings_step_auto_off();
+    check(settings_const()->auto_off_code == SETTINGS_AUTO_OFF_OFF, "settings auto-off steps to Off");
+    check(settings_auto_off_ticks() == 0UL, "settings auto-off can be disabled");
     for (uint32_t i = 0U; i < (uint32_t)SETTINGS_CONT_COUNT; ++i) {
         settings_step_continuity();
     }
     check(settings_continuity_ohms() == 50U, "settings continuity wraps");
     uint8_t blob[SETTINGS_PAYLOAD_SIZE] = {0};
     check(settings_serialize(blob), "settings serialize");
-    check(blob[0] == 0U && blob[1] == SETTINGS_AUTO_OFF_120S && blob[2] == SETTINGS_AVG_2X
-          && blob[3] == SETTINGS_CONT_50OHM && blob[4] == 0U && blob[5] == 0U
+    check(blob[0] == 0U && blob[1] == SETTINGS_AUTO_OFF_OFF && blob[2] == SETTINGS_CONT_50OHM
+          && blob[3] == 0U && blob[4] == 0U && blob[5] == 0U
           && blob[6] == 0U && blob[7] == 0U,
           "settings serialized bytes");
     settings_reset_defaults();
     check(settings_deserialize(blob), "settings deserialize");
-    check(settings_const()->buzzer_on == 0U && settings_const()->auto_off_code == SETTINGS_AUTO_OFF_120S
+    check(settings_const()->buzzer_on == 0U && settings_const()->auto_off_code == SETTINGS_AUTO_OFF_OFF
           && settings_continuity_ohms() == 50U,
           "settings deserialized values");
     uint8_t bad_settings[SETTINGS_PAYLOAD_SIZE] = {2U, 0U, 0U, 0U, 0U, 0U, 0U, 0U};
     check(!settings_deserialize(bad_settings), "settings reject invalid buzzer value");
     bad_settings[0] = 0U; bad_settings[1] = SETTINGS_AUTO_OFF_COUNT;
     check(!settings_deserialize(bad_settings), "settings reject invalid auto-off value");
-    bad_settings[1] = 0U; bad_settings[2] = SETTINGS_AVG_COUNT;
-    check(!settings_deserialize(bad_settings), "settings reject invalid averaging value");
-    bad_settings[2] = 0U; bad_settings[3] = (uint8_t)SETTINGS_CONT_COUNT;
+    bad_settings[1] = 0U; bad_settings[2] = (uint8_t)SETTINGS_CONT_COUNT;
     check(!settings_deserialize(bad_settings), "settings reject invalid continuity value");
-    bad_settings[3] = 0U; bad_settings[4] = 1U;
+    bad_settings[2] = 0U; bad_settings[3] = 1U;
     check(!settings_deserialize(bad_settings), "settings reject nonzero reserved byte");
-    /* v23 (version 1) 4-byte payload migration. */
-    uint8_t old_blob[4] = {0U, SETTINGS_AUTO_OFF_120S, SETTINGS_AVG_2X, 0U};
-    check(settings_deserialize_v1(old_blob), "settings v1 migration accepted");
-    check(settings_const()->buzzer_on == 0U
-          && settings_const()->auto_off_code == SETTINGS_AUTO_OFF_120S
-          && settings_const()->averaging_code == SETTINGS_AVG_2X
-          && settings_continuity_ohms() == 10U, "settings v1 migration fields");
-    old_blob[3] = 1U;
-    check(!settings_deserialize_v1(old_blob), "settings v1 rejects nonzero reserved");
-    old_blob[3] = 0U; old_blob[0] = 2U;
-    check(!settings_deserialize_v1(old_blob), "settings v1 rejects invalid buzzer");
-    settings_reset_defaults();
-    settings_step_auto_off(); /* 60 -> 120 */
-    settings_step_auto_off(); /* 120 -> off */
-    check(settings_auto_off_ticks() == 0UL, "settings auto-off can be disabled");
+    bad_settings[3] = 0U; bad_settings[7] = 1U;
+    check(!settings_deserialize(bad_settings), "settings reject trailing reserved byte");
     settings_reset_defaults();
 
     if (failures != 0) {

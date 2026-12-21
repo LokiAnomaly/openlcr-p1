@@ -104,19 +104,20 @@ class CFirmwareBuildTests(unittest.TestCase):
                          b"Dual Resistors", b"Thyristor SCR", b"Thyristor TRIAC",
                          b"Measuring...", b"Power off in"):
                 self.assertIn(item, raw)
-            for old in (b"Field-Effect", b"Tube(", b"JEFT", b"Transistor(NPN)",
+            for old in (b"Averaging", b"Sensors",
+                        b"Field-Effect", b"Tube(", b"JEFT", b"Transistor(NPN)",
                         b"Thyristor(one way)", b"Two diode", b"Two Resistance",
                         b"Test-In-Process", b"Please pull out", b"short connector",
                         b"s power off in", b"Backlight", b"Continuity thresh",
                         b"Not available yet", b"Waiting..."):
                 self.assertNotIn(old, raw)
-            for item in (b"Tools", b"Test mode", b"Averaging", b"Continuity",
+            for item in (b"Tools", b"Test mode", b"Continuity",
                          b"Buzzer", b"Auto-off", b"Calibration",
                          b"Diagnostics", b"Restore defaults", b"About",
                          b"TEST:OK ZENER:Next", b"TEST:OK ZENER:Back",
                          b"TEST:Recal ZENER:Back", b"Reset all settings?",
                          b"TEST:Yes ZENER:No", b"Scale:", b"T21:", b"T20:",
-                         b"T10:", b"1x", b"2x", b"4x", b"30s", b"60s", b"120s",
+                         b"T10:", b"30s", b"60s", b"120s", b"300s",
                          b"Off", b"On", b"Built:"):
                 self.assertIn(item, raw)
             for item in (b"IR Info", b"Protocol:", b"Bits:", b"Frames:", b"Errors:",
@@ -131,7 +132,7 @@ class CFirmwareBuildTests(unittest.TestCase):
                          b"Thresh:", b"Total:", b"Pos:",
                          b"Humidity:", b"Temp:", b"Detecting pinout...",
                          b"No response", b"Checksum err", b"TEST: Recheck",
-                         b"Sensors", b"Potentiometer", b"DHT Info", b"Pot Info",
+                         b"Modules", b"Potentiometer", b"DHT Info", b"Pot Info",
                          b"ZENER:Back", b"TEST:Hold ZENER:Info",
                          b"TEST:Open ZENER:Next", b"Track:", b"Span:",
                          b"Mis:", b"Turn wiper", b"WIPER",
@@ -196,12 +197,15 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn('[STR_DHT_DETECTING] = "Detecting pinout...",', lang)
         self.assertIn('[STR_TEST_DHT] = "DHT",', lang)
         self.assertIn('[STR_DHT_RECHECK_HINT] = "TEST: Recheck",', lang)
-        self.assertIn('[STR_MENU_SENSORS] = "Sensors",', lang)
+        self.assertIn('[STR_MENU_MODULES] = "Modules",', lang)
+        self.assertIn('[STR_AUTO_300S] = "300s",', lang)
         self.assertIn('[STR_HOLD_INFO_HINT] = "TEST:Hold ZENER:Info",', lang)
         self.assertIn('[STR_CAPACITANCE] = "Capacitor",', lang)
         self.assertIn('[STR_RESISTANCE] = "Resistor",', lang)
         self.assertIn('[STR_POT_TURN] = "Turn wiper",', lang)
         self.assertIn('[STR_POT_WIPER] = "WIPER",', lang)
+        self.assertNotIn("STR_AVG_", lang)
+        self.assertNotIn("STR_MENU_AVERAGING", lang)
         self.assertNotIn('[STR_DHT_PINOUT]', lang)
         self.assertNotIn('[STR_DHT_WAIT]', lang)
         self.assertIn("format_iso_date", menu)
@@ -229,19 +233,23 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("decoded.repeat == 0U && settings_const()->buzzer_on != 0U", main)
         self.assertIn("g_menu_switch_state = input_ir_switch_high() ? 1U : 0U;", main)
         self.assertIn("(input_ir_switch_high() ? 1U : 0U) != g_menu_switch_state", main)
-        self.assertIn("bool suspend_auto_off = input_ir_switch_high() || manual_mode_active();", main)
-        # Settings payload (8 bytes) with legacy v1 deserializer kept in settings.c.
+        self.assertNotIn("suspend_auto_off", main)
+        # Settings payload (8 bytes) with compact v3 layout.
         self.assertIn("SETTINGS_PAYLOAD_SIZE 8U", header("settings.h").read_text())
-        self.assertIn("settings_deserialize_v1", settings)
+        self.assertNotIn("settings_deserialize_v1", settings)
+        self.assertIn("OPENLCR_ZENER_SAMPLES", main)
         self.assertIn("STORAGE_RECORD_MAGIC", header("storage.h").read_text())
-        self.assertIn("RECORD_VERSION 2UL", storage)
+        self.assertIn("RECORD_VERSION 3UL", storage)
         self.assertIn("RECORD_SIZE 48UL", storage)
         self.assertIn("RECORD_PAYLOAD_LEN 32UL", storage)
         self.assertNotIn("settings_step_test_mode", settings)
         self.assertNotIn("g_settings.test_mode", settings)
         self.assertNotIn("test_mode", settings)
         self.assertNotIn("SETTINGS_TEST", settings + header("settings.h").read_text())
+        self.assertNotIn("averaging", settings + header("settings.h").read_text())
         self.assertIn("settings_step_continuity", settings)
+        self.assertIn("OPENLCR_ZENER_SAMPLES", header("config.h").read_text())
+        self.assertIn("OPENLCR_MANUAL_AVG_CYCLES", header("config.h").read_text())
         self.assertIn("settings_continuity_ohms", settings)
 
     def test_v29_manual_dht_and_menu_controls(self):
@@ -258,7 +266,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         storage = src("storage.c").read_text()
         manual = src("manual.c").read_text()
         dht = src("dht.c").read_text()
-        for item in ("STR_MENU_SENSORS", "STR_MENU_TEST_MODE", "STR_MENU_AVERAGING", "STR_MENU_CONT_THRESH",
+        for item in ("STR_MENU_MODULES", "STR_MENU_TEST_MODE", "STR_MENU_CONT_THRESH",
                      "STR_MENU_BUZZER", "STR_MENU_AUTO_OFF", "STR_MENU_CALIBRATION",
                      "STR_MENU_DIAGNOSTICS", "STR_MENU_DEFAULTS", "STR_MENU_ABOUT",
                      "STR_CAL_HINT", "STR_CONFIRM_RESET",
@@ -271,13 +279,13 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertNotIn("draw_placeholder", menu)
         self.assertIn("STR_OPEN_HINT", menu)
         self.assertNotIn("STR_ON", menu)
-        for fn in ("settings_step_averaging", "settings_toggle_buzzer",
+        for fn in ("settings_toggle_buzzer",
                    "settings_step_auto_off", "settings_step_continuity",
                    "settings_reset_defaults", "storage_save_all",
                    "MENU_RESULT_RECALIBRATE", "MENU_RESULT_OPEN",
                    "menu_open_mode", "draw_page_rows", "format_iso_date",
                    "menu_tick_5ms", "g_nav_repeat", "draw_battery_icon",
-                   "SCREEN_SENSORS", "SCREEN_TEST_MODE", "draw_choice_detail",
+                   "SCREEN_MODULES", "SCREEN_TEST_MODE", "draw_choice_detail",
                    "draw_choice_rows"):
             self.assertIn(fn, menu + menu_h)
         # Manual functions: transient open/stop, hold, averaging, relay, DHT.
@@ -385,7 +393,8 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("probe_configure_input_pullup", probe_c + probe_h)
         self.assertIn("probe_configure_input_float", probe_c + probe_h)
         self.assertIn("pin_set_pupd", probe_c)
-        self.assertIn("settings_averaging_factor", manual)
+        self.assertIn("OPENLCR_MANUAL_AVG_CYCLES", manual)
+        self.assertNotIn("settings_averaging_factor", manual)
         self.assertIn("settings_continuity_ohms", manual)
         self.assertIn("lcr_buzzer_hold", manual)
         self.assertIn("continuity_code", settings)
@@ -470,7 +479,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("residual", measure.lower())
         self.assertIn("product > 0xffffUL", extra)
         # v29: fast per-pair manual measurement eliminates full-scan hangs;
-        # stock-style backdrops/partial values; Pot/DHT info pages; Sensors page;
+        # stock-style backdrops/partial values; Pot/DHT info pages; Modules page;
         # strong-pull-up DHT11 fallback; -Oz selective build; terminology titles.
         self.assertIn("measure_manual_resistance", measure)
         self.assertNotIn("measure_component_scan();", manual)

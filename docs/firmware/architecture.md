@@ -26,7 +26,7 @@ that `.data` is empty because the raw binary has no separate RAM load segment.
 | `include/board/`, `src/board/` | N32G032 register map/board clocks, power, inputs, ADC, probe, timing and ST7735 LCD. |
 | `include/measure/`, `src/measure/` | Stock-order measurement/classification, calibration, inductance tables, manual modes and DHT11/DHT22. |
 | `include/storage/`, `src/storage/` | Settings validation/migration and final-page flash persistence. |
-| `include/ui/`, `src/ui/` | i18n string tables/UTF-8 helpers, UI assets/fonts, renderers and Tools/Sensors menu. |
+| `include/ui/`, `src/ui/` | i18n string tables/UTF-8 helpers, UI assets/fonts, renderers and Tools/Modules menu. |
 | `include/ir/`, `src/ir/` | PC14 IR switch, IR capture, multi-protocol decode, NEC decoder and IR Info screens. |
 | `include/system/`, `src/system/` | Vector table/reset startup, freestanding ABI helpers and integer math. |
 | `src/main.c` | Boot sequence, calibration gate, 5 ms tick loop, battery/auto-off, state machine and routing. |
@@ -45,9 +45,9 @@ recursively sorted by basename to keep link order deterministic. See
    runs (PB3 bracketed, validation with defaults fallback).
 3. The main loop runs on a 5 ms TIM6 tick with 20 ms debounced inputs,
    battery supervision (5 s low-battery countdown), configurable auto-off
-   (suspended in IR mode and while a manual function is active) and a state
-   machine for idle, measurement, Zener measurement and dispatch.
-4. Manual modes and the Tools/Sensors menu are serviced cooperatively so TEST
+   (30s / 60s / 120s / 300s / Off, applied in every mode) and a state machine
+   for idle, measurement, Zener measurement and dispatch.
+4. Manual modes and the Tools/Modules menu are serviced cooperatively so TEST
    and MODE remain responsive; long operations poll for cancellation where
    safe.
 
@@ -56,13 +56,13 @@ recursively sorted by basename to keep link order deterministic. See
 The final page `0x0800FE00` is erased as a unit and one 48-byte record is
 rewritten and verified:
 
-- **Header** at `0x00`: magic `0x4F4C4350`, version `2`, payload length `32`.
+- **Header** at `0x00`: magic `0x4F4C4350`, version `3`, payload length `32`.
 - **Calibration** at `0x0C`: 16-byte payload (ADC scale at `+12` and three
   timed-path bytes). Validation rejects implausible values and restores
   defaults.
 - **Settings** at `0x1C`: 8-byte payload `{buzzer_on, auto_off_code,
-  averaging_code, continuity_code, 0, 0, 0, 0}`. Manual functions are transient
-  and not stored.
+  continuity_code, 0, 0, 0, 0, 0}`. Manual functions are transient and not
+  stored.
 - **Reserved** at `0x24`: eight zero bytes.
 - **CRC-32** at `0x2C`: computed over the first 44 bytes.
 
@@ -75,7 +75,7 @@ each reflash and calibration runs once on first boot.
 - In component mode (PC14 low), short MODE toggles Zener mode; in IR mode
   (PC14 high), short MODE cycles IR screens and Zener is never enabled.
 - Long MODE in idle opens Tools. In menus, TEST short = OK/edit, ZENER short =
-  next/back, long ZENER = repeat next, long TEST = leave menu. Sensors and
+  next/back, long ZENER = repeat next, long TEST = leave menu. Modules and
   Test mode open transient manual functions directly; leaving Tools returns to
   normal Auto measurement without any persisted On/Off state.
 - Result titles use component nouns (`Capacitor`, `Resistor`, `Dual
@@ -85,7 +85,8 @@ each reflash and calibration runs once on first boot.
 
 `firmware/c/include/config.h` centralizes `OPENLCR_VERSION`,
 `OPENLCR_BUILD_DATE`, `OPENLCR_LANG` (one language per image), feature
-switches (`SERIAL_DIAG`, `CAL_REPORT`, `TEST_BEEP`, `MENU`) and defaults.
+switches (`SERIAL_DIAG`, `TEST_BEEP`, `MENU`), measurement compile-time
+parameters (`OPENLCR_ZENER_SAMPLES`, `OPENLCR_MANUAL_AVG_CYCLES`) and defaults.
 Translations live in data-only files under `firmware/c/lang/`; visible strings
 use `text_id_t` IDs and `LCR_TR(id)`.
 
