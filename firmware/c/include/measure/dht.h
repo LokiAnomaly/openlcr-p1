@@ -34,11 +34,10 @@ typedef struct {
 bool dht_pinout_candidate(uint8_t index, dht_pinout_t *out);
 
 /* Power the sensor according to pinout (distinct roles 0..2), release DATA
- * with the role's sense input pulled up, and select it for dht_read(). */
+ * with the role's sense input floating and drive pins pulled up, and select it
+ * for dht_read(). */
 bool dht_power_on(const dht_pinout_t *pinout);
 void dht_power_off(void);
-/* strong_pullup=true also enables the internal pull-up on the DATA sense pin
- * (fallback for modules lacking an external pull-up); false leaves sense floating. */
-bool dht_read(uint8_t out[5], dht_status_t *status, bool strong_pullup);
+bool dht_read(uint8_t out[5], dht_status_t *status);
 
 #endif /* OPENLCR_C_DHT_H */

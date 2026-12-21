@@ -28,7 +28,6 @@ static uint8_t g_vdd_role;
 static uint8_t g_data_role;
 static uint8_t g_gnd_role;
 static uint8_t g_active;
-static uint16_t g_bit_widths[40];
 
 static bool data_high(void)
 {
@@ -117,7 +116,7 @@ void dht_power_off(void)
     g_active = 0U;
 }
 
-bool dht_read(uint8_t out[5], dht_status_t *status, bool strong_pullup)
+bool dht_read(uint8_t out[5], dht_status_t *status)
 {
     if (out == 0 || status == 0) {
         return false;
@@ -138,11 +137,7 @@ bool dht_read(uint8_t out[5], dht_status_t *status, bool strong_pullup)
     probe_drive(kProbeDriveB[g_data_role], false);
     probe_drive(kProbeSense[g_data_role], false);
     lcr_delay_ms(20U); /* DHT11 requires >=18 ms; DHT22 accepts this */
-    if (strong_pullup) {
-        probe_configure_input_pullup(kProbeSense[g_data_role]);
-    } else {
-        probe_configure_input_float(kProbeSense[g_data_role]);
-    }
+    probe_configure_input_float(kProbeSense[g_data_role]);
     probe_configure_input_pullup(kProbeDriveA[g_data_role]);
     probe_configure_input_pullup(kProbeDriveB[g_data_role]);
     dht_timer_start();
@@ -157,6 +152,9 @@ bool dht_read(uint8_t out[5], dht_status_t *status, bool strong_pullup)
         return false;
     }
 
+    /* DHT bit high pulses are ~26-28 us (0) or ~70 us (1); classify at the
+     * nominal ~60 us boundary (360 ticks at 6 MHz). */
+    uint8_t bytes[5] = {0U, 0U, 0U, 0U, 0U};
     for (uint32_t i = 0U; i < 40U; ++i) {
         if (!wait_while(false, 200U)) {  /* wait until start of high pulse */
             return false;
@@ -165,33 +163,9 @@ bool dht_read(uint8_t out[5], dht_status_t *status, bool strong_pullup)
         if (!wait_while(true, 200U)) {   /* wait until end of high pulse */
             return false;
         }
-        uint32_t width = dht_elapsed(t0);
-        g_bit_widths[i] = (uint16_t)((width > 0xffffUL) ? 0xffffU : width);
-    }
-    /* Adaptive threshold: DHT bit high pulses are short (~26-28 us) or long
-     * (~70 us); slower clocks/3.3 V DHT11s can stretch both.  Split between
-     * observed min/max when both bit classes are present, else classify by the
-     * nominal ~60 us boundary. */
-    uint16_t min_w = 0xffffU;
-    uint16_t max_w = 0U;
-    for (uint32_t i = 0U; i < 40U; ++i) {
-        uint16_t w = g_bit_widths[i];
-        if (w < min_w) {
-            min_w = w;
+        if (dht_elapsed(t0) > 360UL) {
+            bytes[i / 8U] |= (uint8_t)(1U << (7U - (i % 8U)));
         }
-        if (w > max_w) {
-            max_w = w;
-        }
-    }
-    bool spread = (uint32_t)max_w > (uint32_t)min_w + 90UL
-               && (uint32_t)max_w * 3UL > (uint32_t)min_w * 4UL;
-    uint16_t threshold = spread
-        ? (uint16_t)(((uint32_t)min_w + (uint32_t)max_w) / 2UL)
-        : 360U; /* ~60 us at 6 MHz */
-    uint8_t bytes[5] = {0U, 0U, 0U, 0U, 0U};
-    for (uint32_t i = 0U; i < 40U; ++i) {
-        uint8_t bit = (g_bit_widths[i] > threshold) ? 1U : 0U;
-        bytes[i / 8U] = (uint8_t)((bytes[i / 8U] << 1) | bit);
     }
 
     for (uint32_t i = 0U; i < 5U; ++i) {

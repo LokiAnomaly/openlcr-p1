@@ -16,9 +16,9 @@
  * fault episodes, and keeps span/mismatch/faults on the ZENER info page.
  *
  * DHT11/DHT22 mode probes all six pinout permutations (cached mapping first),
- * auto-detects DHT11 vs DHT22, retries each candidate once with a stronger
- * sense pull-up, shows a realistic sensor/pinout graphic and value-only
- * partial refresh, and exposes a ZENER-toggled info page with type/pinout/raw
+ * auto-detects DHT11 vs DHT22, shows a realistic sensor/pinout graphic and
+ * value-only partial refresh, and exposes a ZENER-toggled info page with
+ * type/pinout/raw
  * bytes/checksum/frame/error/last-status diagnostics.  Caveats: wrong
  * candidates briefly bias the sensor through the frontend resistors and pin
  * current/voltage is unverified; an external 4.7k-10k DATA pull-up is
@@ -51,7 +51,6 @@
 #define POT_SCAN_PERIOD_TICKS 2U  /* 10 ms between completed pot updates */
 #define DHT_SETTLE_TICKS  200U /* 1 s settle per pinout candidate */
 #define DHT_OFF_TICKS      10U /* 50 ms power-off between candidates */
-#define DHT_RETRY_TICKS    20U /* 100 ms stronger-pull-up retry on candidate */
 #define DHT11_PERIOD_TICKS 200U/* 1 s between DHT11 reads */
 #define DHT22_PERIOD_TICKS 400U/* 2 s between DHT22 reads */
 #define DHT_DETECTING_STATUS 3U
@@ -140,9 +139,6 @@ static dht_pinout_t g_dht_last_pinout;
 static uint8_t g_dht_last_valid;
 static uint8_t g_dht_detected;
 static uint8_t g_dht_detect_step;
-static uint8_t g_dht_candidate_tries;
-static uint8_t g_dht_try_strong;
-static uint8_t g_dht_lock_strong;
 static uint8_t g_dht_off_pending;
 static uint8_t g_dht_finished;
 static uint8_t g_dht_raw[5];
@@ -370,8 +366,6 @@ static void dht_power_candidate(uint32_t now)
     }
     g_dht_pinout = map;
     g_dht_powered = 1U;
-    g_dht_candidate_tries = 0U;
-    g_dht_try_strong = 0U;
     g_next_tick = now + DHT_SETTLE_TICKS;
 }
 
@@ -386,7 +380,6 @@ static void dht_begin_detection(uint32_t now)
     g_dht_detect_step = 0U;
     g_dht_off_pending = 0U;
     g_dht_finished = 0U;
-    g_dht_try_strong = 0U;
     g_dht_status = DHT_DETECTING_STATUS;
     dht_power_candidate(now);
 }
@@ -415,6 +408,31 @@ static void dht_save_raw(const uint8_t bytes[5], bool checksum_ok)
     }
     g_dht_have_raw = 1U;
     g_dht_checksum_ok = checksum_ok ? 1U : 0U;
+}
+
+static void dht_record_result(const uint8_t bytes[5], dht_status_t st)
+{
+    if (st == DHT_OK) {
+        dht_save_raw(bytes, true);
+        if (dht_update_values(bytes)) {
+            g_dht_status = 0U;
+            g_dht_last_status = 0U;
+            ++g_dht_frames;
+        } else {
+            g_dht_status = 2U;
+            g_dht_last_status = 3U;
+            ++g_dht_errors;
+        }
+    } else if (st == DHT_CHECKSUM) {
+        dht_save_raw(bytes, false);
+        g_dht_status = 2U;
+        g_dht_last_status = 2U;
+        ++g_dht_errors;
+    } else {
+        g_dht_status = 1U;
+        g_dht_last_status = 1U;
+        ++g_dht_errors;
+    }
 }
 
 /* -------------------- Fast manual resistance/Pot -------------------- */
@@ -1219,40 +1237,16 @@ static void service_dht(uint32_t now)
         }
         uint8_t bytes[5];
         dht_status_t st = DHT_TIMEOUT;
-        bool ok = dht_read(bytes, &st, g_dht_try_strong != 0U);
+        bool ok = dht_read(bytes, &st);
         if (ok || st == DHT_CHECKSUM) {
             g_dht_last_pinout = g_dht_pinout;
             g_dht_last_valid = 1U;
             g_dht_detected = 1U;
-            g_dht_lock_strong = g_dht_try_strong;
-            dht_save_raw(bytes, ok);
-            if (ok) {
-                if (dht_update_values(bytes)) {
-                    g_dht_status = 0U;
-                    g_dht_last_status = 0U;
-                    ++g_dht_frames;
-                } else {
-                    g_dht_status = 2U;
-                    g_dht_last_status = 3U;
-                    ++g_dht_errors;
-                }
-            } else {
-                g_dht_status = 2U;
-                g_dht_last_status = 2U;
-                ++g_dht_errors;
-            }
+            dht_record_result(bytes, st);
             g_next_tick = board_tick_5ms() + dht_period_ticks();
             refresh_screen();
             return;
         }
-        if (g_dht_candidate_tries == 0U) {
-            g_dht_candidate_tries = 1U;
-            g_dht_try_strong = 1U; /* retry with sense pin pull-up too */
-            g_next_tick = board_tick_5ms() + DHT_RETRY_TICKS;
-            return;
-        }
-        g_dht_candidate_tries = 0U;
-        g_dht_try_strong = 0U;
         dht_power_off();
         g_dht_powered = 0U;
         if (g_dht_detect_step < 255U) {
@@ -1274,28 +1268,8 @@ static void service_dht(uint32_t now)
 
     uint8_t bytes[5];
     dht_status_t st = DHT_TIMEOUT;
-    bool ok = dht_read(bytes, &st, g_dht_lock_strong != 0U);
-    if (ok) {
-        dht_save_raw(bytes, true);
-        if (dht_update_values(bytes)) {
-            g_dht_status = 0U;
-            g_dht_last_status = 0U;
-            ++g_dht_frames;
-        } else {
-            g_dht_status = 2U;
-            g_dht_last_status = 3U;
-            ++g_dht_errors;
-        }
-    } else if (st == DHT_CHECKSUM) {
-        dht_save_raw(bytes, false);
-        g_dht_status = 2U;
-        g_dht_last_status = 2U;
-        ++g_dht_errors;
-    } else {
-        g_dht_status = 1U;
-        g_dht_last_status = 1U;
-        ++g_dht_errors;
-    }
+    (void)dht_read(bytes, &st);
+    dht_record_result(bytes, st);
     g_next_tick = board_tick_5ms() + dht_period_ticks();
     refresh_screen();
 }
@@ -1338,8 +1312,6 @@ static void activate(uint8_t mode, uint32_t now)
     g_dht_have_raw = 0U;
     g_dht_checksum_ok = 0U;
     g_dht_last_status = 4U;
-    g_dht_lock_strong = 0U;
-    g_dht_try_strong = 0U;
     reset_accumulator();
     reset_screen_state();
     lcr_buzzer_hold(false);
