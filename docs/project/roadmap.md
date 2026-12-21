@@ -1,12 +1,12 @@
 # Roadmap
 
-## Current state: OpenLCR v0.13.0
+## Current state: OpenLCR v0.13.1
 
-- **Single standard profile:** 58,340 B raw, reset `0x0800E0E1`, SHA-256
-  `cda59136bf42792465e12210cc65be81e3638e6f94d7742ac998af45c4ee6f4d`
+- **Single standard profile:** 58,188 B raw, reset `0x0800E009`, SHA-256
+  `af46f925aacf59010d9bfd69b61a6bb68c053210b5c4f134052b8012af3a6e98`
   (reproducible with `OPENLCR_BUILD_DATE="Dec 21 2026"`); carrier 59,324 B
-  SHA-256 `6a6d587b792d4bb19f103ef83934ff9525cf4f768971a3e18b77caf74cb0ee63`,
-  116 packets with the final persistence page erased. 540 B remain free
+  SHA-256 `c22c43e77bf1af7ff35f08cbfd64480542516f9f24cdf1058bcfe18c7ac75e0f`,
+  116 packets with the final persistence page erased. 692 B remain free
   below the persistence page; `.bss` is 1,688 B.
 - **Persistence:** calibration and settings share one 48-byte CRC-32 record
   on the final flash page `0x0800FE00–0x08010000`; the application occupies
@@ -22,8 +22,9 @@
   bounded per-pair resistance measurement, locked potentiometer terminal
   mapping with smoothed readings, position bar and WEAR/WIPER/OPEN diagnostics,
   compile-time Zener/manual averaging parameters, consistent auto-off presets,
-  Modules menu page, DHT strong-pull-up retry, IR Info/NEC fixes, value-only
-  LCD updates across result, IR, manual and menu screens, and `-Oz` UI sizing.
+  Modules menu page, consistent menu/IR layout, DHT strong-pull-up retry,
+  IR Info/NEC fixes, value-only LCD updates across result, IR, manual and
+  menu screens, and `-Oz` UI sizing.
 
 ## Deferred standalone features
 
