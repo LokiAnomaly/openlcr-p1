@@ -626,9 +626,10 @@ int main(void)
         inputs_tick_5ms();
 
         /* Auto-power-off idle tick accounting (runtime setting; 0 = off).
-         * In IR mode the tester waits indefinitely for a remote frame, so
-         * idle auto-off is suspended (unless the Tools menu is open). */
-        bool suspend_auto_off = input_ir_switch_high();
+         * Suspend while IR or a manual function is active so probing,
+         * observation and turning a potentiometer do not time out; the Tools
+         * menu keeps the configured timeout. */
+        bool suspend_auto_off = input_ir_switch_high() || manual_mode_active();
 #if OPENLCR_FEATURE_MENU
         if (g_menu_active != 0U) {
             suspend_auto_off = false;

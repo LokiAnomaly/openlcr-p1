@@ -139,7 +139,8 @@ To add a language:
   logo + centered `OpenLCR v0.12.0`), then open-socket calibration if no valid
   record.
 - **Main loop:** TIM6-paced 5 ms ticks, 20 ms debounced button events, battery
-  supervision (5 s low-battery countdown), configurable auto-off, state machine
+  supervision (5 s low-battery countdown), configurable auto-off (suspended
+  in IR and while a manual function is active), state machine
   `IDLE / BUSY_CHECK / MEASURE / ZENER_MEASURE / DISPATCH` plus the Tools menu
   and active manual mode service.
 - **Inputs:** PC13 TEST, PF7 MODE/ZENER, PC14 transistor/IR switch. In
@@ -176,18 +177,21 @@ To add a language:
   Backdrops use stock-style green diagrams + colored numbered pads and partial
   value updates. Continuity displays resistance/threshold/`CONTINUITY`/`OPEN`
   and sounds a continuous tone in range with Buzzer on.
-  Potentiometer detects the wiper/end mapping from all three pair resistances
-  only while the wiper is clearly inside the track, then locks that mapping
+  Potentiometer detects the wiper/end mapping from fresh raw pair readings
+  only while the wiper is clearly inside the track, requiring five
+  consecutive consistent cycles before locking; the mapping then stays fixed
   for the rest of the function so pads and roles never flip near endpoints.
   Per-pair readings use light smoothing; brief misses are held, endpoint leg
   dropouts clamp to 0/100%, and lost wiper or total path reports `WIPER` or
-  `OPEN`. Leg-sum mismatch above 20% (debounced) reports `WEAR`; fault
-  episodes are counted. The main screen draws a fixed schematic, a live
-  incremental position bar, total resistance, wiper pin + position and the
-  colored track status; `Pot Info` (short ZENER) adds L/R legs, sweep span,
-  mismatch % and fault count. Linear/log taper auto-recognition remains
-  deferred (needs mechanical angle/controlled rotation reference). TEST short
-  toggles Hold/Resume; Hold releases PB3/front-end and DHT power.
+  `OPEN`. Leg-sum mismatch above 20% is scored only after readings settle for
+  several cycles (`WEAR`); sustained fault episodes are counted. The main
+  screen draws a fixed schematic, a live incremental position bar, total
+  resistance, wiper pin + position and colored track status; `Pot Info`
+  (short ZENER) adds L/R legs, sweep span, mismatch % and fault count. LCD
+  rows refresh at a limited rate and only changed fields repaint. Linear/log
+  taper auto-recognition remains deferred (needs mechanical angle/controlled
+  rotation reference). TEST short toggles Hold/Resume; Hold releases
+  PB3/front-end and DHT power.
   Averaging 1x/2x/4x averages Continuity/Live R measurement blocks;
   potentiometer uses its own fixed smoothing for responsive tracking, and auto
   component scan stays single-pass.
