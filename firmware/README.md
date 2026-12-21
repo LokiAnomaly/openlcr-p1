@@ -175,14 +175,22 @@ To add a language:
   short settling, no full-scan timing) so buttons remain responsive.
   Backdrops use stock-style green diagrams + colored numbered pads and partial
   value updates. Continuity displays resistance/threshold/`CONTINUITY`/`OPEN`
-  and sounds a continuous tone in range with Buzzer on. Potentiometer reports
-  total, wiper pin, L/R legs and position % in real time, tracks OK/WEAR
-  (leg-sum vs total mismatch >20%) or OPEN, fault count and min/max span;
-  short ZENER toggles a `Pot Info` page. Linear/log taper auto-recognition
-  remains deferred (needs mechanical angle/controlled rotation reference).
-  TEST short toggles Hold/Resume; Hold releases PB3/front-end and DHT power.
-  Averaging 1x/2x/4x averages resistance measurement blocks; auto component
-  scan stays single-pass.
+  and sounds a continuous tone in range with Buzzer on.
+  Potentiometer detects the wiper/end mapping from all three pair resistances
+  only while the wiper is clearly inside the track, then locks that mapping
+  for the rest of the function so pads and roles never flip near endpoints.
+  Per-pair readings use light smoothing; brief misses are held, endpoint leg
+  dropouts clamp to 0/100%, and lost wiper or total path reports `WIPER` or
+  `OPEN`. Leg-sum mismatch above 20% (debounced) reports `WEAR`; fault
+  episodes are counted. The main screen draws a fixed schematic, a live
+  incremental position bar, total resistance, wiper pin + position and the
+  colored track status; `Pot Info` (short ZENER) adds L/R legs, sweep span,
+  mismatch % and fault count. Linear/log taper auto-recognition remains
+  deferred (needs mechanical angle/controlled rotation reference). TEST short
+  toggles Hold/Resume; Hold releases PB3/front-end and DHT power.
+  Averaging 1x/2x/4x averages Continuity/Live R measurement blocks;
+  potentiometer uses its own fixed smoothing for responsive tracking, and auto
+  component scan stays single-pass.
 - **Experimental DHT11/DHT22:** Tools → Sensors hosts the single `DHT`
   function. Entering or
   resuming DHT probes the six 3-pin VDD/DATA/GND permutations in order

@@ -166,6 +166,10 @@ typedef enum {
     STR_POT_TRACK_LABEL,     /* Track: */
     STR_POT_SPAN_LABEL,      /* Span: */
     STR_POT_WEAR,            /* WEAR */
+    STR_POT_WIPER,           /* WIPER */
+    STR_POT_TURN,            /* Turn wiper */
+    STR_POT_ERR,             /* Err: */
+    STR_POT_MIS,             /* Mis: */
     STR_STATUS_OK,           /* OK */
     STR_STATUS_ERR,          /* ERR */
     STR_DHT_INFO_TITLE,      /* DHT Info */

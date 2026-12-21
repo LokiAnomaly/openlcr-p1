@@ -31,7 +31,7 @@ void ui_draw_dht_background(uint8_t type, uint8_t detected,
                              uint8_t vdd, uint8_t data, uint8_t gnd);
 void ui_draw_resistance_backdrop(uint8_t mode, uint8_t valid,
                                  uint8_t role_a, uint8_t role_b);
-void ui_draw_pot_backdrop(uint8_t valid, uint8_t wiper,
+void ui_draw_pot_backdrop(uint8_t mapped, uint8_t wiper,
                           uint8_t end_a, uint8_t end_b);
 void ui_draw_manual_info_backdrop(const char *title, const char *hint);
 void ui_reset_ir_result_screen(void);

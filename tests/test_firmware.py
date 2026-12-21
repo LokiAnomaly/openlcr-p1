@@ -134,6 +134,7 @@ class CFirmwareBuildTests(unittest.TestCase):
                          b"Sensors", b"Potentiometer", b"DHT Info", b"Pot Info",
                          b"ZENER:Back", b"TEST:Hold ZENER:Info",
                          b"TEST:Open ZENER:Next", b"Track:", b"Span:",
+                         b"Mis:", b"Turn wiper", b"WIPER",
                          b"Frames/Err:", b"Capacitor", b"Resistor"):
                 self.assertIn(item, raw)
             self.assertIn(b"OHM", raw)
@@ -199,6 +200,8 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn('[STR_HOLD_INFO_HINT] = "TEST:Hold ZENER:Info",', lang)
         self.assertIn('[STR_CAPACITANCE] = "Capacitor",', lang)
         self.assertIn('[STR_RESISTANCE] = "Resistor",', lang)
+        self.assertIn('[STR_POT_TURN] = "Turn wiper",', lang)
+        self.assertIn('[STR_POT_WIPER] = "WIPER",', lang)
         self.assertNotIn('[STR_DHT_PINOUT]', lang)
         self.assertNotIn('[STR_DHT_WAIT]', lang)
         self.assertIn("format_iso_date", menu)
@@ -481,6 +484,15 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("g_pot_track_status", manual)
         self.assertIn("g_pot_min_pos", manual)
         self.assertIn("STR_POT_WEAR", manual)
+        for fn in ("pot_reset_state", "pot_lock_mapping", "pot_process_cycle",
+                   "pot_info_screen_update", "pot_percent"):
+            self.assertIn(fn, manual)
+        self.assertIn("POT_MISS_LIMIT", manual)
+        self.assertIn("POT_BAR_X", manual)
+        self.assertIn("STR_POT_WIPER", manual)
+        self.assertIn("STR_POT_TURN", manual)
+        self.assertIn("STR_POT_MIS", manual)
+        self.assertIn("g_pot_bar_width", manual)
         self.assertIn("g_dht_try_strong", manual)
         self.assertIn("g_dht_lock_strong", manual)
         self.assertIn("g_dht_raw[5]", manual)

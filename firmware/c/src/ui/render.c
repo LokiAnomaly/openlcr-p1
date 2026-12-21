@@ -1667,30 +1667,39 @@ void ui_draw_resistance_backdrop(uint8_t mode, uint8_t valid,
     }
 }
 
-void ui_draw_pot_backdrop(uint8_t valid, uint8_t wiper,
+void ui_draw_pot_backdrop(uint8_t mapped, uint8_t wiper,
                           uint8_t end_a, uint8_t end_b)
 {
     clear_screen();
     title_centered(4U, LCR_TR(STR_POT_TITLE));
     lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
-    /* Green resistor track x32..96 y22..32. */
-    line_color(32, 22, 96, 22, DIAGRAM_GREEN);
-    line_color(32, 32, 96, 32, DIAGRAM_GREEN);
-    line_color(32, 22, 32, 32, DIAGRAM_GREEN);
-    line_color(96, 22, 96, 32, DIAGRAM_GREEN);
-    if (valid == 0U || wiper > 2U || end_a > 2U || end_b > 2U) {
-        return;
-    }
+    /* Rounded resistor track with a dark core. */
+    fill_rounded_rect(30U, 22U, 98U, 34U, 3U, DIAGRAM_GREEN);
+    fill_rounded_rect(32U, 24U, 96U, 32U, 2U, BG_BLACK);
     /* Gray end leads and wiper contact arrow. */
-    line_color(32, 27, 16, 27, DIAGRAM_GRAY);
-    line_color(16, 27, 16, 38, DIAGRAM_GRAY);
-    line_color(96, 27, 112, 27, DIAGRAM_GRAY);
-    line_color(112, 27, 112, 38, DIAGRAM_GRAY);
+    line_color(32, 28, 15, 28, DIAGRAM_GRAY);
+    line_color(15, 28, 15, 38, DIAGRAM_GRAY);
+    line_color(96, 28, 113, 28, DIAGRAM_GRAY);
+    line_color(113, 28, 113, 38, DIAGRAM_GRAY);
     line_color(64, 32, 64, 38, DIAGRAM_GRAY);
     fill_triangle(59, 35, 69, 35, 64, 28, DIAGRAM_GREEN);
-    draw_pin_pad(6U, 38U, PAD_LEFT_RED, end_a);
-    draw_pin_pad(57U, 38U, PAD_MID_BLUE, wiper);
-    draw_pin_pad(108U, 38U, PAD_RIGHT_AMB, end_b);
+    if (mapped != 0U && wiper <= 2U && end_a <= 2U && end_b <= 2U
+        && wiper != end_a && wiper != end_b && end_a != end_b) {
+        draw_pin_pad(6U, 38U, PAD_LEFT_RED, end_a);
+        draw_pin_pad(57U, 38U, PAD_MID_BLUE, wiper);
+        draw_pin_pad(108U, 38U, PAD_RIGHT_AMB, end_b);
+    } else {
+        static const uint8_t kPadX[3] = {6U, 57U, 108U};
+        for (uint8_t i = 0U; i < 3U; ++i) {
+            fill_rounded_rect(kPadX[i], 38U, (uint8_t)(kPadX[i] + 14U),
+                              52U, 1U, DIAGRAM_GRAY);
+            lcr_lcd_draw_text12((uint8_t)(kPadX[i] + 4U), 39U, "?",
+                                FG_WHITE, DIAGRAM_GRAY);
+        }
+    }
+    /* Empty position bar; manual.c fills the inner region incrementally. */
+    lcr_lcd_fill_rect(10U, 54U, 108U, 12U, DIAGRAM_GRAY);
+    lcr_lcd_fill_rect(11U, 55U, 106U, 10U, BG_BLACK);
 }
 
 void ui_draw_manual_info_backdrop(const char *title, const char *hint)
