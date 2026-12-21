@@ -1326,15 +1326,18 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
         return false;
     }
     configure_probe_roles(r0, r1, r2);
+    g_measure.sample_count = 50U;
     /* Brief discharge of all drive paths, then release to analog. */
     probe_drive(0x0800U, false);
-    lcr_delay_ms(1U);
+    lcr_delay_ms(2U);
     probe_configure(0x1000U);
     if (measure_cancel_poll()) {
         return false;
     }
 
-    /* Phase 1 preconditioning: driveA_r0 high, sense_r1 low. */
+    /* Phase 1 preconditioning: driveA_r0 high, sense_r1 low.  Use the
+     * stock settling/sampling selectors so manual readings match the
+     * automatic resistance path instead of sampling an unsettled divider. */
     pin_drive(4, true);
     pin_drive(14, false);
     uint16_t prev = 0U;
@@ -1346,8 +1349,8 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
             probe_configure(0x1000U);
             return false;
         }
-        first = probe_sample_adc_fast(PROBE_PIN(14), 16U);
-        second = probe_sample_adc_fast(PROBE_PIN(16), 16U);
+        first = sample_probe_adc(PROBE_PIN(14), 5U);
+        second = sample_probe_adc(PROBE_PIN(16), 0U);
         int16_t diff = (int16_t)(second - prev);
         if (diff < 0 || diff < 3) {
             break;
@@ -1357,7 +1360,6 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
         if (count1 >= 30U) {
             break;
         }
-        lcr_delay_us(100U);
     }
     if (count1 == 30U) {
         probe_configure(0x1000U);
@@ -1368,7 +1370,7 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
     probe_configure(0x0800U);
     pin_drive(10, false);
     pin_drive(14, false);
-    if (probe_sample_adc_fast(PROBE_PIN(16), 16U) > 55U) {
+    if (sample_probe_adc(PROBE_PIN(16), 10U) > 55U) {
         probe_configure(0x1000U);
         return false;
     }
@@ -1376,8 +1378,7 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
     probe_configure(0x1000U);
     pin_drive(10, true);
     pin_drive(14, false);
-    lcr_delay_ms(1U);
-    uint16_t A = probe_sample_adc_fast(PROBE_PIN(16), 16U);
+    uint16_t A = sample_probe_adc(PROBE_PIN(16), 25U);
     if (measure_cancel_poll()) {
         probe_configure(0x1000U);
         return false;
@@ -1395,8 +1396,8 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
             probe_configure(0x1000U);
             return false;
         }
-        p = probe_sample_adc_fast(PROBE_PIN(16), 16U);
-        q = probe_sample_adc_fast(PROBE_PIN(14), 16U);
+        p = sample_probe_adc(PROBE_PIN(16), 5U);
+        q = sample_probe_adc(PROBE_PIN(14), 0U);
         int16_t diff = (int16_t)(q - prev2);
         if (diff < 0 || diff < 3) {
             break;
@@ -1406,7 +1407,6 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
         if (count2 >= 30U) {
             break;
         }
-        lcr_delay_us(100U);
     }
     if (count2 == 30U) {
         probe_configure(0x1000U);
@@ -1417,8 +1417,7 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
     probe_configure(0x1000U);
     pin_drive(16, true);
     pin_drive(8, false);
-    lcr_delay_ms(1U);
-    uint16_t B = probe_sample_adc_fast(PROBE_PIN(14), 16U);
+    uint16_t B = sample_probe_adc(PROBE_PIN(14), 25U);
     if (measure_cancel_poll()) {
         probe_configure(0x1000U);
         return false;

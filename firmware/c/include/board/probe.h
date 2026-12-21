@@ -50,8 +50,6 @@ void probe_configure_input_float(uint16_t code);
 void probe_drive(uint16_t code, bool high);
 void drive_probe_and_settle(uint16_t code, uint32_t delay_ms);
 uint16_t sample_probe_adc(uint16_t code, uint8_t delay_selector);
-/* Fast scaled ADC average for live/manual use (no legacy 5 ms delay). */
-uint16_t probe_sample_adc_fast(uint16_t code, uint8_t count);
 void discharge_and_check_probes(void);
 
 #endif /* OPENLCR_C_PROBE_H */

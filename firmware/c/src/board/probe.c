@@ -259,21 +259,6 @@ uint16_t sample_probe_adc(uint16_t code, uint8_t delay_selector)
     return (uint16_t)((product >> 12) & 0xffffUL);
 }
 
-uint16_t probe_sample_adc_fast(uint16_t code, uint8_t count)
-{
-    uint8_t channel;
-    if (code == 2U) {
-        channel = 1U;
-    } else if (code == 8U) {
-        channel = 3U;
-    } else if (code == 64U) {
-        channel = 6U;
-    } else {
-        return 0U;
-    }
-    return adc_average_scaled(channel, 13U, (count == 0U) ? 1U : count);
-}
-
 /* Discharge the probes and detect an externally powered component/battery.
  * Ported from stock 0x08002D4C. When the three sense nodes stay above the
  * low threshold for the full 500-sample window, a battery/external-voltage

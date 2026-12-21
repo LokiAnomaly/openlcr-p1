@@ -47,7 +47,7 @@
 #define MANUAL_ACCENT 0x07e0U
 
 #define SCAN_PERIOD_TICKS 40U  /* 200 ms between completed resistance updates */
-#define POT_SCAN_PERIOD_TICKS 20U /* 100 ms between completed pot updates */
+#define POT_SCAN_PERIOD_TICKS 2U  /* 10 ms between completed pot updates */
 #define DHT_SETTLE_TICKS  200U /* 1 s settle per pinout candidate */
 #define DHT_OFF_TICKS      10U /* 50 ms power-off between candidates */
 #define DHT_RETRY_TICKS    20U /* 100 ms stronger-pull-up retry on candidate */
@@ -58,7 +58,7 @@
 #define POT_MISS_LIMIT 3U
 #define POT_LOCK_CYCLES 5U
 #define POT_STABLE_CYCLES 3U
-#define POT_LCD_DIV 3U
+#define POT_LCD_DIV 2U
 #define POT_WEAR_PCT 20U
 #define POT_STATUS_NONE 0U
 #define POT_STATUS_OK 1U
@@ -181,7 +181,8 @@ static uint8_t g_pot_bar_width;
 static char g_pot_lines[4][24];
 
 static uint8_t g_info_bg_valid;
-static char g_info_lines[6][24];
+static uint8_t g_info_pot_mapped;
+static char g_info_lines[7][24];
 
 /* Block-averaging accumulator (1x/2x/4x settings). */
 static uint8_t g_acc_count;
@@ -849,100 +850,81 @@ static uint16_t pot_status_color(void)
     return 0xf800U;
 }
 
-static void pot_format_pos(char line[24])
-{
-    uint8_t n = 0U;
-    char num[12];
-    line[0] = '\0';
-    append_str(line, &n, "W", 21U);
-    char pin[3];
-    pin[0] = (char)('1' + g_pot_wiper);
-    pin[1] = '\0';
-    append_str(line, &n, pin, 21U);
-    append_str(line, &n, " ", 21U);
-    append_str(line, &n, LCR_TR(STR_MANUAL_POS), 21U);
-    append_str(line, &n, " ", 21U);
-    ui_format_u32(g_pot_pos, num);
-    append_str(line, &n, num, 21U);
-    append_str(line, &n, "%", 21U);
-}
-
-static void pot_format_track(char line[24], bool mismatch)
-{
-    uint8_t n = 0U;
-    char num[12];
-    line[0] = '\0';
-    append_str(line, &n, LCR_TR(STR_POT_TRACK_LABEL), 21U);
-    append_str(line, &n, " ", 21U);
-    append_str(line, &n, LCR_TR(pot_status_id()), 21U);
-    append_str(line, &n, " ", 21U);
-    append_str(line, &n, LCR_TR(mismatch ? STR_POT_MIS : STR_POT_ERR), 21U);
-    if (!mismatch) {
-        append_str(line, &n, " ", 21U);
-    }
-    ui_format_u32(mismatch ? g_pot_mismatch : g_pot_faults, num);
-    append_str(line, &n, num, 21U);
-    if (mismatch) {
-        append_str(line, &n, "%", 21U);
-    }
-}
-
 static void pot_info_screen_update(void)
 {
-    if (g_info_bg_valid == 0U) {
+    bool mapped = (g_pot_mapped != 0U && g_pot_valid != 0U);
+    if (g_info_bg_valid == 0U || g_info_pot_mapped != (mapped ? 1U : 0U)) {
         ui_draw_manual_info_backdrop(LCR_TR(STR_POT_INFO), LCR_TR(STR_ZENER_BACK_HINT));
         draw_badge();
         g_info_bg_valid = 1U;
-        for (uint8_t i = 0U; i < 6U; ++i) {
+        g_info_pot_mapped = mapped ? 1U : 0U;
+        for (uint8_t i = 0U; i < 7U; ++i) {
             g_info_lines[i][0] = '\0';
         }
+        if (mapped) {
+            text_at(4U, 28U, LCR_TR(STR_MANUAL_TOTAL), MANUAL_FG);
+            text_at(4U, 42U, LCR_TR(STR_L), MANUAL_FG);
+            text_at(4U, 56U, LCR_TR(STR_MANUAL_R), MANUAL_FG);
+            char prefix[24];
+            uint8_t n = 0U;
+            prefix[0] = '\0';
+            append_str(prefix, &n, "W", 21U);
+            char pin[3];
+            pin[0] = (char)('1' + g_pot_wiper);
+            pin[1] = '\0';
+            append_str(prefix, &n, pin, 21U);
+            append_str(prefix, &n, " ", 21U);
+            append_str(prefix, &n, LCR_TR(STR_MANUAL_POS), 21U);
+            text_at(4U, 70U, prefix, MANUAL_FG);
+            text_at(4U, 84U, LCR_TR(STR_POT_SPAN_LABEL), MANUAL_FG);
+            text_at(4U, 98U, LCR_TR(STR_POT_TRACK_LABEL), MANUAL_FG);
+            text_at(82U, 98U, LCR_TR(STR_POT_MIS), MANUAL_FG);
+        }
     }
-    char line[24];
-    char val[24];
-    char num[12];
-    if (g_pot_mapped != 0U && g_pot_valid != 0U) {
-        format_ohms(g_pot_total, val);
-        build_labeled(line, LCR_TR(STR_MANUAL_TOTAL), val);
-        patch_field(g_info_lines[0], sizeof(g_info_lines[0]), line, 4U, 28U, 120U);
-        format_ohms(g_pot_leg_l, val);
-        build_labeled(line, LCR_TR(STR_L), val);
-        patch_field(g_info_lines[1], sizeof(g_info_lines[1]), line, 4U, 42U, 120U);
-        format_ohms(g_pot_leg_r, val);
-        build_labeled(line, LCR_TR(STR_MANUAL_R), val);
-        patch_field(g_info_lines[2], sizeof(g_info_lines[2]), line, 4U, 56U, 120U);
-
-        pot_format_pos(line);
-        patch_field(g_info_lines[3], sizeof(g_info_lines[3]), line, 4U, 70U, 120U);
-
-        uint8_t n = 0U;
-        line[0] = '\0';
-        append_str(line, &n, LCR_TR(STR_POT_SPAN_LABEL), 21U);
-        append_str(line, &n, " ", 21U);
-        ui_format_u32(g_pot_min_pos, num);
-        append_str(line, &n, num, 21U);
-        append_str(line, &n, "-", 21U);
-        ui_format_u32(g_pot_max_pos, num);
-        append_str(line, &n, num, 21U);
-        append_str(line, &n, "%", 21U);
-        patch_field(g_info_lines[4], sizeof(g_info_lines[4]), line, 4U, 84U, 120U);
-
-        pot_format_track(line, true);
-        patch_field_fg(g_info_lines[5], sizeof(g_info_lines[5]), line,
-                       4U, 98U, 120U, pot_status_color());
+    if (!mapped) {
+        const char *prompt = LCR_TR((g_pot_signal_miss >= POT_MISS_LIMIT)
+                                    ? STR_MANUAL_OPEN : STR_POT_TURN);
+        patch_centered_row(g_info_lines[0], sizeof(g_info_lines[0]), prompt,
+                           74U, MANUAL_DIM);
         return;
     }
-    static const text_id_t labels[5] = {
-        STR_MANUAL_TOTAL, STR_L, STR_MANUAL_R, STR_MANUAL_POS, STR_POT_SPAN_LABEL
-    };
-    for (uint8_t i = 0U; i < 5U; ++i) {
-        patch_field_fg(g_info_lines[i], sizeof(g_info_lines[i]),
-                       LCR_TR(labels[i]), 4U, (uint8_t)(28U + i * 14U),
-                       120U, MANUAL_DIM);
-    }
-    const char *prompt = LCR_TR((g_pot_signal_miss >= POT_MISS_LIMIT)
-                                ? STR_MANUAL_OPEN : STR_POT_TURN);
-    patch_field_fg(g_info_lines[5], sizeof(g_info_lines[5]), prompt,
-                   4U, 98U, 120U, MANUAL_DIM);
+    char val[24];
+    char num[12];
+    format_ohms(g_pot_total, val);
+    patch_field_fg(g_info_lines[0], sizeof(g_info_lines[0]), val,
+                   46U, 28U, 120U, MANUAL_FG);
+    format_ohms(g_pot_leg_l, val);
+    patch_field_fg(g_info_lines[1], sizeof(g_info_lines[1]), val,
+                   22U, 42U, 120U, MANUAL_FG);
+    format_ohms(g_pot_leg_r, val);
+    patch_field_fg(g_info_lines[2], sizeof(g_info_lines[2]), val,
+                   22U, 56U, 120U, MANUAL_FG);
+    uint8_t n = 0U;
+    val[0] = '\0';
+    ui_format_u32(g_pot_pos, num);
+    append_str(val, &n, num, 21U);
+    append_str(val, &n, "%", 21U);
+    patch_field_fg(g_info_lines[3], sizeof(g_info_lines[3]), val,
+                   52U, 70U, 120U, MANUAL_FG);
+    n = 0U;
+    val[0] = '\0';
+    ui_format_u32(g_pot_min_pos, num);
+    append_str(val, &n, num, 21U);
+    append_str(val, &n, "-", 21U);
+    ui_format_u32(g_pot_max_pos, num);
+    append_str(val, &n, num, 21U);
+    append_str(val, &n, "%", 21U);
+    patch_field_fg(g_info_lines[4], sizeof(g_info_lines[4]), val,
+                   40U, 84U, 120U, MANUAL_FG);
+    patch_field_fg(g_info_lines[5], sizeof(g_info_lines[5]),
+                   LCR_TR(pot_status_id()), 46U, 98U, 120U, pot_status_color());
+    n = 0U;
+    val[0] = '\0';
+    ui_format_u32(g_pot_mismatch, num);
+    append_str(val, &n, num, 21U);
+    append_str(val, &n, "%", 21U);
+    patch_field_fg(g_info_lines[6], sizeof(g_info_lines[6]), val,
+                   106U, 98U, 120U, MANUAL_FG);
 }
 
 static void pot_screen_update(void)
@@ -970,6 +952,22 @@ static void pot_screen_update(void)
         for (uint8_t i = 0U; i < 4U; ++i) {
             g_pot_lines[i][0] = '\0';
         }
+        if (mapped) {
+            text_at(4U, 70U, LCR_TR(STR_MANUAL_TOTAL), MANUAL_FG);
+            char prefix[24];
+            uint8_t n = 0U;
+            prefix[0] = '\0';
+            append_str(prefix, &n, "W", 21U);
+            char pin[3];
+            pin[0] = (char)('1' + g_pot_wiper);
+            pin[1] = '\0';
+            append_str(prefix, &n, pin, 21U);
+            append_str(prefix, &n, " ", 21U);
+            append_str(prefix, &n, LCR_TR(STR_MANUAL_POS), 21U);
+            text_at(4U, 84U, prefix, MANUAL_FG);
+            text_at(4U, 98U, LCR_TR(STR_POT_TRACK_LABEL), MANUAL_FG);
+            text_at(82U, 98U, LCR_TR(STR_POT_ERR), MANUAL_FG);
+        }
     }
     if (!mapped || g_pot_valid == 0U) {
         const char *prompt = LCR_TR((g_pot_signal_miss >= POT_MISS_LIMIT)
@@ -991,17 +989,23 @@ static void pot_screen_update(void)
         }
         g_pot_bar_width = new_width;
     }
-    char line[24];
     char val[24];
+    char num[12];
     format_ohms(g_pot_total, val);
-    build_labeled(line, LCR_TR(STR_MANUAL_TOTAL), val);
-    patch_field(g_pot_lines[0], sizeof(g_pot_lines[0]), line, 4U, 70U, 120U);
-
-    pot_format_pos(line);
-    patch_field(g_pot_lines[1], sizeof(g_pot_lines[1]), line, 4U, 84U, 120U);
-    pot_format_track(line, false);
-    patch_field_fg(g_pot_lines[2], sizeof(g_pot_lines[2]), line,
-                   4U, 98U, 120U, pot_status_color());
+    patch_field_fg(g_pot_lines[0], sizeof(g_pot_lines[0]), val,
+                   46U, 70U, 120U, MANUAL_FG);
+    uint8_t n = 0U;
+    val[0] = '\0';
+    ui_format_u32(g_pot_pos, num);
+    append_str(val, &n, num, 21U);
+    append_str(val, &n, "%", 21U);
+    patch_field_fg(g_pot_lines[1], sizeof(g_pot_lines[1]), val,
+                   52U, 84U, 120U, MANUAL_FG);
+    patch_field_fg(g_pot_lines[2], sizeof(g_pot_lines[2]),
+                   LCR_TR(pot_status_id()), 46U, 98U, 120U, pot_status_color());
+    ui_format_u32((uint32_t)g_pot_faults, num);
+    patch_field_fg(g_pot_lines[3], sizeof(g_pot_lines[3]), num,
+                   112U, 98U, 120U, MANUAL_FG);
 }
 
 /* -------------------- DHT screen updates -------------------- */
@@ -1319,6 +1323,7 @@ static void reset_screen_state(void)
         g_pot_lines[i][0] = '\0';
     }
     g_info_bg_valid = 0U;
+    g_info_pot_mapped = 0U;
 }
 
 static void activate(uint8_t mode, uint32_t now)

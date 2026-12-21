@@ -171,11 +171,12 @@ To add a language:
   On/Off state and no persisted test mode. ZENER short selects a row, long
   ZENER goes back. Entering Tools from an active function stops it and
   returning home resumes normal Auto measurement. Continuity/Live
-  R/Potentiometer use the fast bounded per-pair `measure_manual_resistance()`
-  primitive (one pair per main loop tick, cooperative TEST cancellation,
-  short settling, no full-scan timing) so buttons remain responsive.
-  Backdrops use stock-style green diagrams + colored numbered pads and partial
-  value updates. Continuity displays resistance/threshold/`CONTINUITY`/`OPEN`
+  R/Potentiometer use the bounded per-pair `measure_manual_resistance()`
+  primitive with stock settling/sampling selectors (one pair per main loop
+  tick, cooperative TEST cancellation, no full-scan timing) so readings match
+  the automatic resistance path. Backdrops use stock-style green diagrams +
+  colored numbered pads and value-only updates; static labels are drawn once
+  per backdrop. Continuity displays resistance/threshold/`CONTINUITY`/`OPEN`
   and sounds a continuous tone in range with Buzzer on.
   Potentiometer detects the wiper/end mapping from fresh raw pair readings
   only while the wiper is clearly inside the track, requiring five
@@ -188,7 +189,8 @@ To add a language:
   screen draws a fixed schematic, a live incremental position bar, total
   resistance, wiper pin + position and colored track status; `Pot Info`
   (short ZENER) adds L/R legs, sweep span, mismatch % and fault count. LCD
-  rows refresh at a limited rate and only changed fields repaint. Linear/log
+  values refresh at a limited rate; labels stay static and only changed value
+  fields repaint. Linear/log
   taper auto-recognition remains deferred (needs mechanical angle/controlled
   rotation reference). TEST short toggles Hold/Resume; Hold releases
   PB3/front-end and DHT power.
