@@ -1273,11 +1273,11 @@ void rl_candidate_acquisition(void)
         uint16_t r7 = (second > min_a) ? second : min_a;
         uint16_t r4 = (max_pq < q) ? max_pq : q;
         uint16_t x = scale_sub(r7);
-        uint16_t q1 = (x != 0U)
-            ? (uint16_t)udiv32(7120UL * math_sat_sub16(r7, min_a), x) : 0U;
-        uint16_t q2 = (r4 != 0U)
-            ? (uint16_t)udiv32(7120UL * math_sat_sub16(max_pq, r4), r4) : 0U;
-        val = ((uint32_t)q1 + q2) >> 1;
+        uint32_t q1 = (x != 0U)
+            ? udiv32(7120UL * math_sat_sub16(r7, min_a), x) : 0UL;
+        uint32_t q2 = (r4 != 0U)
+            ? udiv32(7120UL * math_sat_sub16(max_pq, r4), r4) : 0UL;
+        val = (q1 + q2) >> 1;
         flag = 0U;
     } else {
         if (B < 38U) {
@@ -1433,11 +1433,11 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
         uint16_t r7 = (second > min_a) ? second : min_a;
         uint16_t r4 = (max_pq < q) ? max_pq : q;
         uint16_t x = scale_sub(r7);
-        uint16_t q1 = (x != 0U)
-            ? (uint16_t)udiv32(7120UL * math_sat_sub16(r7, min_a), x) : 0U;
-        uint16_t q2 = (r4 != 0U)
-            ? (uint16_t)udiv32(7120UL * math_sat_sub16(max_pq, r4), r4) : 0U;
-        val = ((uint32_t)q1 + q2) >> 1;
+        uint32_t q1 = (x != 0U)
+            ? udiv32(7120UL * math_sat_sub16(r7, min_a), x) : 0UL;
+        uint32_t q2 = (r4 != 0U)
+            ? udiv32(7120UL * math_sat_sub16(max_pq, r4), r4) : 0UL;
+        val = (q1 + q2) >> 1;
         result_flag = 0U;
     } else {
         if (B < 38U) {

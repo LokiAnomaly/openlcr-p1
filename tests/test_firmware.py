@@ -480,6 +480,8 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("inputs_tick_5ms", probe_c)
         self.assertNotIn("probe_sample_adc_fast", probe_c)
         self.assertIn("sample_probe_adc(PROBE_PIN(16), 25U)", measure)
+        self.assertIn("val = (q1 + q2) >> 1;", measure)
+        self.assertNotIn("uint16_t q1 = (x != 0U)", measure)
         self.assertIn("ui_draw_resistance_backdrop", render + manual)
         self.assertIn("ui_draw_pot_backdrop", render + manual)
         self.assertIn("ui_draw_manual_info_backdrop", render + manual)
