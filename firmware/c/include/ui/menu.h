@@ -1,21 +1,21 @@
 /* Flat Tools overlay opened by holding MODE/ZENER while idle.
  *
- * Implemented entries: Extras (Continuity / Live R / DHT / Potentiometer),
- * Continuity threshold (5/10/50/100 OHM), Buzzer, Auto-off, Calibration
- * (status and recalibrate action), Diagnostics, Restore defaults and About.
- * Extras opens transient manual functions directly; they have no On/Off state.
+ * Implemented entries: Measurements submenu (Continuity / Live R / DHT /
+ * Potentiometer, transient manual functions with no On/Off state), Threshold
+ * (5/10/50/100 OHM), Buzzer, Auto-off, Calibration (status and recalibrate
+ * action), Diagnostics, Restore defaults and About.
  *
  * Controls:
- *   list / choice : TEST short = OK/edit/open, ZENER short = next item,
- *                   ZENER long = continuous next while held,
- *                   TEST long = leave menu to home from list / back to list
- *                   from detail pages (hold TEST again at home to power off)
+ *   list / Measurements : TEST short = OK/edit/open, ZENER short = next item,
+ *           ZENER long = continuous next while held,
+ *           TEST long = leave menu to home from Tools / back to Tools from
+ *           submenu or detail pages (hold TEST again at home to power off)
  *   detail        : TEST short = OK/back (calibration: recalibrate;
  *                   confirm: yes), ZENER short/long = back/no,
  *                   TEST long = back to list
  * Opening disables Zener/PF6 and IR; flipping the PC14 IR/transistor switch
- * exits the menu to that mode, and selecting an Extras entry while PC14 is
- * high also returns directly to IR instead of starting the extra.
+ * exits the menu to that mode, and selecting a manual-function entry while
+ * PC14 is high also returns directly to IR instead of starting it.
  * Settings are saved once before leaving.
  */
 #ifndef OPENLCR_C_MENU_H

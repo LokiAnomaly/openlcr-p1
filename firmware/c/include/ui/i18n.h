@@ -83,7 +83,7 @@ typedef enum {
     STR_VZ,                  /* Vz: */
 
     STR_MENU_TITLE,          /* Tools */
-    STR_MENU_EXTRAS,         /* Extras */
+    STR_MENU_MEASUREMENTS,   /* Measurements */
     STR_CONTINUITY,          /* Continuity */
     STR_MENU_BUZZER,         /* Buzzer */
     STR_MENU_AUTO_OFF,       /* Auto-off */
@@ -146,7 +146,7 @@ typedef enum {
     STR_MANUAL_HINT,         /* TEST: Hold/Resume */
     STR_MANUAL_R,            /* R: */
     STR_MANUAL_OPEN,         /* OPEN */
-    STR_MANUAL_THRESH,       /* Thresh: */
+    STR_MANUAL_THRESH,       /* Threshold: */
     STR_MANUAL_TOTAL,        /* Total: */
     STR_MANUAL_POS,          /* Pos: */
     STR_DHT_HUMIDITY,        /* Humidity: */

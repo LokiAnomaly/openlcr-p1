@@ -7,8 +7,8 @@
  *     (5 s low-battery countdown, two consecutive low samples), runtime
  *     configurable auto-off paused while a button is held
  *   - state machine: idle / busy-check / measure / zener-measure / dispatch
- *   - flat Tools menu on long-press MODE while idle (Extras, settings,
- *     diagnostics, calibration status/recalibrate, restore defaults, about)
+ *   - Tools menu on long-press MODE while idle (Measurements submenu, settings,
+ *     calibration, diagnostics, restore defaults, about)
  *   - Zener Diode mode (PF6, reverse-insertion warning) and IR capture;
  *     IR History TEST resets IR info/history memory
  *   - PB3 brackets measurement and the complete calibration flow (including

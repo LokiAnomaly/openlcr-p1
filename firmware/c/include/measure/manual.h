@@ -1,8 +1,8 @@
 /* Transient manual functions: Continuity, Live R, Potentiometer and
- * DHT11/DHT22 sensor test.  They are opened from Tools -> Extras (which also
- * hosts the one-shot Battery test), active only until stopped or until the
- * Tools menu, IR switch or low-power path takes over, and are never stored in
- * settings.  Short MODE/ZENER never enters Zener mode while a manual function
+ * DHT11/DHT22 sensor test.  They are opened from Tools → Measurements, active
+ * only until stopped or until the Tools menu, IR switch or low-power path
+ * takes over, and are never stored in settings.  Short MODE/ZENER never enters
+ * Zener mode while a manual function
  * is active; DHT and Potentiometer use it to toggle their Info page, while
  * Continuity/Live R ignore it.  All run only while idle in component mode
  * (PC14 low, Zener off). */
