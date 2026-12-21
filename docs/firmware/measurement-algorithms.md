@@ -302,8 +302,7 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   voltage (including readings outside the stock valid band) with the
   reverse-insertion warning driven by the range flag. Non-Zener idle/unknown/
   measuring screens retain the original stock ZIF/pinout layout under the
-  shared header/divider. The English font table is subsetted to the 75 glyphs
-  actually used by the UI with an ASCII-to-subset index map (`g_ui_font_index`).
+  shared header/divider.
 - **DHT11/DHT22:** six 3-pin permutations with strong-pull-up retry, 20 ms
   start and adaptive pulse thresholds; the screen uses a proportional sensor
   icon with static `%`/`C` units and number-only value refreshes. DHT Info

@@ -31,7 +31,7 @@
   code paths: shared ADC wait helper, hoisted probe selector tables, shared
   pin-offset probe helpers across measure/measure_extra, shared header helper,
   unified menu advance helper and pruned unused runtime memclr/memset helpers.
-  Retained from v0.16.2: original stock ZIF/pinout layout on non-Zener
+  Also included: original stock ZIF/pinout layout on non-Zener
   identification screens, common Tools/Extras UI (left title, divider, page
   badge, y=22/15 rows, `TEST:OK ZENER:Next` hint, hold-ZENER continuous scroll,
   direct IR return when selecting an extra with PC14 high), Zener idle
@@ -56,7 +56,8 @@
 - Further IR protocols/RC6 modes, 433 MHz support.
 - Auto-scan multi-pass averaging.
 - Bench verification of the current manual/potentiometer/DHT/display-cache changes.
-- External battery voltage reading is intentionally unsupported (removed after safety audit).
+- External battery voltage reading is intentionally unsupported (removed after
+  safety audit).
 
 ## Future: UART telemetry and Linux companion
 

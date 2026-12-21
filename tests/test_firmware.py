@@ -1,5 +1,6 @@
 import hashlib
 from pathlib import Path
+import re
 import shutil
 import struct
 import subprocess
@@ -631,6 +632,42 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn('"adc.c"', oz_section)
         self.assertIn('"board.c"', oz_section)
 
+
+    def test_ui_font_subset_covers_used_characters(self):
+        assets = src("ui_assets.c").read_text()
+        match = re.search(
+            r"static const uint8_t g_ui_font_index\[[^\]]+\]\s*=\s*\{(.*?)\};",
+            assets,
+            re.S,
+        )
+        self.assertIsNotNone(match)
+        mapping = [int(x) for x in re.findall(r"(\d+)U", match.group(1))]
+        self.assertEqual(len(mapping), 95)
+        self.assertEqual(sum(1 for v in mapping if v != 0), 75)
+        self.assertEqual(sorted(v for v in mapping if v != 0), list(range(1, 76)))
+        used = set("0123456789")
+        for path in sorted(SRC_DIR.rglob("*.c")):
+            text = path.read_text()
+            text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+            text = re.sub(r"//[^\n]*", "", text)
+            for literal in re.finditer(r'"((?:\\.|[^"\\])*)"', text):
+                try:
+                    value = bytes(literal.group(1), "utf8").decode("unicode_escape")
+                except UnicodeDecodeError:
+                    value = literal.group(1)
+                used.update(value)
+            for literal in re.finditer(r"'((?:\\.|[^'\\])+)'", text):
+                if len(literal.group(1)) == 1 and not literal.group(1).startswith("\\"):
+                    used.add(literal.group(1))
+        lang = (ROOT / "firmware" / "c" / "lang" / "lang_en.inc").read_text()
+        for literal in re.finditer(r'= "([^"]*)"', lang):
+            used.update(literal.group(1))
+        for ch in sorted(c for c in used if 32 <= ord(c) <= 126):
+            idx = ord(ch) - 32
+            self.assertNotEqual(
+                mapping[idx], 0,
+                f"missing glyph for U+{ord(ch):04X} {ch!r}",
+            )
 
     def test_packaging_erases_final_persistence_page(self):
         stock = ROOT / "APP_LCR-P1-EN_V1.2.0_261111.bin"

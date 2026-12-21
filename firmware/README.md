@@ -9,7 +9,7 @@ in [tools/README.md](../tools/README.md).
 
 | Path | Purpose |
 | --- | --- |
-| `c/include/config.h` | Firmware version (`0.17.0`), `__DATE__`-based build date, language selection, feature switches and factory defaults. |
+| `c/include/config.h` | Firmware version (`0.17.0`), `__DATE__`-based build date, language selection, compile-time feature switch and factory defaults. |
 | `c/include/board/` | N32G032 register/board headers, ADC, inputs, LCD, probe and timing interfaces. |
 | `c/include/measure/` | Measurement, calibration, inductance tables, manual modes and DHT interfaces. |
 | `c/include/storage/` | Settings and flash persistence interfaces. |
@@ -97,8 +97,8 @@ size.
   requires `--port` and `--confirm-test-device` and validates the CH341 bridge
   (`1a86:7523`). Never transfer firmware without
   fresh explicit confirmation and port selection. Earlier development
-  carriers were transferred with bootloader ACK `ac 55 03 04`; this build has
-  not been flashed to hardware yet.
+  carriers were transferred with bootloader ACK `ac 55 03 04`; v0.17.0 has not
+  been flashed to hardware yet.
 - Standalone builds keep USART1 diagnostic chatter compiled out.
 
 ## Configuration and localization

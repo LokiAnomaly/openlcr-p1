@@ -22,7 +22,7 @@ that `.data` is empty because the raw binary has no separate RAM load segment.
 
 | Path | Responsibility |
 | --- | --- |
-| `include/config.h` | Version, `__DATE__`-based build date, language selection, feature switches, factory defaults. |
+| `include/config.h` | Version, `__DATE__`-based build date, language selection, compile-time feature switch and factory defaults. |
 | `include/board/`, `src/board/` | N32G032 register map/board clocks, power, inputs, ADC, probe, timing and ST7735 LCD. |
 | `include/measure/`, `src/measure/` | Stock-order measurement/classification, calibration, inductance tables, manual modes and DHT11/DHT22. |
 | `include/storage/`, `src/storage/` | Settings validation and final-page flash persistence. |
