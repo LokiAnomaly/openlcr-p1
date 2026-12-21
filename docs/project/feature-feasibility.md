@@ -2,7 +2,7 @@
 
 > **Current direction (2026-12-21):** standalone functionality first;
 > UART/companion features are deferred for a future Linux Python/GUI
-> companion. **OpenLCR v0.15.0** is built and tested as a single
+> companion. **OpenLCR v0.15.1** is built and tested as a single
 > standard profile. The current build includes manual-mode fixes with cooperative per-pair
 > resistance measurement, unifies Continuity/Live-R/Potentiometer UI around
 > stock diagrams/pads plus partial values, adds the ZENER Pot Info analyzer

@@ -250,9 +250,6 @@ static void power_off_long_press(void)
 
 static void start_measurement_cycle(void)
 {
-    if (settings_const()->buzzer_on != 0U) {
-        lcr_beep_schedule(50U);
-    }
     measure_cancel_reset();
     g_busy = 1U;
     inputs_set_busy(true);
