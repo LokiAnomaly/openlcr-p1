@@ -1,7 +1,7 @@
 /* Flat Tools overlay: Extras, settings, diagnostics, calibration and about.
  * Extras opens the four transient manual functions (Continuity, Live R, DHT
- * and Potentiometer) directly; they have no On/Off state and are never stored
- * in settings.
+ * and Potentiometer) directly plus the one-shot Battery measurement; none
+ * have On/Off state and none are stored in settings.
  *
  * Layout is a single vertical list with six visible rows per page (8 items ->
  * two pages).  Moving within a page repaints only the two affected rows; a
@@ -235,13 +235,13 @@ static void advance_selection(void)
     }
 }
 
-static const text_id_t kModeChoices[4] = {
-    STR_CONTINUITY, STR_TEST_LIVER, STR_TEST_DHT, STR_POT_TITLE
+static const text_id_t kModeChoices[5] = {
+    STR_CONTINUITY, STR_TEST_LIVER, STR_TEST_DHT, STR_POT_TITLE, STR_BATTERY
 };
 static const uint8_t kModeValues[4] = {
     MANUAL_MODE_CONTINUITY, MANUAL_MODE_LIVE_R, MANUAL_MODE_DHT, MANUAL_MODE_POT
 };
-#define MENU_CHOICE_COUNT ((uint8_t)4)
+#define MENU_CHOICE_COUNT ((uint8_t)5)
 
 static void draw_choice_row(uint8_t slot)
 {
@@ -555,6 +555,9 @@ menu_result_t menu_handle_event(uint8_t event)
             return MENU_RESULT_CONTINUE;
         }
         case INPUT_EVENT_TEST_SHORT:
+            if (g_choice_sel == 4U) {
+                return MENU_RESULT_BATTERY;
+            }
             g_open_mode = kModeValues[g_choice_sel];
             return MENU_RESULT_OPEN;
         default:

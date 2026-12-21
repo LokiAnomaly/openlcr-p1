@@ -1,4 +1,4 @@
-/* Experimental bit-banged DHT11/DHT22 reader on socket pins 1/2/3.
+/* Bit-banged DHT11/DHT22 reader on socket pins 1/2/3.
  *
  * Each socket role has two drive pins and one sense pin:
  *   role 0 (pin 1): drive A PA4,  drive B PA5,  sense PA1

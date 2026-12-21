@@ -145,12 +145,13 @@ calls `startup_calibration_path` (`0x08003E60`):
   `storage_read_calibration()`. A valid record exposes `g_cal_valid`/`g_cal_payload`, restores
   payload `+12` (ADC scale) to the live scale (a deliberate fix for the stock
   valid-path omission), and `measure.c` subtracts payload `+6/+7/+8` in the
-  timed-probe path like stock. Records with an out-of-range scale are rejected.
+  timed-probe path like stock. Records with an out-of-range scale or timing
+  bytes outside `0` (default offsets) / `1..200` are rejected.
 - **Open-socket calibration flow:** when no valid record exists (or the user
   starts Tools → Calibration), `main.c` shows the open-socket prompt with
   socket pads 1/2/3, waits for three consecutive all-open checks, runs
   calibration with PB3 bracketing, validates ADC scale (`3000..7000`) and
-  timing bytes (`1..200`), and falls back to defaults (scale `4940`, zero
+  timing bytes (`0` for defaults or `1..200`), and falls back to defaults (scale `4940`, zero
   timing) on failure. MODE skips; a boot-time skip/failure saves defaults so
   the prompt does not recur, while interactive recalibration preserves a
   previously valid payload on skip/failure. The stock short-connector wizard
@@ -162,8 +163,10 @@ calls `startup_calibration_path` (`0x08003E60`):
   assertions and the build-size limit. The rest of the page stays erased. The
   updater writes `0xFF` to the final page on every flash, so a newly flashed
   image runs calibration once.
-- **Recalibration:** available from Tools → Calibration and the IR-mode TEST
-  trigger; TEST in component mode starts a measurement as usual.
+- **Recalibration:** available only from Tools → Calibration → TEST; TEST is
+  not a calibration trigger in IR mode or component mode (component mode
+  TEST starts a measurement as usual). On IR History, short TEST resets IR
+  info/history memory and the cached last waveform.
 
 ---
 
@@ -354,13 +357,17 @@ OpenLCR replaces the stock insert/pull short-connector prompts with an
 open-socket calibration flow because only the open-probe ADC0 reference and
 three open-probe timed paths enter the payload. The wizard shows socket pads
 1/2/3, waits for three consecutive all-open checks, runs calibration with PB3
-bracketing, validates ADC scale (`3000..7000`) and timing bytes (`1..200`),
-and falls back to defaults (`scale 4940`, zero timing) on failure. Standard
-builds persist calibration and settings together in one CRC-32 protected
-record on the final page `0x0800FE00–0x08010000`.
+bracketing, validates ADC scale (`3000..7000`) and timing bytes (`0` for
+defaults or `1..200`), and falls back to defaults (`scale 4940`, zero timing)
+on failure. Standard builds persist calibration and settings together in one
+CRC-32 protected record on the final page `0x0800FE00–0x08010000`.
 
 Raw ADC helpers expose stock conversion start/wait/data reads with bounded
 timeouts. `acquire_esr`/`acquire_voltage_loss` and `zener_sample_and_scale`
-follow decoded stock pin/delay/arithmetic semantics. The 5 ms input event FSM
-lives in `inputs.c` and the state machine consuming those events lives in
-`main.c`.
+follow decoded stock pin/delay/arithmetic semantics, except OpenLCR keeps the
+Zener class for every reading so the `Zener Diode`/`Vz:` screen always renders
+the measured voltage. Automatic scans use the fast probe discharge without
+the stock 500-sample external-voltage/battery window; external battery
+detection runs only from Extras → Battery (and calibration keeps the full
+probe check). The 5 ms input event FSM lives in `inputs.c` and the state
+machine consuming those events lives in `main.c`.

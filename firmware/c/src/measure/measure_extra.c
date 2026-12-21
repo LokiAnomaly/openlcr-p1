@@ -323,7 +323,7 @@ void acquire_esr(uint8_t role_a, uint8_t role_b)
     volatile uint32_t *moder_db = gpio_moder_ptr(db_port_b);
     volatile uint32_t *odr_db = gpio_odr_ptr(db_port_b);
 
-    discharge_and_check_probes(true);
+    discharge_probes(true);
     if (measure_cancelled()) {
         goto cancelled;
     }
@@ -506,7 +506,7 @@ void acquire_voltage_loss(uint8_t role_a, uint8_t role_b)
     uint8_t pin_a = kDriveAPin[role_a];
     uint8_t port_a_b = kDriveAPortB[role_a];
 
-    discharge_and_check_probes(true);
+    discharge_probes(true);
     if (measure_cancelled()) {
         return;
     }
@@ -566,15 +566,15 @@ void acquire_voltage_loss(uint8_t role_a, uint8_t role_b)
             g_measure.loss_percent = (uint8_t)(ratio & 0xffUL);
         }
     }
-    discharge_and_check_probes(true);
+    discharge_probes(true);
 }
 
-/* Stock 0x08004790 Zener sampling, range flag and class gating.  The
+/* Stock 0x08004790 Zener sampling, range flag and class selection.  The
  * function waits 2 s (systick_delay_ticks(2000)) after every sample like
  * stock, in 5 ms chunks that poll TEST cancellation.  bit1 of zener_flags is
- * set first, then cleared for the 101..999 mV? (scaled x10) low band; class 15
- * is cleared outside the 101..33000 window (including <=100) while the reading
- * is still stored. */
+ * set first, then cleared for the low 101..999 band (scaled x10).  Unlike
+ * stock, class 15 is kept for every reading so the measured voltage is always
+ * rendered; the range flag drives the reverse-insertion warning. */
 void zener_sample_and_scale(void)
 {
     if ((g_measure.zener_flags & 1U) == 0U) {
@@ -590,8 +590,6 @@ void zener_sample_and_scale(void)
     g_measure.zener_value = value;
     if ((uint32_t)value - 101UL < 899UL) {
         g_measure.zener_flags &= (uint8_t)~2U;
-    } else if ((uint32_t)value > 33000UL || value <= 100U) {
-        g_measure.class_id = 0U;
     }
     for (uint32_t i = 0UL; i < 400UL; ++i) {
         if (measure_cancel_poll()) {
@@ -808,13 +806,13 @@ bool timed_inductance_candidate(uint8_t role_r0, uint8_t role_r1)
             break;
         }
     }
-    discharge_and_check_probes(true);
-    if (measure_cancelled() || g_measure.class_id == (uint8_t)CLS_BATTERY) {
+    discharge_probes(true);
+    if (measure_cancelled()) {
         return false;
     }
     probe_configure(0x0200U);
-    discharge_and_check_probes(true);
-    if (measure_cancelled() || g_measure.class_id == (uint8_t)CLS_BATTERY) {
+    discharge_probes(true);
+    if (measure_cancelled()) {
         return false;
     }
     probe_configure(0x0200U);
@@ -853,7 +851,7 @@ bool timed_inductance_candidate(uint8_t role_r0, uint8_t role_r1)
         return false;
     }
 
-    discharge_and_check_probes(true);
+    discharge_probes(true);
     timing_capture_stop();
     g_measure.ind_flags = (uint8_t)(g_measure.ind_flags & (uint8_t)~3U);
     probe_configure(0x1000U);

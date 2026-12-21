@@ -2,23 +2,29 @@
 
 > **Current direction (2026-12-21):** standalone functionality first;
 > UART/companion features are deferred for a future Linux Python/GUI
-> companion. **OpenLCR v0.15.1** is built and tested as a single
-> standard profile. The current build includes manual-mode fixes with cooperative per-pair
-> resistance measurement, unifies Continuity/Live-R/Potentiometer UI around
-> stock diagrams/pads plus partial values, adds the ZENER Pot Info analyzer
-> (wiper/legs/position/span/faults/WEAR/OPEN), DHT Info diagnostics and
-> strong-pull-up retry, a consolidated Extras menu page (Continuity/Live R/DHT/
-> Potentiometer), shared result/manual/menu headers, press/menu-repeat beeps,
-> hierarchical long-TEST back, manual-mode Zener suppression, and
-> Capacitor/Resistor titles; UI modules use `-Oz`. Curve tracer/capacitor
+> companion. **OpenLCR v0.16.0** is built and tested as a single standard
+> profile. The current build includes fast automatic-scan probe discharge
+> (external battery detection moved to a fifth Extras `Battery` entry with
+> status/cancellation and result rendering), manual-mode Info pages in every
+> mode (including minimal Continuity/Live-R Info), a `Zener Diode`/`Vz:` UI
+> overhaul with fully cleared redraws and always-rendered voltage, IR History
+> TEST reset, auto-off hold protection, cancellation beep, two-sample
+> low-battery filtering, calibration timing validation on load, a consolidated
+> Extras menu page (Continuity/Live R/DHT/Potentiometer/Battery), shared
+> result/manual/menu headers, press/menu-repeat beeps, hierarchical long-TEST
+> back, manual-mode Zener suppression, Pot Info analyzer (wiper/legs/position/
+> span/faults/WEAR/OPEN with partial-glyph value refresh that keeps unchanged
+> OHM/`%` glyphs and shifted `Mis:`/`Err:` fields on-screen), DHT Info
+> diagnostics and strong-pull-up retry, and Capacitor/Resistor titles; UI
+> modules use `-Oz`. Curve tracer/capacitor
 > discharge graphs, pot linear/log taper recognition (needs a mechanical angle
 > reference) and forced component-class Test modes are deferred as
-> measurement-path/hardware work. DHT remains experimental (external
-> 4.7k–10k DATA pull-up recommended, wrong candidates briefly bias through
-> frontend resistors, pin current/voltage unverified). The firmware stores
-> calibration and settings on the final flash page `0x0800FE00–0x08010000`;
-> the application window is `0x08001800–0x0800FE00`. Remaining deferred:
-> forced classes, curve/discharge
+> measurement-path/hardware work. DHT11/DHT22 support remains in Extras with
+> an external 4.7k–10k DATA pull-up recommended; wrong candidates briefly bias
+> the sensor through frontend resistors and pin current/voltage remain
+> unverified. The firmware stores calibration and settings on the final flash
+> page `0x0800FE00–0x08010000`; the application window is
+> `0x08001800–0x0800FE00`. Remaining deferred: forced classes, curve/discharge
 > graphs, pot taper auto, extra languages/glyphs, USB companion, further IR
 > protocols/RC6 modes, 433 MHz, auto-scan multi-pass averaging and bench
 > verification. The estimates below are planning guidance, not a commitment

@@ -4,11 +4,13 @@
  *   - boot: settings defaults/load, board/clock/timers, inputs, ADC, read-only
  *     calibration load, boot splash, then open-socket calibration if needed
  *   - 5 ms TIM6-paced loop, 20 ms debounced inputs, battery supervision
- *     (5 s low-battery countdown), runtime configurable auto-off
+ *     (5 s low-battery countdown, two consecutive low samples), runtime
+ *     configurable auto-off paused while a button is held
  *   - state machine: idle / busy-check / measure / zener-measure / dispatch
- *   - flat Tools menu on long-press MODE while idle (settings, diagnostics,
- *     calibration status/recalibrate, restore defaults, about)
- *   - Zener mode (PF6, reverse-insertion warning) and IR NEC capture
+ *   - flat Tools menu on long-press MODE while idle (Extras, settings,
+ *     diagnostics, calibration status/recalibrate, restore defaults, about)
+ *   - Zener Diode mode (PF6, reverse-insertion warning) and IR capture;
+ *     IR History TEST resets IR info/history memory
  *   - PB3 brackets measurement and the complete calibration flow (including
  *     the open-socket check)
  *
@@ -50,6 +52,7 @@ static uint8_t g_auto_expired;
 static uint32_t g_bat_last_tick;
 static uint8_t g_low_power;
 static uint8_t g_low_seconds;
+static uint8_t g_bat_low_count;
 #if OPENLCR_FEATURE_MENU
 static uint8_t g_menu_active;
 static uint8_t g_menu_switch_state;
@@ -105,6 +108,7 @@ static void calibration_restore_payload(const uint8_t payload[16],
 static bool run_calibration_flow(void)
 {
     g_measure.sample_count = 10U;
+    measure_reset_all_results();
     uint8_t prev_payload[16];
     for (uint32_t i = 0U; i < 16U; ++i) {
         prev_payload[i] = g_cal_payload[i];
@@ -410,17 +414,19 @@ static void state_idle(uint8_t event)
     if (event == INPUT_EVENT_TEST_SHORT) {
         if (zener_enabled()) {
             start_measure = true;
-        } else if (!input_ir_switch_high()) {
-            if (manual_mode_active()) {
-                g_idle_ticks = 0UL;
-                g_auto_expired = 0U;
-                manual_toggle_hold();
-            } else {
-                start_measure = true;
+        } else if (input_ir_switch_high()) {
+            if (g_ir_screen == IR_SCREEN_HISTORY) {
+                ir_reset_info();
+                g_ir_has_last = 0U;
+                draw_ir_current_page(false);
             }
+        } else if (manual_mode_active()) {
+            g_idle_ticks = 0UL;
+            g_auto_expired = 0U;
+            manual_toggle_hold();
+        } else {
+            start_measure = true;
         }
-        /* In IR mode TEST no longer starts recalibration; calibration lives
-         * in Tools -> Calibration. */
     } else if (event == INPUT_EVENT_MODE_SHORT) {
         if (manual_mode_active()) {
             (void)manual_handle_mode_short();
@@ -478,7 +484,7 @@ static void abort_measurement_cleanup(void)
         g_measure.zener_flags &= (uint8_t)~1U;
         set_pf6(false);
     }
-    discharge_and_check_probes(false);
+    discharge_probes(false);
     while (input_test_pressed()) {
         lcr_delay_ms(10U);
     }
@@ -496,13 +502,54 @@ static void abort_measurement_cleanup(void)
     g_measure.sample_count = 10U;
 }
 
+static void cancel_beep(void)
+{
+    if (settings_const()->buzzer_on != 0U) {
+        lcr_beep_schedule(20U);
+    }
+}
+
 static bool cancel_measurement_if_requested(void)
 {
     if (!measure_cancelled()) {
         return false;
     }
+    cancel_beep();
     abort_measurement_cleanup();
     return true;
+}
+
+static void run_battery_measurement(void)
+{
+    measure_reset_all_results();
+    measure_cancel_reset();
+    inputs_set_busy(true);
+    input_clear_events();
+    ui_draw_battery_status(STR_MEASURING);
+    GPIOB_BSRR = (1UL << 3);
+    discharge_and_check_probes(true);
+    if (measure_cancelled()) {
+        cancel_beep();
+        while (input_test_pressed()) {
+            lcr_delay_ms(10U);
+        }
+        measure_cancel_reset();
+        measure_reset_all_results();
+        g_screen_state = 0U;
+    } else {
+        if (g_measure.class_id == (uint8_t)CLS_BATTERY) {
+            measure_dispatch_render();
+        } else {
+            ui_draw_battery_status(STR_MANUAL_OPEN);
+        }
+        g_screen_state = 1U;
+    }
+    GPIOB_BRR = (1UL << 3);
+    inputs_set_busy(false);
+    input_clear_events();
+    g_idle_ticks = 0UL;
+    g_auto_expired = 0U;
+    g_bat_last_tick = board_tick_5ms();
 }
 
 static void state_measure(void)
@@ -606,6 +653,10 @@ int main(void)
         last_tick = now;
 
         inputs_tick_5ms();
+        if (input_mode_pressed() || input_test_pressed()) {
+            g_idle_ticks = 0UL;
+            g_auto_expired = 0U;
+        }
 
         /* Auto-power-off idle tick accounting (runtime setting; 0 = off).
          * The timer applies consistently everywhere; select Off or a longer
@@ -633,8 +684,13 @@ int main(void)
             uint16_t scaled = adc_average_scaled(LCR_ADC_CH_BATTERY, 12U, 10U);
             uint32_t bval = (uint32_t)scaled * 2UL;
             if (bval != 0UL && bval <= 3300UL) {
-                enter_low_power();
-                continue;
+                if (++g_bat_low_count >= 2U) {
+                    g_bat_low_count = 0U;
+                    enter_low_power();
+                    continue;
+                }
+            } else {
+                g_bat_low_count = 0U;
             }
         }
 
@@ -684,6 +740,8 @@ int main(void)
                         g_bat_last_tick = board_tick_5ms();
                     } else if (result == MENU_RESULT_OPEN) {
                         manual_start(menu_open_mode());
+                    } else if (result == MENU_RESULT_BATTERY) {
+                        run_battery_measurement();
                     }
                 }
             }

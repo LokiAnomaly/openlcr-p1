@@ -30,7 +30,7 @@ in stock and the persistent record.
 
 | Interval | Length | Use |
 | --- | ---: | --- |
-| `[0x08001800, 0x0800FE00)` | 58,880 B | Application image (current image uses 58,601 B, leaving 279 B). |
+| `[0x08001800, 0x0800FE00)` | 58,880 B | Application image (current image uses 58,813 B, leaving 67 B). |
 | `[0x0800FE00, 0x08010000)` | 512 B | OpenLCR persistence page: one 48-byte CRC-32 record at `+0x00`, rest erased (`0xFF`). |
 
 See [N32G032 part and memory options](https://nsing.com.sg/uploads/Microcontrollers/N32G032xx_V2.5.0/2-Datasheet/EN_DS_N32G032_Series_Datasheet_V2.4.1.pdf).

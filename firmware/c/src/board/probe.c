@@ -275,14 +275,13 @@ uint16_t sample_probe_adc(uint16_t code, uint8_t delay_selector)
     return (uint16_t)((product >> 12) & 0xffffUL);
 }
 
-/* Discharge the probes and detect an externally powered component/battery.
- * Ported from stock 0x08002D4C. When the three sense nodes stay above the
- * low threshold for the full 500-sample window, a battery/external-voltage
- * class (9) is reported with source index, polarity and dominant value.
- */
-void discharge_and_check_probes(bool cancelable)
+/* Discharge the probes; when detect_battery is true also detect an externally
+ * powered component/battery (stock class 9).  A zero-sample first pass means
+ * the probes are already discharged and returns immediately; scan paths call
+ * the fast wrapper so normal measurements do not pay the 500-sample window. */
+static void discharge_core(bool cancelable, bool detect_battery)
 {
-    if (g_measure.class_id == (uint8_t)CLS_BATTERY) {
+    if (detect_battery && g_measure.class_id == (uint8_t)CLS_BATTERY) {
         return;
     }
 
@@ -335,13 +334,21 @@ void discharge_and_check_probes(bool cancelable)
                 break;
             }
             ++count;
-            if (count >= 500U) {
+            if (count >= (detect_battery ? 500U : 64U)) {
                 break;
             }
         }
 
-        if (count == 500U) {
-            break;
+        if (count == 0U) {
+            probe_configure(0x1000U);
+            return;
+        }
+        if (count >= (detect_battery ? 500U : 64U)) {
+            if (detect_battery) {
+                break;
+            }
+            probe_configure(0x1000U);
+            return;
         }
 
         /* Stock waits count milliseconds before retrying the discharge. */
@@ -367,25 +374,18 @@ void discharge_and_check_probes(bool cancelable)
     uint16_t v2 = sample_probe_adc(8U, 0U);
     uint16_t v3 = sample_probe_adc(64U, 0U);
 
-    uint8_t source = g_measure.battery_source;
-    uint16_t best = g_measure.battery_value;
-    bool have_source = true;
-    if (v1 > v2 && v1 > v3) {
-        best = v1;
-        source = 0U;
-    } else if (v2 > v1 && v2 > v3) {
+    uint8_t source = 0U;
+    uint16_t best = v1;
+    if (v2 > best) {
         best = v2;
         source = 1U;
-    } else if (v3 > v1 && v3 > v2) {
+    }
+    if (v3 > best) {
         best = v3;
         source = 2U;
-    } else {
-        have_source = false;
     }
-    if (have_source) {
-        g_measure.battery_source = source;
-        g_measure.battery_value = best;
-    }
+    g_measure.battery_source = source;
+    g_measure.battery_value = best;
 
     probe_drive(0x0800U, true);
     uint16_t v1b = sample_probe_adc(2U, 20U);
@@ -410,4 +410,14 @@ void discharge_and_check_probes(bool cancelable)
     return;
 cancelled:
     probe_configure(0x1000U);
+}
+
+void discharge_probes(bool cancelable)
+{
+    discharge_core(cancelable, false);
+}
+
+void discharge_and_check_probes(bool cancelable)
+{
+    discharge_core(cancelable, true);
 }

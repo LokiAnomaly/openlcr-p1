@@ -61,7 +61,13 @@ bool calibration_load_read_only(void)
     if (storage_read_calibration(payload)) {
         uint16_t scale = (uint16_t)payload[12]
                        | (uint16_t)((uint16_t)payload[13] << 8);
-        if (scale >= CAL_SCALE_MIN && scale <= CAL_SCALE_MAX) {
+        bool timing_ok = true;
+        for (uint32_t i = 6U; i <= 8U; ++i) {
+            if (payload[i] != 0U && payload[i] > 200U) {
+                timing_ok = false;
+            }
+        }
+        if (scale >= CAL_SCALE_MIN && scale <= CAL_SCALE_MAX && timing_ok) {
             for (uint32_t i = 0U; i < 16UL; ++i) {
                 g_cal_payload[i] = payload[i];
             }

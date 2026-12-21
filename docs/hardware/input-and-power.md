@@ -189,17 +189,35 @@ v10 fixes this in clean C:
 - **Relay/boot click:** a bootloader click before the application may still
   occur; the firmware releases PB3 as early as possible.
 - **Cancellation:** TEST during an automatic scan, post-scan dispatch
-  acquisition or Zener sample stops the measurement and returns safely to idle
-  (cancelling Zener also turns off PF6). Every debounced button press beeps
-  when the Buzzer setting is on, as does each continuous menu-scroll repeat.
-  In manual modes TEST toggles Hold/Resume; short ZENER never activates Zener
-  mode (DHT/Pot toggle Info; resistance modes ignore it), and leaving via long
-  MODE/Tools or the IR switch stops the function.
+  acquisition, Zener sample or Extras Battery test stops the measurement,
+  plays a short cancellation beep (when the Buzzer setting is on) and returns
+  safely to idle using the fast probe release (cancelling Zener also turns off
+  PF6). Every debounced button press beeps when the Buzzer setting is on, as
+  does each continuous menu-scroll repeat. In manual modes TEST toggles
+  Hold/Resume; short ZENER never activates Zener mode (every manual mode uses
+  it to toggle its Info page), and leaving via long MODE/Tools or the IR
+  switch stops the function. Long TEST powers off everywhere except Tools menu
+  detail-page back navigation (and exiting the Tools list to home).
+- **Auto-off protection:** the idle timer resets while TEST or MODE is held,
+  including MODE continuous scrolling in the Tools list, so holding buttons in
+  menus never expires auto-off.
+- **Extras battery test:** Tools → Extras → Battery runs the full one-shot
+  external battery/voltage detection with a cancelable `Measuring...` screen;
+  normal automatic scans use the fast probe discharge and no longer perform
+  battery detection.
+- **Zener Diode UI:** short MODE toggles Zener mode; the dedicated
+  `Zener Diode`/`Vz:` screens fully clear and redraw, always show the measured
+  voltage, and retain the reverse-insertion warning. Stock pinout backdrop
+  remnants were removed from the Zener/idle/unknown screens.
 - **Manual modes / DHT:** Continuity, Live-R and Potentiometer run one bounded
   resistance pair per main-loop tick with cooperative TEST cancellation.
-  DHT11/DHT22 is experimental: the six 3-pin permutations are probed with
-  strong-pull-up retry, an external 4.7k–10k DATA pull-up is recommended and
-  frontend current/voltage limits are unverified.
+  Continuity and Live-R also have a short-MODE Info page with value, threshold
+  and status. DHT11/DHT22 probes all six 3-pin permutations with
+  strong-pull-up retry; an external 4.7k–10k DATA pull-up is recommended and
+  frontend current/voltage limits remain unverified.
+- **IR History:** short TEST on the IR History page resets IR info/history
+  memory and the cached last waveform; it is not a calibration trigger
+  (calibration is Tools → Calibration only).
 - **Display:** the bit-banged ST7735 driver asserts PB6 (CS) once during init
   and leaves it low (the display is the only device on those GPIO lines),
   clocks bytes with an unrolled loop and uses single-window writes for lines.

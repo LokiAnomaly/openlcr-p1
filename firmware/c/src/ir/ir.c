@@ -3,7 +3,7 @@
  * Captures up to IR_MAX_INTERVALS edge intervals (1 us TIM4 ticks); TIM4
  * timeout (15 ms without an edge) ends a frame.  ir_poll() decodes NEC,
  * NEC repeat, Samsung, Sony SIRC, RC5 and RC6 through ir_decode.c and keeps
- * a short newest-first history of unique (non-repeat) frames.
+ * a short newest-first history of decoded non-repeat frames.
  */
 #include "ir.h"
 #include "ir_decode.h"

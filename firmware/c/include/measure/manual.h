@@ -1,10 +1,10 @@
 /* Transient manual functions: Continuity, Live R, Potentiometer and
- * experimental DHT11/DHT22 sensor test.  They are opened from Tools -> Extras,
- * active only until stopped or until the Tools menu, IR switch or low-power
- * path takes over, and are never stored in settings.  Short MODE/ZENER never
- * enters Zener mode while a manual function is active (DHT/Pot toggle Info;
- * resistance modes ignore it).  All run only while idle in component mode
- * (PC14 low, Zener off). */
+ * DHT11/DHT22 sensor test.  They are opened from Tools -> Extras (which also
+ * hosts the one-shot Battery test), active only until stopped or until the
+ * Tools menu, IR switch or low-power path takes over, and are never stored in
+ * settings.  Short MODE/ZENER never enters Zener mode while a manual function
+ * is active; every manual mode uses it to toggle its Info page.  All run only
+ * while idle in component mode (PC14 low, Zener off). */
 #ifndef OPENLCR_C_MANUAL_H
 #define OPENLCR_C_MANUAL_H
 
@@ -39,8 +39,8 @@ void manual_stop(void);
 
 /* Force a screen redraw on next service (used when returning from menu). */
 void manual_request_redraw(void);
-/* Short ZENER press in a manual mode with secondary info pages (DHT/Pot):
- * toggle the info page and return true when consumed. */
+/* Short ZENER press in any active manual mode: toggle the info page and
+ * return true when consumed. */
 bool manual_handle_mode_short(void);
 
 #endif /* OPENLCR_C_MANUAL_H */

@@ -5,12 +5,12 @@ component tester (NSING N32G032, Cortex-M0, 128×128 LCD).
 
 The project started as reverse engineering of the stock v1.2.0 firmware and now
 provides a standalone C11 firmware with stock-style measurements, a Tools menu,
-IR decoding, Zener/voltage mode, manual Continuity/Live-R/Potentiometer modes
-and experimental DHT11/DHT22 support.
+IR decoding, Zener Diode mode, manual Continuity/Live-R/Potentiometer/DHT
+modes and an Extras battery test.
 
-> **Status:** OpenLCR v0.15.1. Single standard profile:
-> **58,601 B** raw (`SHA-256 3ddff2a2…aaba`, reset `0x0800E185`), leaving
-> 279 B below the persistence page (`0x0800FE00`). Flashing is always an
+> **Status:** OpenLCR v0.16.0. Single standard profile:
+> **58,813 B** raw (`SHA-256 32a6b79b…72ce`, reset `0x0800E2F1`), leaving
+> 67 B below the persistence page (`0x0800FE00`). Flashing is always an
 > explicit, port-selected, confirmed operation.
 
 ## Repository layout

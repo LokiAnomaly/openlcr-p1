@@ -50,8 +50,12 @@ void probe_configure_input_float(uint16_t code);
 void probe_drive(uint16_t code, bool high);
 void drive_probe_and_settle(uint16_t code, uint32_t delay_ms);
 uint16_t sample_probe_adc(uint16_t code, uint8_t delay_selector);
-/* Discharge probes and check for external voltage/battery.  When cancelable
- * is true, TEST aborts the discharge loop and returns with probes analog. */
+/* Release/discharge probes to a safe analog state.  The fast variant stops
+ * once the sense nodes are already low (used by scan/timing/abort).  The full
+ * variant also runs the stock 500-sample external-voltage/battery detection
+ * window and sets CLS_BATTERY (used by calibration and Extras -> Battery).
+ * When cancelable is true, TEST aborts and leaves probes analog. */
+void discharge_probes(bool cancelable);
 void discharge_and_check_probes(bool cancelable);
 
 #endif /* OPENLCR_C_PROBE_H */

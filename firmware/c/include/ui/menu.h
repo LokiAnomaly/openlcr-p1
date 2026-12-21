@@ -1,9 +1,10 @@
 /* Flat Tools overlay opened by holding MODE/ZENER while idle.
  *
- * Implemented entries: Extras (Continuity / Live R / DHT / Potentiometer),
- * Continuity threshold (5/10/50/100 OHM), Buzzer, Auto-off, Calibration
- * (status and recalibrate action), Diagnostics, Restore defaults and About.
- * Extras opens transient manual functions directly; they have no On/Off state.
+ * Implemented entries: Extras (Continuity / Live R / DHT / Potentiometer /
+ * Battery), Continuity threshold (5/10/50/100 OHM), Buzzer, Auto-off,
+ * Calibration (status and recalibrate action), Diagnostics, Restore defaults
+ * and About.  Extras opens transient manual functions or runs the one-shot
+ * Battery test directly; they have no On/Off state.
  *
  * Controls:
  *   list   : TEST short = OK/edit/open, ZENER short = next item,
@@ -27,7 +28,8 @@ typedef enum {
     MENU_RESULT_CONTINUE = 0,
     MENU_RESULT_EXIT = 1,
     MENU_RESULT_RECALIBRATE = 2,
-    MENU_RESULT_OPEN = 3
+    MENU_RESULT_OPEN = 3,
+    MENU_RESULT_BATTERY = 4
 } menu_result_t;
 
 /* Start the menu on a fresh list page. */

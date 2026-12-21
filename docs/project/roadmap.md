@@ -1,12 +1,12 @@
 # Roadmap
 
-## Current state: OpenLCR v0.15.1
+## Current state: OpenLCR v0.16.0
 
-- **Single standard profile:** 58,601 B raw, reset `0x0800E185`, SHA-256
-  `3ddff2a201a6facf29e14c807941a2bb8d7dc9e9e5ba872682c37a26ca3caaba`
+- **Single standard profile:** 58,813 B raw, reset `0x0800E2F1`, SHA-256
+  `32a6b79bb16db424c5c9f4d5d2049ee6412f602bfda1d8cbcf28fb3dba5b72ce`
   (reproducible with `OPENLCR_BUILD_DATE="Dec 21 2026"`); carrier 59,324 B
-  SHA-256 `e7d4ec81ba0cffb62057b2027d51200fcdd1a9a6c3b087e5bbd8b1ec02521161`,
-  116 packets with the final persistence page erased. 279 B remain free
+  SHA-256 `d6b45fd8c746b34337f233a2a30307f352423db53b3236b6c2437b9d56999866`,
+  116 packets with the final persistence page erased. 67 B remain free
   below the persistence page; `.bss` is 1,688 B.
 - **Persistence:** calibration and settings share one 48-byte CRC-32 record
   on the final flash page `0x0800FE00–0x08010000`; the application occupies
@@ -18,16 +18,23 @@
   hash-pinned.
 - **Tests:** host logic, build reproducibility, updater framing, packaging and
   measurement-parser tests (`make test`).
-- **Highlights:** responsive manual Continuity/Live-R/Potentiometer modes with
-  bounded per-pair resistance measurement, locked potentiometer terminal
-  mapping with smoothed readings, position bar and WEAR/WIPER/OPEN diagnostics,
-  compile-time Zener/manual averaging parameters, consistent auto-off presets,
-  consolidated Extras menu page, shared title/divider headers across result,
-  manual, IR, DHT and menu screens, TEST cancellation through scan/dispatch/
-  Zener measurements, press/menu-repeat beeps, hierarchical long-TEST back in
-  menus, manual-mode Zener suppression, more proportional DHT icon with static
-  units/labels and value-only updates, DHT strong-pull-up retry, IR Info/NEC
-  fixes, and `-Oz` UI sizing.
+- **Highlights:** Extras now hosts one-shot Battery measurement (status and
+  cancellation, result via the battery renderer) while automatic scans use
+  the fast probe release and no longer run the slow external-battery window;
+  Zener UI renamed to `Zener Diode`/`Vz:` with full cleared/idle/measuring/
+  result redraws, always-rendered voltage and no stock pinout backdrop;
+  every manual mode (including Continuity/Live R) toggles a secondary Info
+  page; IR History TEST resets IR info/history memory; auto-off is held while
+  TEST/MODE is down; cancellation plays a short beep; low-battery detection
+  requires two consecutive low samples; calibration validates timing bytes on
+  record load. Earlier work retained: responsive Continuity/Live-R/
+  Potentiometer modes, locked pot mapping with WEAR/WIPER/OPEN diagnostics,
+  consolidated Extras menu, shared title/divider headers, cooperative TEST
+  cancellation, press/menu-repeat beeps, hierarchical long-TEST back,
+  manual-mode Zener suppression, DHT strong-pull-up retry/value-only updates
+  (with external pull-up caveat), Pot Info/main Pot partial-glyph value
+  refresh (units/`%` left untouched when field length is unchanged, `Mis:`/
+  `Err:` shifted left for two-digit values) and `-Oz` UI sizing.
 
 ## Deferred standalone features
 

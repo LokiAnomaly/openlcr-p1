@@ -92,7 +92,7 @@ class CFirmwareBuildTests(unittest.TestCase):
                                        build_date="Dec 21 2026")
             self.assertEqual(raw, raw_again)
             self.assertGreater(len(raw), 48 * 4)
-            self.assertIn(b"OpenLCR v0.15.1", raw)
+            self.assertIn(b"OpenLCR v0.16.0", raw)
             self.assertNotIn(b"Stock UI", raw)
             self.assertIn(b"Created by", raw)
             self.assertIn(b"Lefteris Garyfalakis", raw)
@@ -128,7 +128,7 @@ class CFirmwareBuildTests(unittest.TestCase):
                 self.assertIn(item, raw)
             for item in (b"Live R", b"Pot", b"DHT11", b"DHT22", b"5 OHM",
                          b"10 OHM", b"50 OHM", b"100 OHM", b"HOLD", b"LIVE",
-                         b"TEST: Hold/Resume", b"OPEN", b"CONTINUITY",
+                         b"TEST: Hold/Resume", b"OPEN", b"Continuity",
                          b"Thresh:", b"Total:", b"Pos:",
                          b"Humidity:", b"Temp:", b"Detecting pinout...",
                          b"No response", b"Checksum err", b"TEST: Recheck",
@@ -143,7 +143,16 @@ class CFirmwareBuildTests(unittest.TestCase):
             self.assertIn(b"MOHM", raw)
             self.assertIn(b"Calibration page", raw)
             self.assertIn(b"Remove all parts", raw)
-            self.assertIn(b"Calibration done", raw)
+            self.assertIn(b"Calibrated", raw)
+            self.assertIn(b"Saved", raw)
+            self.assertIn(b"Battery", raw)
+            self.assertIn(b"Zener Diode", raw)
+            self.assertIn(b"Vz:", raw)
+            self.assertIn(b"No frame yet", raw)
+            self.assertNotIn(b"Voltage Regulator", raw)
+            self.assertNotIn(b"Vext:", raw)
+            self.assertNotIn(b"Calibration done", raw)
+            self.assertNotIn(b"from sockets 1 2 3", raw)
             self.assertIn(b"Low power", raw)
             self.assertLessEqual(build.BASE + len(raw), build.APP_LIMIT)
             self.assertNotIn(b"Check Pin", raw)
@@ -176,7 +185,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         decode_c = src("ir_decode.c").read_text()
         settings = src("settings.c").read_text()
         storage = src("storage.c").read_text()
-        self.assertIn('OPENLCR_VERSION          "0.15.1"', config)
+        self.assertIn('OPENLCR_VERSION          "0.16.0"', config)
         self.assertIn("#define OPENLCR_BUILD_DATE       __DATE__", config)
         self.assertNotIn("OPENLCR_STOCK_BASELINE", config)
         self.assertIn("../../lang/lang_en.inc", i18n_c)
@@ -268,6 +277,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         settings = src("settings.c").read_text()
         storage = src("storage.c").read_text()
         manual = src("manual.c").read_text()
+        calibration = src("calibration.c").read_text()
         dht = src("dht.c").read_text()
         for item in ("STR_MENU_EXTRAS", "STR_CONTINUITY",
                      "STR_MENU_BUZZER", "STR_MENU_AUTO_OFF", "STR_MENU_CALIBRATION",
@@ -288,8 +298,9 @@ class CFirmwareBuildTests(unittest.TestCase):
                    "MENU_RESULT_RECALIBRATE", "MENU_RESULT_OPEN",
                    "menu_open_mode", "draw_page_rows", "format_iso_date",
                    "menu_tick_5ms", "g_nav_repeat", "draw_battery_icon",
-                   "SCREEN_EXTRAS", "ITEM_EXTRAS", "kModeChoices[4]",
-                   "kModeValues[4]", "draw_choice_detail", "draw_choice_rows"):
+                   "SCREEN_EXTRAS", "ITEM_EXTRAS", "kModeChoices[5]",
+                   "kModeValues[4]", "MENU_RESULT_BATTERY", "draw_choice_detail",
+                   "draw_choice_rows"):
             self.assertIn(fn, menu + menu_h)
         self.assertNotIn("SCREEN_MODULES", menu)
         self.assertNotIn("SCREEN_TEST_MODE", menu)
@@ -413,7 +424,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("manual_stop();", main)
         self.assertIn("manual_start(menu_open_mode())", main)
         self.assertIn("manual_toggle_hold();", main)
-        self.assertIn("if (manual_mode_active()) {\n                g_idle_ticks = 0UL;\n                g_auto_expired = 0U;\n                manual_toggle_hold();", main)
+        self.assertIn("} else if (manual_mode_active()) {\n            g_idle_ticks = 0UL;\n            g_auto_expired = 0U;\n            manual_toggle_hold();", main)
         self.assertIn("if (event != 0U) {\n            g_idle_ticks = 0UL;\n            g_auto_expired = 0U;\n        }", main)
         self.assertIn("ui_draw_calibration_screen(11U)", main)
         self.assertIn("g_measure.sample_count = 10U;", manual)
@@ -530,6 +541,10 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("STR_POT_MIS", manual)
         self.assertIn("g_pot_bar_width", manual)
         self.assertIn("g_pot_stable", manual)
+        self.assertIn("lcr_lcd_draw_char12((uint8_t)(x + i * 6U), y, value[i], fg, MANUAL_BG);", manual)
+        self.assertIn("text_at(76U, 98U, LCR_TR(STR_POT_MIS), MANUAL_FG);", manual)
+        self.assertIn("patch_field_fg(g_info_lines[6], sizeof(g_info_lines[6]), val,\n                   106U, 98U, MANUAL_FG);", manual)
+        self.assertIn("text_at(76U, 98U, LCR_TR(STR_POT_ERR), MANUAL_FG);", manual)
         self.assertNotIn("wiper_drop", manual)
         self.assertIn("g_dht_try_strong", manual)
         self.assertIn("g_dht_lock_strong", manual)
@@ -539,9 +554,36 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("STR_POT_TITLE", render)
         self.assertIn("screen_header", render)
         self.assertIn("screen_header(pnp ? STR_P_JFET : STR_N_JFET);", render)
-        self.assertIn("screen_header(STR_VOLTAGE_REGULATOR);", render)
-        self.assertIn("discharge_and_check_probes(true)", extra + measure)
+        self.assertIn("screen_header(STR_ZENER_DIODE);", render)
+        self.assertIn("STR_VZ", render)
+        self.assertIn("discharge_probes(true)", extra + measure)
+        self.assertIn("discharge_and_check_probes(true)", main)
         self.assertIn("measure_cancel_poll()", extra)
+        self.assertIn("run_battery_measurement", main)
+        self.assertIn("STR_BATTERY", menu)
+        self.assertIn("resistance_info_screen_update", manual)
+        self.assertIn("ir_reset_info();\n                g_ir_has_last = 0U;", main)
+        self.assertIn("if (input_mode_pressed() || input_test_pressed())", main)
+        self.assertIn("if (g_ir_screen == IR_SCREEN_HISTORY)", main)
+        self.assertIn("if (++g_bat_low_count >= 2U)", main)
+        self.assertIn("g_bat_low_count = 0U;", main)
+        self.assertIn("measure_reset_all_results();\n    uint8_t prev_payload[16];", main)
+        self.assertIn("discharge_and_check_probes(false)", calibration)
+        self.assertNotIn("CLS_BATTERY", measure)
+        self.assertIn("discharge_probes(false)", main)
+        self.assertIn("ui_draw_manual_info_backdrop(LCR_TR(continuity ? STR_CONTINUITY : STR_TEST_LIVER),", manual)
+        self.assertIn("resistance_status", manual)
+        self.assertIn("clear_screen();\n    screen_header(STR_ZENER_DIODE);", render)
+        self.assertIn("title_centered(87U, LCR_TR(STR_MEASURING));", render)
+        self.assertNotIn("draw_stock_backdrop", render)
+        self.assertNotIn("g_backdrop_drawn", render)
+        self.assertIn("STR_ZENER_DIODE", lang)
+        self.assertIn("STR_VZ", lang)
+        self.assertNotIn("STR_VOLTAGE_REGULATOR", lang)
+        self.assertNotIn("STR_VEXT", lang)
+        self.assertNotIn("STR_MANUAL_CONT_OK", lang)
+        self.assertIn("cancel_beep();", main)
+        self.assertIn("timing_ok", calibration)
         self.assertIn("cancel_measurement_if_requested", main)
         self.assertIn("abort_measurement_cleanup();", main)
         self.assertIn("oz_files", (ROOT / "tools" / "builder.py").read_text())

@@ -247,23 +247,40 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
 
 - **Automatic scan:** six role permutations with pre-scan discharge/settle and
   a capacitor confirmation pass; classification, R/L/C, ESR, Vloss and timing
-  stages follow the recovered stock order. TEST during an automatic scan,
-  post-scan dispatch acquisition (ESR/Vloss, diode, inductance, FET timing)
-  or Zener sampling aborts cooperatively (discharge probes, wait for release,
-  release PB3, return to idle); cancelling a Zener measurement also disables
-  Zener/PF6.
+  stages follow the recovered stock order. Scan, timing and abort paths use
+  the fast `discharge_probes()` release (stops immediately when all sense
+  nodes are already low; no 500-sample external-voltage window), while
+  calibration and the explicit Extras → Battery test use
+  `discharge_and_check_probes()`. External battery detection is therefore no
+  longer part of normal auto measurement. TEST during an automatic scan,
+  post-scan dispatch acquisition (ESR/Vloss, diode, inductance, FET timing),
+  Zener sampling or Extras Battery aborts cooperatively with a cancellation
+  beep, fast probe release, button-release wait, PB3 release and return to
+  idle; cancelling a Zener measurement also disables Zener/PF6.
 - **Calibration:** open-socket flow (socket pads 1/2/3, MODE skip), PB3
-  bracketing, validation of ADC scale and timing bytes with defaults fallback
-  on first boot or previous-calibration retention when recalibrating. The
+  bracketing, validation of ADC scale (`3000..7000`) and timing bytes (`0` for
+  defaults or `1..200`) on save and record load, with defaults fallback on
+  first boot or previous-calibration retention when recalibrating. The
   Calibration menu page shows status/action while Diagnostics holds the
   numeric calibration values. Standard builds persist calibration and settings
   together in one CRC-32 protected record on the final flash page
   `0x0800FE00–0x08010000`.
+- **Battery test (Extras):** the fifth Extras entry runs the full external
+  voltage/battery probe detection once, shows a cancelable `Measuring...`
+  status screen, and renders the existing `render_battery()` result (`Bat:`
+  value in mV, source/polarity diagram) on success. If no external source is
+  present the status reports `OPEN`. It is not triggered by the automatic
+  component scan.
 - **Manual functions (transient, opened from Tools → Extras; no persisted
   On/Off state):** Continuity, Live-R and Potentiometer use
   `measure_manual_resistance(r0, r1, r2)` with stock settling/sampling
   selectors, direct scaled ADC averages and cooperative TEST cancellation,
-  one pair per main-loop tick.
+  one pair per main-loop tick. Short MODE/ZENER toggles the Info page in every
+  manual mode; Continuity/Live-R show current value, continuity threshold and
+  status there. Potentiometer Info/main value patches clear and redraw only
+  the changed glyph prefix when the field length is unchanged, preserving
+  trailing OHM and `%` glyphs; the Pot Info `Mis:` and main `Err:` fields are
+  shifted one character left so two-digit values fit on the 128 px panel.
   `OPENLCR_MANUAL_AVG_CYCLES` controls averaging of Continuity/Live R blocks
   (default 1). Potentiometer keeps
   the three pair readings, smooths updates, and only locks the end/wiper
@@ -279,14 +296,19 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   position %, a live position bar and colored status; `Pot Info` shows L/R
   legs, sweep span, mismatch % and fault count. Taper recognition is
   deferred.
-- **Zener mode:** PF6 boost enabled, ADC channel 2 sampled/scaled with
-  saturation using `OPENLCR_ZENER_SAMPLES` samples (stock default 10),
-  reverse-insertion warning.
-- **DHT11/DHT22 (experimental):** six 3-pin permutations with strong-pull-up
-  retry, 20 ms start and adaptive pulse thresholds; the screen uses a more
-  proportional sensor icon with static `%`/`C` units and number-only value
-  refreshes. DHT Info draws its labels once and patches only changed values
-  (type, pinout, raw bytes, checksum, frames/errors, last status).
+- **Zener Diode mode:** PF6 boost enabled, ADC channel 2 sampled/scaled with
+  saturation using `OPENLCR_ZENER_SAMPLES` samples (stock default 10). The
+  dedicated `Zener Diode` screens fully clear and redraw (no stock
+  backdrop/pinout remnants); the `Vz:` voltage is always rendered, including
+  readings outside the stock valid band, with the reverse-insertion warning
+  driven by the range flag.
+- **DHT11/DHT22:** six 3-pin permutations with strong-pull-up retry, 20 ms
+  start and adaptive pulse thresholds; the screen uses a proportional sensor
+  icon with static `%`/`C` units and number-only value refreshes. DHT Info
+  draws its labels once and patches only changed values (type, pinout, raw
+  bytes, checksum, frames/errors, last status). An external 4.7k–10k DATA
+  pull-up is recommended; wrong candidates briefly bias the sensor through
+  the frontend resistors and pin current/voltage remain unverified.
 - **Persistence:** one 48-byte CRC-32 protected record on the final flash
   page holds the 16-byte calibration payload and the 8-byte settings payload.
   Calibration and settings are rewritten together because the page erases as

@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "ir.h"
+#include "i18n.h"
 
 void pin_check_diagnostics(void);
 
@@ -34,6 +35,7 @@ void ui_draw_resistance_backdrop(uint8_t mode, uint8_t valid,
 void ui_draw_pot_backdrop(uint8_t mapped, uint8_t wiper,
                           uint8_t end_a, uint8_t end_b);
 void ui_draw_manual_info_backdrop(const char *title, const char *hint);
+void ui_draw_battery_status(text_id_t status);
 void ui_reset_ir_result_screen(void);
 void ui_draw_calibration_screen(uint8_t step);
 void ui_draw_low_power_screen(uint8_t seconds);

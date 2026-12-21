@@ -17,7 +17,6 @@
 
 typedef enum {
     STR_CAL_PAGE = 0,        /* Calibration page */
-    STR_CAL_DONE,            /* Calibration done */
     STR_SAVED,               /* Saved */
     STR_CAL_FAILED,          /* Calibration failed */
     STR_USING_DEFAULTS,      /* Using defaults */
@@ -26,8 +25,6 @@ typedef enum {
     STR_CAL_RUNNING,         /* Calibrating... */
     STR_KEEP_OPEN,           /* Keep sockets open */
     STR_REMOVE_PARTS,        /* Remove all parts */
-    STR_FROM_SOCKETS,        /* from sockets 1 2 3 */
-    STR_KEEP_THEM_OPEN,      /* Keep them open */
     STR_MODE_SKIP,           /* MODE: Skip */
 
     STR_LOW_POWER,           /* Low power */
@@ -38,7 +35,7 @@ typedef enum {
     STR_IR_DECODING,         /* Infrared Decoding */
     STR_ADDRESS_CODE,        /* Address Code */
     STR_COMMAND_CODE,        /* Command Code */
-    STR_VOLTAGE_REGULATOR,   /* Voltage Regulator */
+    STR_ZENER_DIODE,         /* Zener Diode */
     STR_DIODE,               /* Diode */
     STR_REVERSE_INSERTION,   /* +/- Reverse */
     STR_INSERTION,           /* Insertion ! */
@@ -83,7 +80,7 @@ typedef enum {
     STR_VLOSS,               /* vloss: */
     STR_ESR,                 /* esr: */
     STR_BAT,                 /* Bat: */
-    STR_VEXT,                /* Vext: */
+    STR_VZ,                  /* Vz: */
 
     STR_MENU_TITLE,          /* Tools */
     STR_MENU_EXTRAS,         /* Extras */
@@ -149,7 +146,6 @@ typedef enum {
     STR_MANUAL_HINT,         /* TEST: Hold/Resume */
     STR_MANUAL_R,            /* R: */
     STR_MANUAL_OPEN,         /* OPEN */
-    STR_MANUAL_CONT_OK,      /* CONTINUITY */
     STR_MANUAL_THRESH,       /* Thresh: */
     STR_MANUAL_TOTAL,        /* Total: */
     STR_MANUAL_POS,          /* Pos: */

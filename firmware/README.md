@@ -1,7 +1,7 @@
 # Firmware developer guide
 
 This directory contains the OpenLCR-P1 C11 firmware sources and linker script.
-The active firmware lives under [c/](c/) (OpenLCR v0.15.1). The
+The active firmware lives under [c/](c/) (OpenLCR v0.16.0). The
 builder, packager and flasher live in [../tools/](../tools/) and are documented
 in [tools/README.md](../tools/README.md).
 
@@ -9,7 +9,7 @@ in [tools/README.md](../tools/README.md).
 
 | Path | Purpose |
 | --- | --- |
-| `c/include/config.h` | Firmware version (`0.15.1`), `__DATE__`-based build date, language selection, feature switches and factory defaults. |
+| `c/include/config.h` | Firmware version (`0.16.0`), `__DATE__`-based build date, language selection, feature switches and factory defaults. |
 | `c/include/board/` | N32G032 register/board headers, ADC, inputs, LCD, probe and timing interfaces. |
 | `c/include/measure/` | Measurement, calibration, inductance tables, manual modes and DHT interfaces. |
 | `c/include/storage/` | Settings and flash persistence interfaces. |
@@ -18,7 +18,7 @@ in [tools/README.md](../tools/README.md).
 | `c/include/system/` | Freestanding math/runtime interfaces. |
 | `c/src/main.c` | Boot sequence, calibration gate, main loop and state-machine routing. |
 | `c/src/board/` | Board/clock/power, inputs, ADC, probe, timing and ST7735 LCD drivers. |
-| `c/src/measure/` | Measurement engine, calibration, inductance tables, manual modes and experimental DHT11/DHT22. |
+| `c/src/measure/` | Measurement engine, calibration, inductance tables, manual modes and DHT11/DHT22. |
 | `c/src/storage/` | Settings validation and final-page flash persistence. |
 | `c/src/ui/` | i18n lookup, UI assets/fonts, renderers and Tools/Extras menu. |
 | `c/src/ir/` | IR capture, multi-protocol decode and NEC decoder. |
@@ -53,11 +53,11 @@ asserts that `.data` is empty because the raw binary has no separate RAM load
 segment.
 
 Current release artifact (reproducible with `OPENLCR_BUILD_DATE="Dec 21 2026"`):
-raw `artifacts/openlcr.bin` is 58,601 bytes, reset `0x0800E185`, SHA-256
-`3ddff2a201a6facf29e14c807941a2bb8d7dc9e9e5ba872682c37a26ca3caaba`;
+raw `artifacts/openlcr.bin` is 58,813 bytes, reset `0x0800E2F1`, SHA-256
+`32a6b79bb16db424c5c9f4d5d2049ee6412f602bfda1d8cbcf28fb3dba5b72ce`;
 carrier `artifacts/openlcr-usb.bin` is 59,324 bytes, SHA-256
-`e7d4ec81ba0cffb62057b2027d51200fcdd1a9a6c3b087e5bbd8b1ec02521161`.
-Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 279
+`d6b45fd8c746b34337f233a2a30307f352423db53b3236b6c2437b9d56999866`.
+Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 67
 bytes free before the persistence page; `.bss` is 1,688 bytes. Without a
 pinned build date the `__DATE__` string changes the hash but not the layout or
 size.
@@ -77,11 +77,11 @@ size.
 - **Settings compatibility:** the payload is fixed at 8 bytes. Manual functions
   are transient and never stored as settings.
 - **Calibration validation:** ADC scale must be `3000..7000` and timing bytes
-  `1..200`; implausible results are never persisted. On a fresh/invalid record
-  failure falls back to defaults (scale `4940`, zero timing) and shows `Using
-  defaults`; recalibrating a device with a valid record keeps the previous
-  calibration and shows `Keeping previous`. Records with an invalid scale are
-  rejected on load.
+  must be `0` (default offsets) or `1..200`; implausible results are never
+  persisted. On a fresh/invalid record failure falls back to defaults (scale
+  `4940`, zero timing) and shows `Using defaults`; recalibrating a device with
+  a valid record keeps the previous calibration and shows `Keeping previous`.
+  Records with an invalid scale or timing bytes are rejected on load.
 - **Calibration flow:** `run_calibration_flow()` resets measurement sample
   count to the stock default, raises PB3 and waits 20 ms before the open-probe
   check, holds PB3 through calibration and lowers it on skip/completion.
@@ -140,54 +140,74 @@ To add a language:
 
 - **Boot:** settings defaults, board/clock/timers, inputs, ADC, read-only
   calibration load, settings load from the persistence record, splash (FNIRSI
-  logo + centered `OpenLCR v0.15.1`), then open-socket calibration if no valid
+  logo + centered `OpenLCR v0.16.0`), then open-socket calibration if no valid
   record.
 - **Main loop:** TIM6-paced 5 ms ticks, 20 ms debounced button events, battery
-  supervision (5 s low-battery countdown), configurable auto-off (30s / 60s /
-  120s / 300s / Off, applied consistently in every mode), state machine
-  `IDLE / BUSY_CHECK / MEASURE / ZENER_MEASURE / DISPATCH` plus the Tools menu
-  and active manual mode service.
+  supervision (two consecutive low samples, then the 5 s low-battery
+  countdown), configurable auto-off (30s / 60s / 120s / 300s / Off, applied
+  consistently in every mode and reset while TEST or MODE is held), state
+  machine `IDLE / BUSY_CHECK / MEASURE / ZENER_MEASURE / DISPATCH` plus the
+  Tools menu and active manual mode service.
 - **Inputs:** PC13 TEST, PF7 MODE/ZENER, PC14 transistor/IR switch. In
   component mode (PC14 low) short MODE toggles Zener mode; in IR mode (PC14
-  high) short MODE cycles IR screens and never enables Zener (entering IR
-  clears any active Zener/PF6). Long MODE in idle opens Tools in either mode.
-  In Tools, TEST short = OK/edit/open, ZENER short = next/back, long ZENER =
-  continuous next while held; long TEST in a detail page goes back to the
-  Tools list, while long TEST on the list leaves to home (hold TEST again at
-  home to power off). Hints list TEST first (`TEST:OK ZENER:Next`,
+  high) short MODE cycles waveform -> IR Info -> IR History and never enables
+  Zener (entering IR clears any active Zener/PF6). TEST short on IR History
+  resets IR info/history memory and the cached last waveform (TEST is not a
+  calibration trigger). Long MODE in idle or during a manual function opens
+  Tools. In Tools, TEST short = OK/edit/open, ZENER short = next (list) / next
+  choice (Extras) / back (detail), long ZENER = continuous next while held
+  (list) or back to the list (detail); long TEST backs out of a detail page
+  to the Tools list, while long TEST on the list leaves to home (hold TEST
+  again at home to power off). Hints list TEST first (`TEST:OK ZENER:Next`,
   `TEST:OK ZENER:Back`, `TEST:Recal ZENER:Back`, `TEST:Yes ZENER:No`).
   Flipping the PC14 switch while Tools is open saves and exits directly into
-  that mode.
+  that mode. Every active manual function consumes short MODE/ZENER to toggle
+  its Info page instead of entering Zener mode.
 - **Buzzer:** PB8 uses AF5 (`TIM8_CH1`) via `GPIOB_AFRH`, with TIM8 `BDTR`
   MOE bit15 and `CR1` ARPE+CEN enabled. The Buzzer setting gates beeps on every
   debounced button press, each continuous menu-scroll repeat, confirm/result/
-  IR-decode events, and the continuous continuity tone. Starting a test uses
-  the press beep instead of a separate TEST-start tone.
+  IR-decode events, the continuous continuity tone, and a 20 ms cancellation
+  beep when TEST aborts an automatic, Zener or Extras battery measurement.
+  Starting a test uses the press beep instead of a separate TEST-start tone.
 - **Auto measurement:** six role permutations, classification paths, R/L and
   timing stages; pre-scan discharge/settle and a capacitor confirmation pass
-  guard against residual-charge false classifications. Pressing TEST during
-  the scan, dispatch acquisitions or Zener sample aborts safely (discharge
-  probes, wait for release, release PB3, return to idle; cancelling a Zener
-  measurement also turns off PF6/Zener mode).
-- **Zener mode:** PF6 on, ADC channel 2 sampled/scaled with saturation;
-  `OPENLCR_ZENER_SAMPLES` sets the ADC sample count (stock default 10);
-  reverse-insertion warning screen.
+  guard against residual-charge false classifications. Scans and timing use
+  the fast probe discharge, which returns immediately once the sense nodes are
+  already low and no longer runs the 500-sample external-voltage/battery
+  window, so normal automatic detection is faster. External battery detection
+  is not part of the automatic scan; it lives in Extras → Battery (calibration
+  still runs the full probe check). Pressing TEST during the scan, dispatch
+  acquisitions or Zener sample beeps and aborts safely (fast probe release,
+  wait for release, release PB3, return to idle; cancelling a Zener measurement
+  also turns off PF6/Zener mode).
+- **Zener Diode mode:** PF6 on, ADC channel 2 sampled/scaled with saturation;
+  `OPENLCR_ZENER_SAMPLES` sets the ADC sample count (stock default 10). The
+  dedicated `Zener Diode` idle/measuring/result screens fully clear and redraw
+  (no stock backdrop/pinout remnants), show the measured voltage under `Vz:`
+  even outside the stock valid band, and show the reverse-insertion warning
+  when the range flag is clear.
+- **Battery test (Extras):** the fifth Extras entry runs one-shot external
+  battery/voltage detection via the full probe check, with a cancelable
+  `Measuring...` status screen. On success it renders the existing battery
+  diagram/value result (`Bat:` ... mV); with no external source it shows
+  `OPEN`. It is never invoked by the automatic component scan.
 - **Manual functions / Extras (component mode, PC14 low):** Tools → Extras
-  lists Continuity, Live R, DHT and Potentiometer. TEST opens the selected
-  function directly and exits the menu; there is no On/Off state and no
-  persisted test mode. ZENER short steps through the choices, long ZENER goes
-  back. While a manual function is active, short ZENER never enables Zener
-  mode: DHT/Potentiometer toggle their Info page and Continuity/Live R ignore
-  it; long ZENER opens Tools and stops the function. Entering Tools from an
-  active function stops it and
-  returning home resumes normal Auto measurement. Continuity/Live
-  R/Potentiometer use the bounded per-pair `measure_manual_resistance()`
-  primitive with stock settling/sampling selectors (one pair per main loop
-  tick, cooperative TEST cancellation, no full-scan timing) so readings match
-  the automatic resistance path. Backdrops use stock-style green diagrams +
-  colored numbered pads and value-only updates; static labels are drawn once
-  per backdrop. Continuity displays resistance/threshold/`CONTINUITY`/`OPEN`
-  and sounds a continuous tone in range with Buzzer on.
+  lists Continuity, Live R, DHT, Potentiometer and Battery. TEST opens the
+  selected function directly (Battery runs the one-shot test) and exits the
+  menu; there is no On/Off state and no persisted test mode. ZENER short steps
+  through the choices, long ZENER goes back. While a manual function is active,
+  short ZENER never enables Zener mode: every manual mode toggles its Info page
+  (Continuity and Live R show value, threshold for Continuity, and status);
+  long ZENER opens Tools and stops the function. Entering Tools from an active
+  function stops it and returning home resumes normal Auto measurement.
+  Continuity/Live R/Potentiometer use the bounded per-pair
+  `measure_manual_resistance()` primitive with stock settling/sampling
+  selectors (one pair per main loop tick, cooperative TEST cancellation, no
+  full-scan timing) so readings match the automatic resistance path. Backdrops
+  use stock-style green diagrams + colored numbered pads and value-only
+  updates; static labels are drawn once per backdrop. Continuity displays
+  resistance/threshold/`Continuity`/`OPEN` and sounds a continuous tone in
+  range with Buzzer on.
   Potentiometer detects the wiper/end mapping from fresh raw pair readings
   only while the wiper is away from the extreme endpoints, requiring three
   consecutive consistent cycles before locking; the mapping then stays fixed
@@ -206,21 +226,21 @@ To add a language:
   `OPENLCR_MANUAL_AVG_CYCLES` sets the number of measurement blocks averaged
   for Continuity/Live R (default 1, fastest); potentiometer uses its own fixed
   smoothing for responsive tracking, and auto component scan stays single-pass.
-- **Experimental DHT11/DHT22:** Tools → Extras hosts the single `DHT`
-  function. Entering or resuming DHT probes the six 3-pin VDD/DATA/GND
+- **DHT11/DHT22:** Tools → Extras hosts the single `DHT` function. Entering or resuming DHT probes the six 3-pin VDD/DATA/GND
   permutations in order (`V-D-G`, `G-V-D`, `G-D-V`, `V-G-D`, `D-V-G`,
   `D-G-V`) with a strong sense-pin pull-up retry, locks the successful mode
   and renders a more compact white DHT22 / blue DHT11 icon with values.
   Only the number fields repaint; static `%` and `C` units and labels stay
   on the panel. Short ZENER toggles `DHT Info` (type, pins, raw 5-byte hex,
   checksum, frames/errors, last status); its labels are drawn once and only
-  changed values are patched. TEST rechecks when absent. DHT remains
-  experimental: an external 4.7k–10k DATA pull-up is recommended and frontend
-  current/voltage limits are unverified.
+  changed values are patched. TEST rechecks when absent. An external
+  4.7k–10k DATA pull-up is recommended, wrong pinout candidates briefly bias
+  the sensor through the frontend resistors, and pin current/voltage limits
+  remain unverified.
 - **IR mode:** PC14 high selects IR; TIM4/EXTI capture and multi-protocol
   decode (NEC, RC6 and others), waveform/Info screens, optional decode beep.
 - **Tools menu:** flat paged overlay with Extras (Continuity, Live R, DHT,
-  Potentiometer), Continuity threshold, Buzzer, Auto-off, Calibration,
+  Potentiometer, Battery), Continuity threshold, Buzzer, Auto-off, Calibration,
   Diagnostics, Restore defaults and About. Manual functions are opened
   directly, not toggled On/Off. Calibration shows `Calibrated` or `Using
   defaults` status plus the recalculate action; Diagnostics shows the battery
@@ -228,9 +248,15 @@ To add a language:
   persistence page with CRC-32.
 - **Display refresh:** result screens use the shared title + divider header
   and reuse their title/diagram, clearing only value rows when the
-  component/role layout is unchanged; identification backdrops are cached; IR
-  result/info/history rows are patched only when changed;
+  component/role layout is unchanged; Zener idle/measuring/result screens and
+  identification/idle/unknown screens fully clear and redraw with a header
+  layout (no cached stock pinout backdrop); IR result/info/history rows are
+  patched only when changed;
   manual/Continuity/Potentiometer/DHT screens patch individual value rows;
+  when a patched value keeps the same cell length only the changed glyph
+  prefix is cleared/redrawn, so unchanged units/`%` glyphs (including Pot
+  Info OHM and `%` suffixes) are not refreshed; the Pot Info `Mis:` and main
+  Pot `Err:` fields sit one character left so two-digit values fit on-screen.
   DHT Info labels and DHT `%`/`C` units stay static. Menu list navigation repaints only the affected rows (page changes
   repaint only the list area). Full clears reset all caches.
 

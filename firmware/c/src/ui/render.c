@@ -662,8 +662,6 @@ static void symbol_zener(void)
  * clear or an external screen (menu) calls ui_invalidate_cache(). */
 static uint8_t g_id_cache;
 static bool g_id_cache_valid;
-static bool g_backdrop_drawn;
-static bool g_warning_visible;
 static uint32_t g_result_key;
 static bool g_result_key_valid;
 static bool g_ir_result_drawn;
@@ -681,8 +679,7 @@ static char g_ir_history_lines[5][24];
 
 enum {
     RK_NPN = 1, RK_JFET, RK_MOSFET, RK_IGBT, RK_DIODE, RK_DUAL_DIODE,
-    RK_CAP, RK_INDUCTOR, RK_RES, RK_DUAL_RES, RK_THYRISTOR, RK_BATTERY,
-    RK_ZENER
+    RK_CAP, RK_INDUCTOR, RK_RES, RK_DUAL_RES, RK_THYRISTOR, RK_BATTERY
 };
 
 static uint32_t result_key(uint8_t type, uint32_t bits)
@@ -693,8 +690,6 @@ static uint32_t result_key(uint8_t type, uint32_t bits)
 static void reset_screen_cache(void)
 {
     g_id_cache_valid = false;
-    g_backdrop_drawn = false;
-    g_warning_visible = false;
     g_result_key_valid = false;
     g_ir_result_drawn = false;
     g_ir_info_valid = 0U;
@@ -1291,9 +1286,8 @@ static void render_battery(void)
     text((uint8_t)(6U * digits + 30U), 87U, "mV");
 }
 
-/* Stock Zener result screen from 0x08007E70: title rows, regulator symbol,
- * Vext = raw / 1000.0 with two decimals, and the reverse/insertion warning
- * when the range flag bit (bit1) is clear. */
+/* Zener result screen: always fully redraw so a previous component diagram
+ * or measurement text cannot remain behind the voltage result. */
 static void draw_zener_value(void)
 {
     uint16_t raw = g_measure.zener_value;
@@ -1305,12 +1299,10 @@ static void draw_zener_value(void)
 
 void render_zener_result(void)
 {
-    bool full = result_begin(result_key(RK_ZENER, 0U), 87U);
-    if (full) {
-        screen_header(STR_VOLTAGE_REGULATOR);
-        symbol_zener();
-    }
-    text(6U, 87U, LCR_TR(STR_VEXT));
+    clear_screen();
+    screen_header(STR_ZENER_DIODE);
+    symbol_zener();
+    text(6U, 87U, LCR_TR(STR_VZ));
     draw_zener_value();
     if ((g_measure.zener_flags & 2U) == 0U) {
         text(6U, 100U, LCR_TR(STR_REVERSE_INSERTION));
@@ -1320,27 +1312,10 @@ void render_zener_result(void)
 
 
 /* ------------------------- Identification screens ----------------------- */
-static void draw_stock_backdrop(void)
-{
-    /* Stock 0x0800DF10: green warning icon, cyan rounded panel and two rows
-     * of black key boxes with white labels. */
-    draw_warning_green();
-    fill_rounded_rect(6U, 79U, 121U, 121U, 3U, PANEL_CYAN);
-    static const uint8_t box_x[7] = {19U, 32U, 44U, 62U, 74U, 87U, 99U};
-    static const char *const top_lbl[7] = {"1", "2", "3", "1", "2", "3", "2"};
-    static const char *const bot_lbl[7] = {"K", "A", "A", "1", "2", "3", "3"};
-    for (uint8_t i = 0U; i < 7U; ++i) {
-        fill_rounded_rect(box_x[i], 84U, (uint8_t)(box_x[i] + 8U), 97U, 0U, BG_BLACK);
-        text((uint8_t)(box_x[i] + 1U), 85U, top_lbl[i]);
-        fill_rounded_rect(box_x[i], 102U, (uint8_t)(box_x[i] + 8U), 115U, 0U, BG_BLACK);
-        text((uint8_t)(box_x[i] + 1U), 103U, bot_lbl[i]);
-    }
-}
-
-/* Identification/idle/IR/Zener/measuring screens share one cached backdrop.
- * status 0 selects the themed screens; status 1 is the unknown-result
- * fallback (same backdrop plus the damaged/unknown message).  Detail values:
- *   1 unknown/idle, 2 IR decoding, 3 Zener idle, 4 measuring. */
+/* Identification/idle/IR/Zener/measuring screens share a cleared header
+ * layout (no stock pinout backdrop).  status 0 selects themed screens; status
+ * 1 is the unknown-result fallback with warning icon and damaged message.
+ * Detail values: 1 unknown/idle, 2 IR decoding, 3 Zener idle, 4 measuring. */
 void render_identification_status(uint8_t status, uint8_t detail)
 {
     g_result_key_valid = false;
@@ -1354,41 +1329,21 @@ void render_identification_status(uint8_t status, uint8_t detail)
         return; /* already on screen */
     }
 
-    if (!g_backdrop_drawn) {
-        clear_screen(); /* also resets the cache */
-        draw_stock_backdrop();
-        g_backdrop_drawn = true;
-        g_warning_visible = true;
+    clear_screen();
+    if (measuring_zener || (status == 0U && detail == 3U && zener_on)) {
+        screen_header(STR_ZENER_DIODE);
+        symbol_zener();
+        if (measuring_zener) {
+            title_centered(87U, LCR_TR(STR_MEASURING));
+        }
+    } else if (status == 0U && detail == 2U) {
+        screen_header(STR_IR_DECODING);
+    } else if (status == 0U && detail == 4U) {
+        screen_header(STR_MEASURING);
     } else {
-        /* Backdrop is still on the panel; blank only the title area. */
-        lcr_lcd_fill_rect(0U, 0U, 128U, 28U, BG_BLACK);
-    }
-
-    if (measuring_zener) {
-        /* Clear the centre warning icon so the measuring text is uncluttered. */
-        if (g_warning_visible) {
-            lcr_lcd_fill_rect(58U, 45U, 22U, 33U, BG_BLACK);
-            g_warning_visible = false;
-        }
-        title_centered(3U, LCR_TR(STR_VOLTAGE_REGULATOR));
-        title_centered(16U, LCR_TR(STR_DIODE));
-        title_centered(48U, LCR_TR(STR_MEASURING));
-    } else {
-        if (!g_warning_visible) {
-            draw_warning_green();
-            g_warning_visible = true;
-        }
-        if (status == 0U && detail == 2U) {
-            title_centered(13U, LCR_TR(STR_IR_DECODING));
-        } else if (status == 0U && detail == 3U) {
-            title_centered(3U, LCR_TR(STR_VOLTAGE_REGULATOR));
-            title_centered(16U, LCR_TR(STR_DIODE));
-        } else if (status == 0U && detail == 4U) {
-            title_centered(13U, LCR_TR(STR_MEASURING));
-        } else {
-            title_centered(3U, LCR_TR(STR_UNKNOWN));
-            title_centered(16U, LCR_TR(STR_OR_DAMAGED));
-        }
+        screen_header(STR_UNKNOWN);
+        draw_warning_green();
+        title_centered(84U, LCR_TR(STR_OR_DAMAGED));
     }
     g_id_cache = key;
     g_id_cache_valid = true;
@@ -1439,8 +1394,7 @@ void ui_draw_calibration_screen(uint8_t step)
         symbol_pad(57, 24, 71, 38, PAD_RIGHT_AMB, 62U, 26U, 1U);
         symbol_pad(82, 24, 96, 38, 0x04dbU, 87U, 26U, 2U);
         title_centered(48U, LCR_TR(STR_REMOVE_PARTS));
-        title_centered(62U, LCR_TR(STR_FROM_SOCKETS));
-        title_centered(84U, LCR_TR(STR_KEEP_THEM_OPEN));
+        title_centered(70U, LCR_TR(STR_KEEP_OPEN));
         title_centered(100U, LCR_TR(STR_MODE_SKIP));
         break;
     case 8U: /* calibration running */
@@ -1455,7 +1409,7 @@ void ui_draw_calibration_screen(uint8_t step)
     case 9U: /* success */
         clear_screen();
         title_centered(8U, LCR_TR(STR_CAL_PAGE));
-        title_centered(50U, LCR_TR(STR_CAL_DONE));
+        title_centered(50U, LCR_TR(STR_CALIBRATED));
         title_centered(68U, LCR_TR(STR_SAVED));
         break;
     case 10U: /* failed, defaults restored */
@@ -1707,6 +1661,13 @@ void ui_draw_manual_info_backdrop(const char *title, const char *hint)
     title_centered(114U, hint);
 }
 
+void ui_draw_battery_status(text_id_t status)
+{
+    clear_screen();
+    screen_header(STR_BATTERY);
+    title_centered(54U, LCR_TR(status));
+}
+
 /* DHT sensor/pinout backdrop.  Drawn once per detection/type/pinout change;
  * manual.c patches only the dynamic humidity/temperature value fields on
  * subsequent sensor refreshes.  Pads show socket pin number (1-3) and detected
@@ -1928,7 +1889,7 @@ static void render_fet_dispatch(uint16_t flags)
             render_dispatch_fallback();
             return;
         }
-        discharge_and_check_probes(true);
+        discharge_probes(true);
         if (measure_cancelled()) {
             return;
         }
@@ -1951,7 +1912,7 @@ static void render_fet_dispatch(uint16_t flags)
         return;
     }
     if ((flags & 0x04U) != 0U) {
-        discharge_and_check_probes(true);
+        discharge_probes(true);
         if (measure_cancelled()) {
             return;
         }

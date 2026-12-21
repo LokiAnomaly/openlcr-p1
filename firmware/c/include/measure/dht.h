@@ -1,4 +1,4 @@
-/* Experimental DHT11/DHT22 bit-banged reader on socket pins 1/2/3.
+/* DHT11/DHT22 bit-banged reader on socket pins 1/2/3.
  *
  * Three-pin DHT modules come in several pin orders (VDD/DATA/GND,
  * GND/VDD/DATA, ...), so dht_power_on() accepts an explicit role mapping.
@@ -6,7 +6,7 @@
  * one that responds.  Sensor current is supplied through the probe frontend
  * resistors, whose drive/current capability is not characterized; a
  * 4.7k-10k pull-up from DATA to VDD is recommended (many modules include one).
- * Treat this mode as experimental and keep leads short.
+ * Keep leads short for reliable timing.
  */
 #ifndef OPENLCR_C_DHT_H
 #define OPENLCR_C_DHT_H

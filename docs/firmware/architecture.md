@@ -44,12 +44,16 @@ recursively sorted by basename to keep link order deterministic. See
 2. If no valid calibration record exists, the open-socket calibration wizard
    runs (PB3 bracketed, validation with defaults fallback).
 3. The main loop runs on a 5 ms TIM6 tick with 20 ms debounced inputs,
-   battery supervision (5 s low-battery countdown), configurable auto-off
-   (30s / 60s / 120s / 300s / Off, applied in every mode) and a state machine
+   battery supervision (two consecutive low samples, then the 5 s low-battery
+   countdown), configurable auto-off (30s / 60s / 120s / 300s / Off, applied
+   in every mode and reset while TEST or MODE is held) and a state machine
    for idle, measurement, Zener measurement and dispatch.
-4. Manual modes and the Tools/Extras menu are serviced cooperatively so TEST
-   and MODE remain responsive; scan, dispatch acquisitions and Zener sampling
-   poll TEST cancellation.
+4. Manual modes, the Extras battery test and the Tools/Extras menu are
+   serviced cooperatively so TEST and MODE remain responsive; scan, dispatch
+   acquisitions, Zener sampling and the battery test poll TEST cancellation
+   (measurement aborts play a cancellation beep). Automatic scans use the
+   fast probe discharge; the full external-voltage/battery probe check runs
+   only for calibration and Extras → Battery.
 
 ## Persistence
 
@@ -74,14 +78,17 @@ each reflash and calibration runs once on first boot.
 
 - **PC13 TEST**, **PF7 MODE/ZENER**, **PC14** transistor/IR switch.
 - In component mode (PC14 low), short MODE toggles Zener mode; in IR mode
-  (PC14 high), short MODE cycles IR screens and Zener is never enabled.
-- Long MODE in idle opens Tools. In menus, TEST short = OK/edit, ZENER short =
-  next/back, long ZENER = repeat next; long TEST backs out of a detail page to
-  the Tools list and exits to home only from the list. Extras opens the four
-  transient manual functions directly (Continuity, Live R, DHT, Potentiometer);
-  short MODE/ZENER never enters Zener mode while a manual function is active.
-  Leaving Tools returns to normal Auto measurement without any persisted
-  On/Off state.
+  (PC14 high), short MODE cycles waveform/IR Info/IR History and Zener is never
+  enabled. Short TEST on IR History resets IR info/history memory and the last
+  decoded frame.
+- Long MODE in idle or during a manual function opens Tools. In menus, TEST
+  short = OK/edit, ZENER short = next/back, long ZENER = repeat next; long TEST
+  backs out of a detail page to the Tools list and exits to home only from the
+  list. Extras opens the four transient manual functions (Continuity, Live R,
+  DHT, Potentiometer) plus the one-shot Battery test. Every active manual
+  function consumes short MODE/ZENER to toggle its Info page and never enters
+  Zener mode. Leaving Tools returns to normal Auto measurement without any
+  persisted On/Off state.
 - Result screens use the shared title + divider header. Result titles use
   component nouns (`Capacitor`, `Resistor`, `Dual Resistors`, `N-channel
   MOSFET`); quantity labels remain Capacitance/Resistance/Inductance.
