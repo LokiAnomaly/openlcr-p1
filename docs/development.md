@@ -95,8 +95,13 @@ When cutting a new release:
    `python3 tools/openlcr.py flash artifacts/openlcr.bin --dry-run`.
 5. Update `docs/project/roadmap.md` deferred and verified items as appropriate.
 
-## Commits and docs
+## Commit naming and scope
 
+- Use a concise imperative subject in sentence case, with no trailing period
+  and no `Release` prefix, for example `Fix Zener idle alignment`,
+  `Simplify DHT reading` or `Document commit naming guidelines`.
+- Keep the subject under about 72 characters. Put what changed and why in the
+  body, including test results or firmware size/hash notes when relevant.
 - Prefer small focused commits: one behavior change, bug fix, refactor or doc
   update per commit. Keep tests and docs for the change in the same commit or
   an immediately following one.
@@ -104,3 +109,20 @@ When cutting a new release:
 - Leave the working tree clean and `make test` passing before handing off.
 - Start from [docs/README.md](README.md); component guides live in
   `firmware/README.md` and `tools/README.md`.
+
+### Version and release commits
+
+- A version commit uses exactly the subject `OpenLCR vX.Y.Z`, for example
+  `OpenLCR v0.15.0`.
+- A version commit contains **only** release metadata and version bumps:
+  `OPENLCR_VERSION`, version assertions, current artifact size/reset/SHA-256/
+  free-space/`.bss`/carrier values and current-state documentation. It must not
+  contain feature work, bug fixes, refactors or unrelated docs/tests.
+- If a release needs follow-up fixes or documentation polish, make those as
+  separate normal commits with descriptive imperative subjects; do not hide
+  them inside the `OpenLCR vX.Y.Z` commit.
+- Create an annotated `vX.Y.Z` tag whose message starts with
+  `OpenLCR vX.Y.Z`, followed by the release summary and exact artifact
+  metadata. Tag the verified release commit.
+- Avoid rewriting already-published version commits or tags; if history must
+  change, coordinate explicitly and force-push only with intent.
