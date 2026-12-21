@@ -835,6 +835,12 @@ static text_id_t pot_status_id(void)
     return STR_MANUAL_OPEN;
 }
 
+static const char *pot_prompt(void)
+{
+    return LCR_TR((g_pot_signal_miss >= POT_MISS_LIMIT)
+                  ? STR_MANUAL_OPEN : STR_POT_TURN);
+}
+
 static uint16_t pot_status_color(void)
 {
     if (g_pot_track_status == POT_STATUS_OK) {
@@ -878,10 +884,8 @@ static void pot_info_screen_update(void)
         }
     }
     if (!mapped) {
-        const char *prompt = LCR_TR((g_pot_signal_miss >= POT_MISS_LIMIT)
-                                    ? STR_MANUAL_OPEN : STR_POT_TURN);
-        patch_centered_row(g_info_lines[0], sizeof(g_info_lines[0]), prompt,
-                           74U, MANUAL_DIM);
+        patch_centered_row(g_info_lines[0], sizeof(g_info_lines[0]),
+                           pot_prompt(), 84U, MANUAL_DIM);
         return;
     }
     char val[24];
@@ -966,10 +970,8 @@ static void pot_screen_update(void)
         }
     }
     if (!mapped || g_pot_valid == 0U) {
-        const char *prompt = LCR_TR((g_pot_signal_miss >= POT_MISS_LIMIT)
-                                    ? STR_MANUAL_OPEN : STR_POT_TURN);
-        patch_centered_row(g_pot_lines[1], sizeof(g_pot_lines[1]), prompt,
-                           84U, MANUAL_DIM);
+        patch_centered_row(g_pot_lines[1], sizeof(g_pot_lines[1]),
+                           pot_prompt(), 84U, MANUAL_DIM);
         return;
     }
     uint8_t new_width = (uint8_t)(((uint16_t)g_pot_pos * POT_BAR_W + 50U) / 100U);

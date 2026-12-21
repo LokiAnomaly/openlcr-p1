@@ -200,22 +200,30 @@ v10 fixes this in clean C:
   off everywhere except Tools menu detail-page back navigation (and exiting
   the Tools list to home).
 - **Auto-off protection:** the idle timer resets while TEST or MODE is held,
-  including MODE continuous scrolling in the Tools list, so holding buttons in
-  menus never expires auto-off.
+  including MODE continuous scrolling in Tools and Extras lists, so holding
+  buttons in menus never expires auto-off.
+- **Menu consistency:** Tools and Extras share the same left-aligned title +
+  divider, page badge, row start/spacing (y=22, step 15), selected-row
+  inversion and `TEST:OK ZENER:Next` hint; holding MODE/ZENER scrolls
+  continuously in both lists (short advances one, long TEST backs to Tools).
+  Opening an Extras entry while the PC14 switch is in IR position exits
+  straight back to IR instead of briefly starting the extra first.
 - **Extras battery test:** Tools → Extras → Battery first opens a high-Z
-  ready screen (`Connect battery`, `TEST: Measure`, `ZENER:Back`) with probes
-  released and PB3 low, so connecting a battery cannot spark or load it.
-  Pressing TEST then runs a brief bounded 4-iteration pass (not the stock
-  500-sample sink window) with a cancelable `Measuring...` screen and
-  dedicated battery result rendering; a missing source shows `OPEN`. Short
+  ready screen (`Connect battery`, `TEST: Measure`, `ZENER:Back`) with all
+  probes analog/floating, pull configs cleared and PB3 low, so connecting or
+  hot-plugging a battery cannot spark or load it. Pressing TEST then uses only
+  weak internal pull-downs (~40 kOhm, tens of uA) for voltage sensing and one
+  weak pull-up to identify the negative terminal; no push-pull drive or stock
+  500-sample sink window is used, so cells do not heat or sag. Missing source
+  shows `OPEN`; results render directly through the battery renderer. Short
   MODE returns home, long MODE opens Tools. Normal automatic scans use the
   fast probe discharge and no longer perform battery detection.
 - **Zener Diode UI:** short MODE toggles Zener mode; the dedicated
-  `Zener Diode`/`Vz:` screens fully clear and redraw, idle shows `Vz: --` +
-  `TEST: Measure` so active PF6/Zener hardware is clear, result always shows
-  the measured voltage, and reverse-insertion warnings are retained. Normal
-  idle/unknown/measuring screens keep the restored polished stock ZIF/pinout
-  backdrop.
+  `Zener Diode`/`Vz:` screens fully clear and redraw, idle intentionally
+  shows the `Vz: --` placeholder + `TEST: Measure` until TEST so active
+  PF6/Zener hardware is clear, result replaces it with the measured voltage,
+  and reverse-insertion warnings are retained. Normal idle/unknown/measuring
+  screens keep the original stock ZIF/pinout layout under the shared header.
 - **Manual modes / DHT:** Continuity, Live-R and Potentiometer run one bounded
   resistance pair per main-loop tick with cooperative TEST cancellation.
   DHT and Potentiometer have a short-MODE Info page; Continuity/Live-R ignore

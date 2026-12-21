@@ -2,23 +2,28 @@
 
 > **Current direction (2026-12-21):** standalone functionality first;
 > UART/companion features are deferred for a future Linux Python/GUI
-> companion. **OpenLCR v0.16.1** is built and tested as a single standard
+> companion. **OpenLCR v0.16.2** is built and tested as a single standard
 > profile. The current build includes fast automatic-scan probe discharge
 > with a safe fifth Extras `Battery` entry (high-Z connect-first ready screen,
-> brief bounded measurement, cancelable status and dedicated battery result
-> rendering, no generic component dispatch), restored/polished stock ZIF/
-> pinout backdrop on non-Zener identification screens, `Zener Diode`/`Vz:` UI
-> with idle `Vz: --` + `TEST: Measure` and always-rendered result voltage, DHT/
-> Potentiometer Info pages (redundant Continuity/Live-R Info pages removed),
-> IR History TEST reset, auto-off hold protection, cancellation beep, two-
-> sample low-battery filtering, calibration timing validation on load, a
-> consolidated Extras menu page (Continuity/Live R/DHT/Potentiometer/Battery),
-> shared result/manual/menu headers, press/menu-repeat beeps, hierarchical
-> long-TEST back, manual-mode Zener suppression, Pot Info analyzer (wiper/legs/
-> position/span/faults/WEAR/OPEN with partial-glyph value refresh preserving
-> unchanged OHM/`%` glyphs and shifted `Mis:`/`Err:` fields), DHT Info
-> diagnostics and strong-pull-up retry, and Capacitor/Resistor titles; UI,
-> probe and calibration modules use `-Oz`. Curve tracer/capacitor
+> weak internal pull-down/pull-up measurement with no push-pull drive or
+> 500-sample sink window, dedicated battery rendering, no generic component
+> dispatch), the original stock ZIF/pinout layout restored on non-Zener
+> identification screens under the shared header, `Zener Diode`/`Vz:` UI with
+> intentional idle `Vz: --` + `TEST: Measure` placeholder and measured result
+> voltage, DHT/Potentiometer Info pages (redundant Continuity/Live-R pages
+> removed), common Tools/Extras UI (left title, divider, page badge, same row
+> spacing, shared `TEST:OK ZENER:Next` hint, hold-ZENER continuous scrolling,
+> and direct IR return when selecting an extra with PC14 high), aligned Pot
+> Info/main `OPEN` prompt without identical redraws, IR History TEST reset,
+> auto-off hold protection, cancellation beep, two-sample low-battery
+> filtering, calibration timing validation on load, consolidated Extras
+> entries (Continuity/Live R/DHT/Potentiometer/Battery), shared
+> result/manual/menu headers, press/menu-repeat beeps, hierarchical long-TEST
+> back, manual-mode Zener suppression, Pot Info analyzer (wiper/legs/position/
+> span/faults/WEAR/OPEN with partial-glyph value refresh preserving unchanged
+> OHM/`%` glyphs and shifted `Mis:`/`Err:` fields), DHT Info diagnostics and
+> strong-pull-up retry, and Capacitor/Resistor titles; UI, probe, calibration,
+> ADC and board modules use `-Oz`. Curve tracer/capacitor
 > discharge graphs, pot linear/log taper recognition (needs a mechanical angle
 > reference) and forced component-class Test modes are deferred as
 > measurement-path/hardware work. DHT11/DHT22 support remains in Extras with

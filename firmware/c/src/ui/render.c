@@ -743,7 +743,7 @@ static uint32_t roles_key(const uint8_t *roles)
 
 static void draw_warning_green(void)
 {
-    lcr_lcd_draw_bitmap(57, 28, g_ui_warning_bits, 14, 22,
+    lcr_lcd_draw_bitmap(58, 45, g_ui_warning_bits, 14, 22,
                         DIAGRAM_GREEN, BG_BLACK, true);
 }
 
@@ -1318,14 +1318,16 @@ void render_zener_result(void)
 static void draw_stock_backdrop(void)
 {
     draw_warning_green();
-    fill_rounded_rect(4U, 72U, 124U, 124U, 3U, PANEL_CYAN);
-    static const char labels[15] = "1231232KAA1233";
+    fill_rounded_rect(6U, 79U, 121U, 121U, 3U, PANEL_CYAN);
+    static const uint8_t box_x[7] = {19U, 32U, 44U, 62U, 74U, 87U, 99U};
+    static const char top_lbl[7] = "1231232";
+    static const char bot_lbl[7] = "KAA1233";
     for (uint8_t i = 0U; i < 7U; ++i) {
-        uint8_t x = (uint8_t)(10U + i * 16U);
-        lcr_lcd_fill_rect(x, 80U, 12U, 14U, BG_BLACK);
-        stock_glyph_color((uint8_t)(x + 3U), 81U, labels[i], FG_WHITE, BG_BLACK);
-        lcr_lcd_fill_rect(x, 100U, 12U, 14U, BG_BLACK);
-        stock_glyph_color((uint8_t)(x + 3U), 101U, labels[7U + i], FG_WHITE, BG_BLACK);
+        uint8_t x = box_x[i];
+        lcr_lcd_fill_rect(x, 84U, 8U, 13U, BG_BLACK);
+        stock_glyph_color((uint8_t)(x + 1U), 85U, top_lbl[i], FG_WHITE, BG_BLACK);
+        lcr_lcd_fill_rect(x, 102U, 8U, 13U, BG_BLACK);
+        stock_glyph_color((uint8_t)(x + 1U), 103U, bot_lbl[i], FG_WHITE, BG_BLACK);
     }
 }
 
@@ -1366,7 +1368,7 @@ void render_identification_status(uint8_t status, uint8_t detail)
             screen_header(STR_MEASURING);
         } else {
             screen_header(STR_UNKNOWN);
-            title_centered(54U, LCR_TR(STR_OR_DAMAGED));
+            title_centered(30U, LCR_TR(STR_OR_DAMAGED));
         }
     }
     g_id_cache = key;

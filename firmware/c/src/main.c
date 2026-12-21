@@ -246,12 +246,17 @@ static void battery_stop(void)
     g_battery_active = 0U;
 }
 
+static void stop_modes(void)
+{
+    manual_stop();
+    battery_stop();
+}
+
 static void power_off_long_press(void)
 {
     /* Stock event 37: blank display/backlight/PF6 immediately, wait for the
      * TEST long-release event, then release the PA8 power latch. */
-    manual_stop();
-    battery_stop();
+    stop_modes();
     lcr_lcd_clear(0U);
     lcr_lcd_backlight(false);
     set_pf6(false);
@@ -297,8 +302,7 @@ static void update_mode_and_screen(void)
 {
     bool ir_switch = input_ir_switch_high();
     if (ir_switch || zener_enabled()) {
-        manual_stop();
-        battery_stop();
+        stop_modes();
     }
     /* PC14 high selects IR mode: never keep Zener excitation active there. */
     if (ir_switch && zener_enabled()) {
@@ -358,8 +362,7 @@ static void update_mode_and_screen(void)
 
 static void enter_low_power(void)
 {
-    manual_stop();
-    battery_stop();
+    stop_modes();
     g_low_power = 1U;
     g_low_seconds = OPENLCR_LOW_BATTERY_SECONDS;
 #if OPENLCR_FEATURE_MENU
@@ -397,8 +400,7 @@ static void handle_low_power(uint32_t now)
  * normal mode screen is redrawn from the current switch state. */
 static void enter_menu(void)
 {
-    manual_stop();
-    battery_stop();
+    stop_modes();
     if (zener_enabled()) {
         g_measure.zener_flags &= (uint8_t)~1U;
         set_pf6(false);
@@ -472,8 +474,7 @@ static void state_idle(uint8_t event)
         return;
     }
     if (g_auto_expired != 0U) {
-        manual_stop();
-        battery_stop();
+        stop_modes();
         lcr_power_off();
     }
 }
@@ -785,8 +786,7 @@ int main(void)
             menu_tick_5ms();
             if (g_auto_expired != 0U) {
                 menu_flush_settings();
-                manual_stop();
-                battery_stop();
+                stop_modes();
                 lcr_power_off();
             }
             continue;

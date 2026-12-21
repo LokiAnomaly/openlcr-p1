@@ -1,12 +1,12 @@
 # Roadmap
 
-## Current state: OpenLCR v0.16.1
+## Current state: OpenLCR v0.16.2
 
-- **Single standard profile:** 58,725 B raw, reset `0x0800E265`, SHA-256
-  `9cfdc94382b345ee19da9bec20ec8ef936c43b0369feb4b0083f23d3568a3143`
+- **Single standard profile:** 58,845 B raw, reset `0x0800E2D5`, SHA-256
+  `f6cc1d4b26b95899fab699d701219c1096a5e5ad2c7caf5c4782f4fb85e220d9`
   (reproducible with `OPENLCR_BUILD_DATE="Dec 21 2026"`); carrier 59,324 B
-  SHA-256 `6ce96dadf4b2738f01b4572f6d1d9865ef5cbe6ec4b90061a4a14678779dd8c9`,
-  116 packets with the final persistence page erased. 155 B remain free
+  SHA-256 `a939a0745b631002e9c4f068d2cd656ec147704672dd78d519e0690106a27078`,
+  116 packets with the final persistence page erased. 35 B remain free
   below the persistence page; `.bss` is 1,696 B.
 - **Persistence:** calibration and settings share one 48-byte CRC-32 record
   on the final flash page `0x0800FE00–0x08010000`; the application occupies
@@ -18,26 +18,28 @@
   hash-pinned.
 - **Tests:** host logic, build reproducibility, updater framing, packaging and
   measurement-parser tests (`make test`).
-- **Highlights:** Extras → Battery now opens a safe high-Z ready screen
-  (connect-first prompt, probes released) and only TEST starts a brief bounded
-  4-iteration measurement with cancelable status and dedicated battery
-  rendering (no generic component dispatch or capacitor/diode spillover);
-  automatic scans keep the fast probe release, calibration keeps the full
-  500-sample probe check, and no battery window runs in normal scans.
-  Restored and polished the stock ZIF/pinout initial/idle/unknown backdrop;
-  Zener mode shows `Vz: --` + `TEST: Measure` on idle and always renders the
-  measured `Vz:` on result in its dedicated clean layout; DHT/Pot Info pages
-  retained and redundant Continuity/Live-R Info pages removed; IR History TEST
+- **Highlights:** Extras → Battery now uses a safe high-impedance weak-pull
+  measurement: ready screen keeps probes floating/PB3 low, then TEST uses only
+  ~40 kOhm internal pull-downs/pull-up (no push-pull drive and no 500-sample
+  sink window), preventing sparks, sag and battery heating; automatic scans
+  keep fast probe discharge and calibration keeps the full probe check.
+  Original stock ZIF/pinout layout restored on initial/idle/unknown/measuring
+  screens (original warning/panel/key positions) with the shared header and
+  divider retained. Tools and Extras now share a common UI (left title,
+  divider, page badge, y=22/15 px rows, `TEST:OK ZENER:Next` hint) with
+  hold-ZENER continuous scrolling in both lists; selecting an Extras entry
+  while PC14 is in IR position returns directly to IR without flashing the
+  extra. Zener idle intentionally shows `Vz: --` + `TEST: Measure` until
+  TEST; result shows measured `Vz:`. Pot Info `OPEN`/prompt uses the same
+  y=84 position and shared helper as the main Pot screen with no identical
+  redraws. Probe, calibration, ADC and board modules now build `-Oz`.
+  Earlier features retained: DHT/Pot Info pages, automatic IR History TEST
   reset, auto-off hold protection, cancellation beep, two-sample low-battery
-  filtering and calibration timing validation retained. Probe and calibration
-  modules now build `-Oz`, keeping size below v0.16.0. Earlier work retained:
-  responsive Continuity/Live-R/Potentiometer modes, locked pot mapping with
-  WEAR/WIPER/OPEN diagnostics, consolidated Extras menu, shared title/divider
-  headers, cooperative TEST cancellation, press/menu-repeat beeps,
-  hierarchical long-TEST back, manual-mode Zener suppression, DHT strong-pull-
-  up retry/value-only updates (with external pull-up caveat), Pot Info/main
-  Pot partial-glyph value refresh (units/`%` untouched when length is
-  unchanged, `Mis:`/`Err:` shifted left for two-digit values).
+  filtering, calibration timing validation, Continuity/Live-R/Potentiometer
+  modes, locked pot mapping/WEAR/WIPER/OPEN diagnostics, shared headers,
+  press/menu-repeat beeps, hierarchical long-TEST back, manual-mode Zener
+  suppression, DHT strong-pull-up retry, Pot Info/main Pot partial-glyph
+  refresh and shifted `Mis:`/`Err:` fields.
 
 ## Deferred standalone features
 

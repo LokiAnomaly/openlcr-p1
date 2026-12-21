@@ -7,16 +7,17 @@
  * Battery test directly; they have no On/Off state.
  *
  * Controls:
- *   list   : TEST short = OK/edit/open, ZENER short = next item,
- *            ZENER long = continuous next while held,
- *            TEST long = leave menu to home (handled by main; hold TEST again
- *            at home to power off)
- *   choice : TEST short = open, ZENER short = next choice,
- *            ZENER long = back to list, TEST long = back to list
- *   detail : TEST short = OK/back (calibration: recalibrate; confirm: yes),
- *            ZENER short/long = back/no, TEST long = back to list
+ *   list / choice : TEST short = OK/edit/open, ZENER short = next item,
+ *                   ZENER long = continuous next while held,
+ *                   TEST long = leave menu to home from list / back to list
+ *                   from detail pages (hold TEST again at home to power off)
+ *   detail        : TEST short = OK/back (calibration: recalibrate;
+ *                   confirm: yes), ZENER short/long = back/no,
+ *                   TEST long = back to list
  * Opening disables Zener/PF6 and IR; flipping the PC14 IR/transistor switch
- * exits the menu to that mode.  Settings are saved once before leaving.
+ * exits the menu to that mode, and selecting an Extras entry while PC14 is
+ * high also returns directly to IR instead of starting the extra.
+ * Settings are saved once before leaving.
  */
 #ifndef OPENLCR_C_MENU_H
 #define OPENLCR_C_MENU_H

@@ -102,7 +102,7 @@ static void screen_begin(void)
 
 static void draw_title_divider(text_id_t title)
 {
-    text_centered(4U, LCR_TR(title), MENU_FG);
+    text_at(4U, 4U, LCR_TR(title), MENU_FG, MENU_BG);
     lcr_lcd_fill_rect(0U, 18U, 128U, 1U, MENU_DIM);
 }
 
@@ -154,6 +154,22 @@ static const char *item_value_text(uint8_t item)
     }
 }
 
+static void draw_menu_row(uint8_t y, const char *label, const char *value,
+                          bool selected, bool bg_cleared)
+{
+    uint16_t fg = selected ? MENU_BG : MENU_FG;
+    uint16_t bg = selected ? MENU_FG : MENU_BG;
+    if (!bg_cleared || selected) {
+        lcr_lcd_fill_rect(0U, (uint8_t)(y - 1U), 128U, 14U, bg);
+    }
+    text_at(4U, y, label, fg, bg);
+    if (value != 0) {
+        uint8_t cells = i18n_text_cells(value);
+        uint8_t x = (uint8_t)(128U - 4U - cells * 6U);
+        text_at(x, y, value, fg, bg);
+    }
+}
+
 static void draw_row_ex(uint8_t item, bool selected, bool bg_cleared)
 {
     if (item >= MENU_ITEM_COUNT) {
@@ -163,20 +179,8 @@ static void draw_row_ex(uint8_t item, bool selected, bool bg_cleared)
     if (slot >= MENU_VISIBLE_ROWS) {
         return;
     }
-    uint8_t y = row_y(slot);
-    uint16_t fg = selected ? MENU_BG : MENU_FG;
-    uint16_t bg = selected ? MENU_FG : MENU_BG;
-    if (!bg_cleared || selected) {
-        lcr_lcd_fill_rect(0U, (uint8_t)(y - 1U), 128U, 14U, bg);
-    }
-    text_at(4U, y, LCR_TR(kMenuItems[item]), fg, bg);
-
-    const char *value = item_value_text(item);
-    if (value != 0) {
-        uint8_t cells = i18n_text_cells(value);
-        uint8_t x = (uint8_t)(128U - 4U - cells * 6U);
-        text_at(x, y, value, fg, bg);
-    }
+    draw_menu_row(row_y(slot), LCR_TR(kMenuItems[item]), item_value_text(item),
+                  selected, bg_cleared);
 }
 
 static void draw_row(uint8_t item, bool selected)
@@ -184,12 +188,12 @@ static void draw_row(uint8_t item, bool selected)
     draw_row_ex(item, selected, false);
 }
 
-static void draw_page_badge(void)
+static void draw_page_badge(uint8_t page, uint8_t pages)
 {
     char badge[4];
-    badge[0] = (char)('1' + g_page);
+    badge[0] = (char)('1' + page);
     badge[1] = '/';
-    badge[2] = (char)('0' + MENU_PAGES);
+    badge[2] = (char)('0' + pages);
     badge[3] = '\0';
     text_at((uint8_t)(128U - 3U * 6U - 3U), 4U, badge, MENU_FG, MENU_BG);
 }
@@ -200,7 +204,7 @@ static void draw_page_badge(void)
 static void draw_page_rows(void)
 {
     lcr_lcd_fill_rect(0U, 21U, 128U, 90U, MENU_BG);
-    draw_page_badge();
+    draw_page_badge(g_page, MENU_PAGES);
 
     uint8_t first = (uint8_t)(g_page * MENU_VISIBLE_ROWS);
     for (uint8_t i = 0U; i < MENU_VISIBLE_ROWS; ++i) {
@@ -212,13 +216,17 @@ static void draw_page_rows(void)
     }
 }
 
-static void draw_list_full(void)
+static void draw_list_chrome(text_id_t title)
 {
     screen_begin();
-    text_at(4U, 4U, LCR_TR(STR_MENU_TITLE), MENU_FG, MENU_BG);
-    lcr_lcd_fill_rect(0U, 18U, 128U, 1U, MENU_DIM);
-    draw_page_rows();
+    draw_title_divider(title);
     text_centered(114U, LCR_TR(STR_MENU_HINT), MENU_FG);
+}
+
+static void draw_list_full(void)
+{
+    draw_list_chrome(STR_MENU_TITLE);
+    draw_page_rows();
 }
 
 static void advance_selection(void)
@@ -245,12 +253,8 @@ static const uint8_t kModeValues[4] = {
 
 static void draw_choice_row(uint8_t slot)
 {
-    uint8_t y = (uint8_t)(34U + slot * 16U);
-    bool selected = (g_choice_sel == slot);
-    uint16_t fg = selected ? MENU_BG : MENU_FG;
-    uint16_t bg = selected ? MENU_FG : MENU_BG;
-    lcr_lcd_fill_rect(0U, (uint8_t)(y - 1U), 128U, 14U, bg);
-    text_at(4U, y, LCR_TR(kModeChoices[slot]), fg, bg);
+    draw_menu_row(row_y(slot), LCR_TR(kModeChoices[slot]), 0,
+                  g_choice_sel == slot, false);
 }
 
 static void draw_choice_rows(void)
@@ -264,10 +268,19 @@ static void draw_choice_detail(void)
 {
     g_screen = SCREEN_EXTRAS;
     g_choice_sel = 0U;
-    screen_begin();
-    draw_title_divider(STR_MENU_EXTRAS);
+    g_nav_repeat = false;
+    g_nav_repeat_ticks = 0U;
+    draw_list_chrome(STR_MENU_EXTRAS);
+    draw_page_badge(0U, 1U);
     draw_choice_rows();
-    text_centered(114U, LCR_TR(STR_OPEN_HINT), MENU_FG);
+}
+
+static void advance_choice(void)
+{
+    uint8_t old_sel = g_choice_sel;
+    g_choice_sel = (uint8_t)((g_choice_sel + 1U) % MENU_CHOICE_COUNT);
+    draw_choice_row(old_sel);
+    draw_choice_row(g_choice_sel);
 }
 
 static void draw_calibration_detail(void)
@@ -435,7 +448,8 @@ void menu_tick_5ms(void)
     if (!g_nav_repeat) {
         return;
     }
-    if (g_screen != SCREEN_LIST || !input_mode_pressed()) {
+    if ((g_screen != SCREEN_LIST && g_screen != SCREEN_EXTRAS)
+        || !input_mode_pressed()) {
         g_nav_repeat = false;
         g_nav_repeat_ticks = 0U;
         return;
@@ -443,76 +457,69 @@ void menu_tick_5ms(void)
     ++g_nav_repeat_ticks;
     if (g_nav_repeat_ticks >= MENU_REPEAT_TICKS) {
         g_nav_repeat_ticks = 0U;
-        advance_selection();
+        if (g_screen == SCREEN_LIST) {
+            advance_selection();
+        } else {
+            advance_choice();
+        }
         if (settings_const()->buzzer_on != 0U) {
             lcr_beep_schedule(15U);
         }
     }
 }
 
-static menu_result_t handle_list_event(uint8_t event)
+static menu_result_t list_test_short(void)
 {
-    switch (event) {
-    case INPUT_EVENT_MODE_SHORT:
-        g_nav_repeat = false;
-        advance_selection();
-        return MENU_RESULT_CONTINUE;
-    case INPUT_EVENT_MODE_LONG:
-        /* Hold ZENER to keep scrolling; release stops via MODE_REL/raw poll. */
-        g_nav_repeat = true;
-        g_nav_repeat_ticks = 0U;
-        advance_selection();
-        return MENU_RESULT_CONTINUE;
-    case INPUT_EVENT_MODE_REL:
-        g_nav_repeat = false;
-        g_nav_repeat_ticks = 0U;
-        return MENU_RESULT_CONTINUE;
-    case INPUT_EVENT_TEST_SHORT:
-        switch (g_selected) {
-        case ITEM_EXTRAS:
-            draw_choice_detail();
-            break;
-        case ITEM_CONT_THRESH:
-            settings_step_continuity();
-            g_dirty = true;
-            draw_row(g_selected, true);
-            break;
-        case ITEM_BUZZER:
-            settings_toggle_buzzer();
-            g_dirty = true;
-            draw_row(g_selected, true);
-            if (settings_const()->buzzer_on != 0U) {
-                lcr_beep_schedule(50U);
-            }
-            break;
-        case ITEM_AUTO_OFF:
-            settings_step_auto_off();
-            g_dirty = true;
-            draw_row(g_selected, true);
-            break;
-        case ITEM_CALIBRATION:
-            g_screen = SCREEN_CALIBRATION;
-            draw_calibration_detail();
-            break;
-        case ITEM_DIAGNOSTICS:
-            g_screen = SCREEN_DIAGNOSTICS;
-            draw_diagnostics_detail();
-            break;
-        case ITEM_DEFAULTS:
-            g_screen = SCREEN_CONFIRM_RESET;
-            draw_confirm_reset();
-            break;
-        case ITEM_ABOUT:
-            g_screen = SCREEN_ABOUT;
-            draw_about();
-            break;
-        default:
-            break;
+    switch (g_selected) {
+    case ITEM_EXTRAS:
+        draw_choice_detail();
+        break;
+    case ITEM_CONT_THRESH:
+        settings_step_continuity();
+        g_dirty = true;
+        draw_row(g_selected, true);
+        break;
+    case ITEM_BUZZER:
+        settings_toggle_buzzer();
+        g_dirty = true;
+        draw_row(g_selected, true);
+        if (settings_const()->buzzer_on != 0U) {
+            lcr_beep_schedule(50U);
         }
-        return MENU_RESULT_CONTINUE;
+        break;
+    case ITEM_AUTO_OFF:
+        settings_step_auto_off();
+        g_dirty = true;
+        draw_row(g_selected, true);
+        break;
+    case ITEM_CALIBRATION:
+        g_screen = SCREEN_CALIBRATION;
+        draw_calibration_detail();
+        break;
+    case ITEM_DIAGNOSTICS:
+        g_screen = SCREEN_DIAGNOSTICS;
+        draw_diagnostics_detail();
+        break;
+    case ITEM_DEFAULTS:
+        g_screen = SCREEN_CONFIRM_RESET;
+        draw_confirm_reset();
+        break;
+    case ITEM_ABOUT:
+        g_screen = SCREEN_ABOUT;
+        draw_about();
+        break;
     default:
-        return MENU_RESULT_CONTINUE;
+        break;
     }
+    return MENU_RESULT_CONTINUE;
+}
+
+static menu_result_t back_to_list(void)
+{
+    g_screen = SCREEN_LIST;
+    g_nav_repeat = false;
+    draw_list_full();
+    return MENU_RESULT_CONTINUE;
 }
 
 uint8_t menu_open_mode(void)
@@ -522,85 +529,72 @@ uint8_t menu_open_mode(void)
 
 menu_result_t menu_handle_event(uint8_t event)
 {
-    if (event == INPUT_EVENT_MODE_REL) {
-        g_nav_repeat = false;
-        g_nav_repeat_ticks = 0U;
-    }
     if (event == INPUT_EVENT_TEST_LONG) {
         if (g_screen == SCREEN_LIST) {
             return MENU_RESULT_EXIT;
         }
-        g_screen = SCREEN_LIST;
-        g_nav_repeat = false;
-        draw_list_full();
-        return MENU_RESULT_CONTINUE;
+        return back_to_list();
     }
-    if (g_screen == SCREEN_LIST) {
-        return handle_list_event(event);
-    }
-    /* ZENER long in any detail page acts as Back to the list. */
-    if (event == INPUT_EVENT_MODE_LONG) {
-        g_screen = SCREEN_LIST;
-        g_nav_repeat = false;
-        draw_list_full();
-        return MENU_RESULT_CONTINUE;
-    }
-    if (g_screen == SCREEN_EXTRAS) {
-        switch (event) {
-        case INPUT_EVENT_MODE_SHORT: {
-            uint8_t old_sel = g_choice_sel;
-            g_choice_sel = (uint8_t)((g_choice_sel + 1U) % MENU_CHOICE_COUNT);
-            draw_choice_row(old_sel);
-            draw_choice_row(g_choice_sel);
+    if (g_screen == SCREEN_LIST || g_screen == SCREEN_EXTRAS) {
+        if (event == INPUT_EVENT_MODE_SHORT || event == INPUT_EVENT_MODE_LONG) {
+            g_nav_repeat = (event == INPUT_EVENT_MODE_LONG);
+            g_nav_repeat_ticks = 0U;
+            if (g_screen == SCREEN_LIST) {
+                advance_selection();
+            } else {
+                advance_choice();
+            }
             return MENU_RESULT_CONTINUE;
         }
-        case INPUT_EVENT_TEST_SHORT:
+        if (event == INPUT_EVENT_MODE_REL) {
+            g_nav_repeat = false;
+            g_nav_repeat_ticks = 0U;
+            return MENU_RESULT_CONTINUE;
+        }
+    }
+    if (g_screen == SCREEN_LIST) {
+        return (event == INPUT_EVENT_TEST_SHORT) ? list_test_short()
+                                                 : MENU_RESULT_CONTINUE;
+    }
+    if (g_screen == SCREEN_EXTRAS) {
+        if (event == INPUT_EVENT_TEST_SHORT) {
+            if (input_ir_switch_high()) {
+                return MENU_RESULT_EXIT;
+            }
             if (g_choice_sel == 4U) {
                 return MENU_RESULT_BATTERY;
             }
             g_open_mode = kModeValues[g_choice_sel];
             return MENU_RESULT_OPEN;
-        default:
-            return MENU_RESULT_CONTINUE;
         }
+        return MENU_RESULT_CONTINUE;
+    }
+    /* ZENER long in other detail pages acts as Back to the list. */
+    if (event == INPUT_EVENT_MODE_LONG) {
+        return back_to_list();
     }
     if (g_screen == SCREEN_CONFIRM_RESET) {
-        switch (event) {
-        case INPUT_EVENT_TEST_SHORT: /* OK = yes, restore defaults */
+        if (event == INPUT_EVENT_TEST_SHORT) { /* OK = yes, restore defaults */
             settings_reset_defaults();
             g_dirty = true;
-            g_screen = SCREEN_LIST;
-            draw_list_full();
-            return MENU_RESULT_CONTINUE;
-        case INPUT_EVENT_MODE_SHORT: /* back = no */
-            g_screen = SCREEN_LIST;
-            draw_list_full();
-            return MENU_RESULT_CONTINUE;
-        default:
+        } else if (event != INPUT_EVENT_MODE_SHORT) { /* back = no */
             return MENU_RESULT_CONTINUE;
         }
+        return back_to_list();
     }
     if (g_screen == SCREEN_CALIBRATION) {
-        switch (event) {
-        case INPUT_EVENT_TEST_SHORT: /* OK = recalibrate */
+        if (event == INPUT_EVENT_TEST_SHORT) { /* OK = recalibrate */
             menu_flush_settings();
             return MENU_RESULT_RECALIBRATE;
-        case INPUT_EVENT_MODE_SHORT:
-            g_screen = SCREEN_LIST;
-            draw_list_full();
-            return MENU_RESULT_CONTINUE;
-        default:
-            return MENU_RESULT_CONTINUE;
         }
+        if (event == INPUT_EVENT_MODE_SHORT) {
+            return back_to_list();
+        }
+        return MENU_RESULT_CONTINUE;
     }
     /* Diagnostics and about detail pages: OK or back returns. */
-    switch (event) {
-    case INPUT_EVENT_TEST_SHORT:
-    case INPUT_EVENT_MODE_SHORT:
-        g_screen = SCREEN_LIST;
-        draw_list_full();
-        return MENU_RESULT_CONTINUE;
-    default:
-        return MENU_RESULT_CONTINUE;
+    if (event == INPUT_EVENT_TEST_SHORT || event == INPUT_EVENT_MODE_SHORT) {
+        return back_to_list();
     }
+    return MENU_RESULT_CONTINUE;
 }

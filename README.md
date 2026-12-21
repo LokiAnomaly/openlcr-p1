@@ -8,9 +8,9 @@ provides a standalone C11 firmware with stock-style measurements, a Tools menu,
 IR decoding, Zener Diode mode, manual Continuity/Live-R/Potentiometer/DHT
 modes and a safe Extras battery test.
 
-> **Status:** OpenLCR v0.16.1. Single standard profile:
-> **58,725 B** raw (`SHA-256 9cfdc943…3143`, reset `0x0800E265`), leaving
-> 155 B below the persistence page (`0x0800FE00`). Flashing is always an
+> **Status:** OpenLCR v0.16.2. Single standard profile:
+> **58,845 B** raw (`SHA-256 f6cc1d4b…20d9`, reset `0x0800E2D5`), leaving
+> 35 B below the persistence page (`0x0800FE00`). Flashing is always an
 > explicit, port-selected, confirmed operation.
 
 ## Repository layout

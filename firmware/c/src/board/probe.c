@@ -127,6 +127,7 @@ void probe_configure(uint16_t code)
         static const uint16_t all[] = {2, 8, 64, 16, 32, 128, 4, 256, 1024};
         for (uint32_t i = 0; i < sizeof(all) / sizeof(all[0]); ++i) {
             configure_pin_code(all[i], 3UL);
+            pin_set_pupd(probe_lookup(all[i]), 0UL);
         }
         return;
     }
@@ -159,23 +160,25 @@ void probe_configure_input(uint16_t code)
     configure_pin_code(code, 0UL);
 }
 
-/* Input helpers for non-measurement bit-banged use (e.g. DHT sensor). */
-void probe_configure_input_pullup(uint16_t code)
+/* Input helpers for non-measurement bit-banged use (e.g. DHT sensor) and
+ * the weak-pull battery measurement.  PUPDR modes: 00 float, 01 up, 10 down. */
+static void configure_input_pull(uint16_t code, uint32_t pupd)
 {
     const probe_map_t *p = probe_lookup(code);
     if (p != 0) {
         pin_set_mode(p, 0UL);
-        pin_set_pupd(p, 1UL); /* 01 = pull-up */
+        pin_set_pupd(p, pupd);
     }
+}
+
+void probe_configure_input_pullup(uint16_t code)
+{
+    configure_input_pull(code, 1UL);
 }
 
 void probe_configure_input_float(uint16_t code)
 {
-    const probe_map_t *p = probe_lookup(code);
-    if (p != 0) {
-        pin_set_mode(p, 0UL);
-        pin_set_pupd(p, 0UL); /* 00 = no pull */
-    }
+    configure_input_pull(code, 0UL);
 }
 
 void probe_drive(uint16_t code, bool high)
@@ -275,14 +278,12 @@ uint16_t sample_probe_adc(uint16_t code, uint8_t delay_selector)
     return (uint16_t)((product >> 12) & 0xffffUL);
 }
 
-/* Discharge the probes; a nonzero battery_limit also detects an externally
- * powered component/battery (stock class 9).  limit 0 = fast discharge for
- * scans, 4 = brief explicit Extras Battery pass, 500 = full calibration
- * window.  Leaving probes analog/high-Z is always the final state. */
-static void discharge_core(bool cancelable, uint16_t battery_limit)
+/* Discharge the probes; when detect_battery is true also run the stock
+ * 500-sample external-voltage check (calibration only).  Explicit Extras
+ * Battery uses the separate weak-pull measurement below. */
+static void discharge_core(bool cancelable, bool detect_battery)
 {
-    bool detect_battery = (battery_limit != 0U);
-    uint16_t limit = detect_battery ? battery_limit : 64U;
+    uint16_t limit = detect_battery ? 500U : 64U;
     if (detect_battery && g_measure.class_id == (uint8_t)CLS_BATTERY) {
         return;
     }
@@ -386,10 +387,6 @@ static void discharge_core(bool cancelable, uint16_t battery_limit)
         best = v3;
         source = 2U;
     }
-    if (best < 1300U) {
-        probe_configure(0x1000U);
-        return;
-    }
     g_measure.battery_source = source;
     g_measure.battery_value = best;
 
@@ -420,18 +417,63 @@ cancelled:
 
 void discharge_probes(bool cancelable)
 {
-    discharge_core(cancelable, 0U);
+    discharge_core(cancelable, false);
 }
 
 void discharge_and_check_probes(bool cancelable)
 {
-    discharge_core(cancelable, 500U);
+    discharge_core(cancelable, true);
+}
+
+static void configure_role_pulls(uint8_t role, uint32_t pupd)
+{
+    configure_input_pull(kProbeDriveA[role], pupd);
+    configure_input_pull(kProbeDriveB[role], pupd);
 }
 
 bool measure_external_battery(bool cancelable)
 {
-    /* Brief bounded pass after the user connects the cell on the high-Z
-     * Battery ready screen; never the stock 500-sample sink window. */
-    discharge_core(cancelable, 4U);
-    return g_measure.class_id == (uint8_t)CLS_BATTERY;
+    /* No push-pull drive is ever enabled here: internal ~40k pull-downs
+     * provide a gentle ground reference (tens of uA), so connecting or
+     * measuring a battery cannot spark, heat it or pull its voltage down. */
+    probe_configure(0x1000U);
+    for (uint8_t role = 0U; role < 3U; ++role) {
+        configure_role_pulls(role, 2UL); /* pull-down */
+    }
+    if ((cancelable && measure_cancel_poll())) {
+        probe_configure(0x1000U);
+        return false;
+    }
+    uint16_t v1 = sample_probe_adc(2U, 20U);
+    uint16_t v2 = sample_probe_adc(8U, 0U);
+    uint16_t v3 = sample_probe_adc(64U, 0U);
+    uint8_t source = 0U;
+    uint16_t best = v1;
+    if (v2 > best) {
+        best = v2;
+        source = 1U;
+    }
+    if (v3 > best) {
+        best = v3;
+        source = 2U;
+    }
+    if (best < 100U) {
+        probe_configure(0x1000U);
+        return false;
+    }
+    g_measure.battery_source = source;
+    g_measure.battery_value = best;
+
+    /* Identify the negative terminal: weakly pull up one of the other two
+     * pins.  A floating pin rises high; the battery-negative pin stays low. */
+    uint8_t test_role = (source == 0U) ? 1U : 0U;
+    uint8_t other_role = (source == 2U) ? 1U : 2U;
+    configure_role_pulls(test_role, 1UL);
+    if (sample_probe_adc(kProbeSense[test_role], 20U) > 500U) {
+        test_role = other_role;
+    }
+    g_measure.battery_polarity = test_role;
+    g_measure.class_id = (uint8_t)CLS_BATTERY;
+    probe_configure(0x1000U);
+    return true;
 }

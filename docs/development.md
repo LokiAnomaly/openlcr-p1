@@ -68,8 +68,8 @@ explicit `--port` and `--confirm-test-device`.
   basenames. Source link order is sorted by basename so folder moves stay
   byte-identical.
 - New sources compile with `-Os` by default. Add UI/logic modules (including
-  probe/calibration helpers) to `oz_files` in `tools/builder.py` for `-Oz`;
-  keep cycle/timing-sensitive display, board and sampling drivers at `-Os`.
+  probe/calibration/board/ADC helpers) to `oz_files` in `tools/builder.py` for
+  `-Oz`; keep cycle/timing-sensitive display/timing-capture drivers at `-Os`.
 - Keep one standard profile. Optional or hardware-dependent features belong behind
   `OPENLCR_FEATURE_*` switches in `firmware/c/include/config.h` or in a separate
   branch, not as a second flash layout.

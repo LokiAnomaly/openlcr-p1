@@ -54,8 +54,9 @@ recursively sorted by basename to keep link order deterministic. See
    test poll TEST cancellation (measurement aborts play a cancellation beep).
    Automatic scans use the fast probe discharge; calibration keeps the full
    500-sample external-voltage probe check, while Extras → Battery uses a
-   safe high-Z connect-first screen followed by a brief bounded 4-iteration
-   pass (never the 500-sample sink window).
+   safe high-Z connect-first screen followed by weak internal pull-down/
+   pull-up sensing (no push-pull drive and never the 500-sample sink
+   window).
 
 ## Persistence
 
@@ -83,17 +84,20 @@ each reflash and calibration runs once on first boot.
   (PC14 high), short MODE cycles waveform/IR Info/IR History and Zener is never
   enabled. Short TEST on IR History resets IR info/history memory and the last
   decoded frame.
-- Long MODE in idle or during a manual function opens Tools. In menus, TEST
-  short = OK/edit, ZENER short = next/back, long ZENER = repeat next; long TEST
-  backs out of a detail page to the Tools list and exits to home only from the
-  list. Extras opens the four transient manual functions (Continuity, Live R,
+- Long MODE in idle or during a manual function opens Tools. Tools and Extras
+  lists share one UI: TEST short = OK/edit/open, ZENER short = next, long
+  ZENER = continuous next while held; long TEST backs to the Tools list from
+  details/Extras and exits to home only from the list. Extras opens the four transient manual functions (Continuity, Live R,
   DHT, Potentiometer) plus Battery mode. Short MODE/ZENER toggles the Info
   page only for DHT and Potentiometer; Continuity/Live R ignore it. Battery
-  enters on a high-Z ready screen, measures only on TEST with a brief bounded
-  pass, renders only battery results, returns home on short MODE and opens
-  Tools on long MODE. Short MODE/ZENER never enters Zener mode while a manual
-  or Battery mode is active. Leaving Tools returns to normal Auto measurement
-  without any persisted On/Off state.
+  enters on a high-Z ready screen, measures only on TEST with weak pulls,
+  renders only battery results, returns home on short MODE and opens Tools on
+  long MODE. Short MODE/ZENER never enters Zener mode while a manual or
+  Battery mode is active. Tools and Extras share the same left-aligned header,
+  row spacing, page badge, hint and hold-ZENER scrolling; selecting an Extras
+  entry while PC14 is high exits straight to IR rather than flashing the
+  extra. Leaving Tools returns to normal Auto measurement without any
+  persisted On/Off state.
 - Result screens use the shared title + divider header. Result titles use
   component nouns (`Capacitor`, `Resistor`, `Dual Resistors`, `N-channel
   MOSFET`); quantity labels remain Capacitance/Resistance/Inductance.

@@ -1,7 +1,7 @@
 # Firmware developer guide
 
 This directory contains the OpenLCR-P1 C11 firmware sources and linker script.
-The active firmware lives under [c/](c/) (OpenLCR v0.16.1). The
+The active firmware lives under [c/](c/) (OpenLCR v0.16.2). The
 builder, packager and flasher live in [../tools/](../tools/) and are documented
 in [tools/README.md](../tools/README.md).
 
@@ -9,7 +9,7 @@ in [tools/README.md](../tools/README.md).
 
 | Path | Purpose |
 | --- | --- |
-| `c/include/config.h` | Firmware version (`0.16.1`), `__DATE__`-based build date, language selection, feature switches and factory defaults. |
+| `c/include/config.h` | Firmware version (`0.16.2`), `__DATE__`-based build date, language selection, feature switches and factory defaults. |
 | `c/include/board/` | N32G032 register/board headers, ADC, inputs, LCD, probe and timing interfaces. |
 | `c/include/measure/` | Measurement, calibration, inductance tables, manual modes and DHT interfaces. |
 | `c/include/storage/` | Settings and flash persistence interfaces. |
@@ -53,11 +53,11 @@ asserts that `.data` is empty because the raw binary has no separate RAM load
 segment.
 
 Current release artifact (reproducible with `OPENLCR_BUILD_DATE="Dec 21 2026"`):
-raw `artifacts/openlcr.bin` is 58,725 bytes, reset `0x0800E265`, SHA-256
-`9cfdc94382b345ee19da9bec20ec8ef936c43b0369feb4b0083f23d3568a3143`;
+raw `artifacts/openlcr.bin` is 58,845 bytes, reset `0x0800E2D5`, SHA-256
+`f6cc1d4b26b95899fab699d701219c1096a5e5ad2c7caf5c4782f4fb85e220d9`;
 carrier `artifacts/openlcr-usb.bin` is 59,324 bytes, SHA-256
-`6ce96dadf4b2738f01b4572f6d1d9865ef5cbe6ec4b90061a4a14678779dd8c9`.
-Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 155
+`a939a0745b631002e9c4f068d2cd656ec147704672dd78d519e0690106a27078`.
+Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 35
 bytes free before the persistence page; `.bss` is 1,696 bytes. Without a
 pinned build date the `__DATE__` string changes the hash but not the layout or
 size.
@@ -140,7 +140,7 @@ To add a language:
 
 - **Boot:** settings defaults, board/clock/timers, inputs, ADC, read-only
   calibration load, settings load from the persistence record, splash (FNIRSI
-  logo + centered `OpenLCR v0.16.1`), then open-socket calibration if no valid
+  logo + centered `OpenLCR v0.16.2`), then open-socket calibration if no valid
   record.
 - **Main loop:** TIM6-paced 5 ms ticks, 20 ms debounced button events, battery
   supervision (two consecutive low samples, then the 5 s low-battery
@@ -154,17 +154,21 @@ To add a language:
   Zener (entering IR clears any active Zener/PF6). TEST short on IR History
   resets IR info/history memory and the cached last waveform (TEST is not a
   calibration trigger). Long MODE in idle, during a manual function or in
-  Battery mode opens Tools. In Tools, TEST short = OK/edit/open, ZENER short = next (list) / next
-  choice (Extras) / back (detail), long ZENER = continuous next while held
-  (list) or back to the list (detail); long TEST backs out of a detail page
-  to the Tools list, while long TEST on the list leaves to home (hold TEST
-  again at home to power off). Hints list TEST first (`TEST:OK ZENER:Next`,
-  `TEST:OK ZENER:Back`, `TEST:Recal ZENER:Back`, `TEST:Yes ZENER:No`).
+  Battery mode opens Tools. Tools and Extras share one menu style: the same
+  left-aligned title + divider header, page badge, row start/spacing
+  (y=22, step 15), selected-row inversion and bottom `TEST:OK ZENER:Next` hint.
+  In both lists TEST short = OK/edit/open, ZENER short = next, long ZENER =
+  continuous next while held (release/MODE_REL stops); long TEST backs out of
+  a detail page to the Tools list, while long TEST on the list leaves to home
+  (hold TEST again at home to power off). Detail hints remain
+  `TEST:OK ZENER:Back`, `TEST:Recal ZENER:Back`, `TEST:Yes ZENER:No`.
   Flipping the PC14 switch while Tools is open saves and exits directly into
-  that mode. While a manual function is active, short MODE/ZENER never enters
-  Zener mode: DHT and Potentiometer toggle their Info page, while
-  Continuity/Live R ignore it (their main screen already shows the same
-  value/threshold/status). In Battery mode short MODE returns home.
+  that mode; selecting an Extras entry while PC14 is already high also exits
+  straight to IR instead of briefly starting the extra. While a manual
+  function is active, short MODE/ZENER never enters Zener mode: DHT and
+  Potentiometer toggle their Info page, while Continuity/Live R ignore it
+  (their main screen already shows the same value/threshold/status). In
+  Battery mode short MODE returns home.
 - **Buzzer:** PB8 uses AF5 (`TIM8_CH1`) via `GPIOB_AFRH`, with TIM8 `BDTR`
   MOE bit15 and `CR1` ARPE+CEN enabled. The Buzzer setting gates beeps on every
   debounced button press, each continuous menu-scroll repeat, confirm/result/
@@ -178,34 +182,41 @@ To add a language:
   already low and no longer runs the 500-sample external-voltage/battery
   window, so normal automatic detection is faster. External battery detection
   is not part of the automatic scan; calibration still runs the full probe
-  check, and Extras → Battery uses a separate brief bounded pass. Pressing
-  TEST during the scan, dispatch acquisitions or Zener sample beeps and aborts
-  safely (fast probe release, wait for release, release PB3, return to idle;
-  cancelling a Zener measurement also turns off PF6/Zener mode).
+  check, and Extras → Battery uses a separate high-impedance weak-pull
+  measurement (no push-pull drive). Pressing TEST during the scan, dispatch
+  acquisitions or Zener sample beeps and aborts safely (fast probe release,
+  wait for release, release PB3, return to idle; cancelling a Zener
+  measurement also turns off PF6/Zener mode).
 - **Zener Diode mode:** PF6 on, ADC channel 2 sampled/scaled with saturation;
   `OPENLCR_ZENER_SAMPLES` sets the ADC sample count (stock default 10). The
-  dedicated `Zener Diode` screens fully clear and redraw: idle shows `Vz: --`
-  with `TEST: Measure` (so selected Zener/PF6 hardware is obvious), measuring
-  shows `Measuring...`, and result shows the measured voltage under `Vz:`
-  even outside the stock valid band plus the reverse-insertion warning when
-  the range flag is clear.
+  dedicated `Zener Diode` screens fully clear and redraw: idle intentionally
+  shows the `Vz: --` placeholder with `TEST: Measure` (no live sample runs
+  until TEST; the title/symbol and placeholder confirm PF6/Zener mode is
+  active), measuring shows `Measuring...`, and result replaces the placeholder
+  with the measured voltage under `Vz:` even outside the stock valid band plus
+  the reverse-insertion warning when the range flag is clear.
 - **Battery test (Extras):** the fifth Extras entry opens a safe high-Z
   `Battery` ready screen (`Connect battery`, `TEST: Measure`, `ZENER:Back`)
-  with probes released and PB3 low; connecting the battery here cannot spark.
-  Only TEST starts the short bounded measurement (a 4-sample pass instead of
-  the stock 500-sample sink window), which shows a cancelable `Measuring...`
-  screen and then renders the battery diagram/value result directly through
-  the battery renderer (`Bat:` ... mV). With no external source it shows
-  `OPEN`. Battery mode never enters generic component dispatch and cannot
-  display capacitor/diode/other component results; MODE short returns home,
-  MODE long opens Tools and TEST long powers off. It is never invoked by the
-  automatic component scan.
+  with all probes analog/floating, pull configs cleared and PB3 low;
+  connecting a battery or hot-plugging cannot spark or load it. Only TEST
+  starts `measure_external_battery()`, which uses the MCU's weak internal
+  pull-downs (~tens of uA) for voltage sensing and one weak pull-up on a
+  candidate pin to identify the negative terminal. No push-pull output is
+  ever driven into the battery and the stock 500-sample low-drive sink window
+  is not used, so cells cannot heat or sag. It shows `Measuring...`, then
+  renders the battery diagram/value result directly through the battery
+  renderer (`Bat:` ... mV); with no external source it shows `OPEN`. Battery
+  mode never enters generic component dispatch and cannot display
+  capacitor/diode/other component results; MODE short returns home, MODE long
+  opens Tools and TEST long powers off. It is never invoked by the automatic
+  component scan.
 - **Manual functions / Extras (component mode, PC14 low):** Tools → Extras
   lists Continuity, Live R, DHT, Potentiometer and Battery. TEST opens the
   selected function directly (Battery opens the safe ready screen) and exits
   the menu; there is no On/Off state and no persisted test mode. ZENER short
-  steps through the choices, long ZENER goes back. While a manual function is
-  active, short ZENER never enables Zener mode: DHT and Potentiometer toggle
+  steps through the choices and long ZENER scrolls continuously like Tools;
+  long TEST returns to Tools. While a manual function is active, short ZENER
+  never enables Zener mode: DHT and Potentiometer toggle
   their Info page, while Continuity/Live R ignore it; long ZENER opens Tools
   and stops the function. Entering Tools from an active function stops it and
   returning home resumes normal Auto measurement.
@@ -228,7 +239,9 @@ To add a language:
   screen draws a fixed schematic, a live incremental position bar, total
   resistance, wiper pin + position and colored track status; `Pot Info`
   (short ZENER) adds L/R legs, sweep span, mismatch % and fault count. Static
-  LCD labels stay in place; only changed value fields repaint. Linear/log
+  LCD labels stay in place; only changed value fields repaint. The `OPEN` /
+  `Turn wiper` prompt uses the same shared helper and y=84 position on both
+  main and Pot Info screens, and identical prompts are not redrawn. Linear/log
   taper auto-recognition remains deferred (needs mechanical angle/controlled
   rotation reference). TEST short toggles Hold/Resume; Hold releases
   PB3/front-end and DHT power.
@@ -258,8 +271,10 @@ To add a language:
 - **Display refresh:** result screens use the shared title + divider header
   and reuse their title/diagram, clearing only value rows when the
   component/role layout is unchanged; non-Zener identification/idle/unknown/
-  measuring screens show the restored, polished stock ZIF/pinout backdrop
-  (warning icon + cyan contact panel) and redraw cleanly per status; Zener
+  measuring screens show the original stock ZIF/pinout layout (warning icon
+  at its stock position, cyan panel and two rows of key boxes at the original
+  x/y positions) under the shared header/divider, and redraw cleanly per
+  status; Zener
   idle/measuring/result screens use their own dedicated cleared layout; IR
   result/info/history rows are patched only when changed;
   manual/Continuity/Potentiometer/DHT screens patch individual value rows;
@@ -267,8 +282,9 @@ To add a language:
   prefix is cleared/redrawn, so unchanged units/`%` glyphs (including Pot
   Info OHM and `%` suffixes) are not refreshed; the Pot Info `Mis:` and main
   Pot `Err:` fields sit one character left so two-digit values fit on-screen.
-  DHT Info labels and DHT `%`/`C` units stay static. Menu list navigation repaints only the affected rows (page changes
-  repaint only the list area). Full clears reset all caches.
+  DHT Info labels and DHT `%`/`C` units stay static. Menu list/Extras
+  navigation repaints only the affected rows (page changes repaint only the
+  list area). Full clears reset all caches.
 
 ## Deferred / not yet implemented
 
