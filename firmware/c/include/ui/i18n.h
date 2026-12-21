@@ -57,6 +57,8 @@ typedef enum {
     STR_RESISTANCE,          /* Resistance */
     STR_INDUCTOR,            /* Inductor */
     STR_BATTERY,             /* Battery */
+    STR_CONNECT_BATTERY,     /* Connect battery */
+    STR_TEST_MEASURE,        /* TEST: Measure */
 
     STR_HFE,                 /* hFE: */
     STR_IE,                  /* Ie: */

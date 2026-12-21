@@ -23,6 +23,7 @@ void measure_dispatch_render(void);
 /* Additional screens used by application main loop. */
 void render_identification_status(uint8_t status, uint8_t detail);
 void render_zener_result(void);
+void render_battery_result(void);
 void ui_invalidate_cache(void);
 void ui_draw_startup_screen(void);
 void ui_draw_ir_result(const ir_decoded_t *decoded, bool full_reset);
@@ -36,6 +37,7 @@ void ui_draw_pot_backdrop(uint8_t mapped, uint8_t wiper,
                           uint8_t end_a, uint8_t end_b);
 void ui_draw_manual_info_backdrop(const char *title, const char *hint);
 void ui_draw_battery_status(text_id_t status);
+void ui_draw_battery_ready(void);
 void ui_reset_ir_result_screen(void);
 void ui_draw_calibration_screen(uint8_t step);
 void ui_draw_low_power_screen(uint8_t seconds);

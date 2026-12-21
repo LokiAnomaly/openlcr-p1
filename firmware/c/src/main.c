@@ -11,6 +11,8 @@
  *     diagnostics, calibration status/recalibrate, restore defaults, about)
  *   - Zener Diode mode (PF6, reverse-insertion warning) and IR capture;
  *     IR History TEST resets IR info/history memory
+ *   - Extras Battery opens a high-Z ready screen; TEST runs a brief safe
+ *     external-battery measurement (never the 500-sample sink window)
  *   - PB3 brackets measurement and the complete calibration flow (including
  *     the open-socket check)
  *
@@ -57,6 +59,7 @@ static uint8_t g_bat_low_count;
 static uint8_t g_menu_active;
 static uint8_t g_menu_switch_state;
 #endif
+static uint8_t g_battery_active;
 #define IR_SCREEN_WAVE    0U
 #define IR_SCREEN_INFO    1U
 #define IR_SCREEN_HISTORY 2U
@@ -64,6 +67,8 @@ static uint8_t g_menu_switch_state;
 static ir_decoded_t g_ir_last;
 static uint8_t g_ir_has_last;
 static uint8_t g_ir_screen;
+
+static void run_battery_measurement(void);
 
 static void draw_boot_splash(void)
 {
@@ -236,11 +241,17 @@ static void ir_advance_screen(void)
     g_screen_state = 1U;
 }
 
+static void battery_stop(void)
+{
+    g_battery_active = 0U;
+}
+
 static void power_off_long_press(void)
 {
     /* Stock event 37: blank display/backlight/PF6 immediately, wait for the
      * TEST long-release event, then release the PA8 power latch. */
     manual_stop();
+    battery_stop();
     lcr_lcd_clear(0U);
     lcr_lcd_backlight(false);
     set_pf6(false);
@@ -287,6 +298,7 @@ static void update_mode_and_screen(void)
     bool ir_switch = input_ir_switch_high();
     if (ir_switch || zener_enabled()) {
         manual_stop();
+        battery_stop();
     }
     /* PC14 high selects IR mode: never keep Zener excitation active there. */
     if (ir_switch && zener_enabled()) {
@@ -332,7 +344,9 @@ static void update_mode_and_screen(void)
         ir_handle_poll();
     } else {
         if (g_screen_state == 0U) {
-            if (manual_mode_active()) {
+            if (g_battery_active != 0U) {
+                ui_draw_battery_ready();
+            } else if (manual_mode_active()) {
                 manual_request_redraw();
             } else {
                 render_identification_status(0U, 1U);
@@ -345,6 +359,7 @@ static void update_mode_and_screen(void)
 static void enter_low_power(void)
 {
     manual_stop();
+    battery_stop();
     g_low_power = 1U;
     g_low_seconds = OPENLCR_LOW_BATTERY_SECONDS;
 #if OPENLCR_FEATURE_MENU
@@ -383,6 +398,7 @@ static void handle_low_power(uint32_t now)
 static void enter_menu(void)
 {
     manual_stop();
+    battery_stop();
     if (zener_enabled()) {
         g_measure.zener_flags &= (uint8_t)~1U;
         set_pf6(false);
@@ -420,6 +436,11 @@ static void state_idle(uint8_t event)
                 g_ir_has_last = 0U;
                 draw_ir_current_page(false);
             }
+        } else if (g_battery_active != 0U) {
+            g_idle_ticks = 0UL;
+            g_auto_expired = 0U;
+            run_battery_measurement();
+            return;
         } else if (manual_mode_active()) {
             g_idle_ticks = 0UL;
             g_auto_expired = 0U;
@@ -428,7 +449,10 @@ static void state_idle(uint8_t event)
             start_measure = true;
         }
     } else if (event == INPUT_EVENT_MODE_SHORT) {
-        if (manual_mode_active()) {
+        if (g_battery_active != 0U) {
+            battery_stop();
+            g_screen_state = 0U;
+        } else if (manual_mode_active()) {
             (void)manual_handle_mode_short();
         } else if (input_ir_switch_high()) {
             /* Handled after update_mode_and_screen so IR is active first. */
@@ -449,6 +473,7 @@ static void state_idle(uint8_t event)
     }
     if (g_auto_expired != 0U) {
         manual_stop();
+        battery_stop();
         lcr_power_off();
     }
 }
@@ -519,6 +544,17 @@ static bool cancel_measurement_if_requested(void)
     return true;
 }
 
+static void enter_battery_mode(void)
+{
+    measure_reset_all_results();
+    probe_configure(0x1000U);
+    GPIOB_BRR = (1UL << 3);
+    g_battery_active = 1U;
+    g_screen_state = 0U;
+    g_idle_ticks = 0UL;
+    g_auto_expired = 0U;
+}
+
 static void run_battery_measurement(void)
 {
     measure_reset_all_results();
@@ -527,23 +563,23 @@ static void run_battery_measurement(void)
     input_clear_events();
     ui_draw_battery_status(STR_MEASURING);
     GPIOB_BSRR = (1UL << 3);
-    discharge_and_check_probes(true);
+    bool ok = measure_external_battery(true);
     if (measure_cancelled()) {
         cancel_beep();
         while (input_test_pressed()) {
             lcr_delay_ms(10U);
         }
-        measure_cancel_reset();
         measure_reset_all_results();
         g_screen_state = 0U;
     } else {
-        if (g_measure.class_id == (uint8_t)CLS_BATTERY) {
-            measure_dispatch_render();
+        if (ok) {
+            render_battery_result();
         } else {
             ui_draw_battery_status(STR_MANUAL_OPEN);
         }
         g_screen_state = 1U;
     }
+    measure_cancel_reset();
     GPIOB_BRR = (1UL << 3);
     inputs_set_busy(false);
     input_clear_events();
@@ -624,6 +660,7 @@ int main(void)
     g_busy = 0U;
     g_screen_state = 0U;
     g_ir_active = 0U;
+    g_battery_active = 0U;
     g_idle_ticks = 0UL;
     g_auto_expired = 0U;
     g_low_power = 0U;
@@ -741,7 +778,7 @@ int main(void)
                     } else if (result == MENU_RESULT_OPEN) {
                         manual_start(menu_open_mode());
                     } else if (result == MENU_RESULT_BATTERY) {
-                        run_battery_measurement();
+                        enter_battery_mode();
                     }
                 }
             }
@@ -749,6 +786,7 @@ int main(void)
             if (g_auto_expired != 0U) {
                 menu_flush_settings();
                 manual_stop();
+                battery_stop();
                 lcr_power_off();
             }
             continue;

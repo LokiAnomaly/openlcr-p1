@@ -3,8 +3,9 @@
  * hosts the one-shot Battery test), active only until stopped or until the
  * Tools menu, IR switch or low-power path takes over, and are never stored in
  * settings.  Short MODE/ZENER never enters Zener mode while a manual function
- * is active; every manual mode uses it to toggle its Info page.  All run only
- * while idle in component mode (PC14 low, Zener off). */
+ * is active; DHT and Potentiometer use it to toggle their Info page, while
+ * Continuity/Live R ignore it.  All run only while idle in component mode
+ * (PC14 low, Zener off). */
 #ifndef OPENLCR_C_MANUAL_H
 #define OPENLCR_C_MANUAL_H
 
@@ -39,8 +40,8 @@ void manual_stop(void);
 
 /* Force a screen redraw on next service (used when returning from menu). */
 void manual_request_redraw(void);
-/* Short ZENER press in any active manual mode: toggle the info page and
- * return true when consumed. */
+/* Short ZENER press in an active manual mode: DHT/Potentiometer toggle their
+ * info page and return true when consumed; Continuity/Live R return false. */
 bool manual_handle_mode_short(void);
 
 #endif /* OPENLCR_C_MANUAL_H */

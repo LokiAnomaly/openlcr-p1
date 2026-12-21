@@ -13,7 +13,7 @@
 /* --------------------------------------------------------------------------
  * Firmware versioning
  * -------------------------------------------------------------------------- */
-#define OPENLCR_VERSION          "0.16.0"
+#define OPENLCR_VERSION          "0.16.1"
 #define OPENLCR_VERSION_STRING   "OpenLCR v" OPENLCR_VERSION
 /* Compile date shown on the About page.  Uses the compiler's __DATE__ by
  * default; release tests can pin it with -DOPENLCR_BUILD_DATE="..." to

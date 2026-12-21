@@ -194,27 +194,35 @@ v10 fixes this in clean C:
   safely to idle using the fast probe release (cancelling Zener also turns off
   PF6). Every debounced button press beeps when the Buzzer setting is on, as
   does each continuous menu-scroll repeat. In manual modes TEST toggles
-  Hold/Resume; short ZENER never activates Zener mode (every manual mode uses
-  it to toggle its Info page), and leaving via long MODE/Tools or the IR
-  switch stops the function. Long TEST powers off everywhere except Tools menu
-  detail-page back navigation (and exiting the Tools list to home).
+  Hold/Resume; short ZENER never activates Zener mode (DHT and Potentiometer
+  use it to toggle their Info page; Continuity/Live R ignore it), and leaving
+  via long MODE/Tools or the IR switch stops the function. Long TEST powers
+  off everywhere except Tools menu detail-page back navigation (and exiting
+  the Tools list to home).
 - **Auto-off protection:** the idle timer resets while TEST or MODE is held,
   including MODE continuous scrolling in the Tools list, so holding buttons in
   menus never expires auto-off.
-- **Extras battery test:** Tools → Extras → Battery runs the full one-shot
-  external battery/voltage detection with a cancelable `Measuring...` screen;
-  normal automatic scans use the fast probe discharge and no longer perform
-  battery detection.
+- **Extras battery test:** Tools → Extras → Battery first opens a high-Z
+  ready screen (`Connect battery`, `TEST: Measure`, `ZENER:Back`) with probes
+  released and PB3 low, so connecting a battery cannot spark or load it.
+  Pressing TEST then runs a brief bounded 4-iteration pass (not the stock
+  500-sample sink window) with a cancelable `Measuring...` screen and
+  dedicated battery result rendering; a missing source shows `OPEN`. Short
+  MODE returns home, long MODE opens Tools. Normal automatic scans use the
+  fast probe discharge and no longer perform battery detection.
 - **Zener Diode UI:** short MODE toggles Zener mode; the dedicated
-  `Zener Diode`/`Vz:` screens fully clear and redraw, always show the measured
-  voltage, and retain the reverse-insertion warning. Stock pinout backdrop
-  remnants were removed from the Zener/idle/unknown screens.
+  `Zener Diode`/`Vz:` screens fully clear and redraw, idle shows `Vz: --` +
+  `TEST: Measure` so active PF6/Zener hardware is clear, result always shows
+  the measured voltage, and reverse-insertion warnings are retained. Normal
+  idle/unknown/measuring screens keep the restored polished stock ZIF/pinout
+  backdrop.
 - **Manual modes / DHT:** Continuity, Live-R and Potentiometer run one bounded
   resistance pair per main-loop tick with cooperative TEST cancellation.
-  Continuity and Live-R also have a short-MODE Info page with value, threshold
-  and status. DHT11/DHT22 probes all six 3-pin permutations with
-  strong-pull-up retry; an external 4.7k–10k DATA pull-up is recommended and
-  frontend current/voltage limits remain unverified.
+  DHT and Potentiometer have a short-MODE Info page; Continuity/Live-R ignore
+  MODE short because their main screen already shows value/threshold/status.
+  DHT11/DHT22 probes all six 3-pin permutations with strong-pull-up retry; an
+  external 4.7k–10k DATA pull-up is recommended and frontend current/voltage
+  limits remain unverified.
 - **IR History:** short TEST on the IR History page resets IR info/history
   memory and the cached last waveform; it is not a calibration trigger
   (calibration is Tools → Calibration only).

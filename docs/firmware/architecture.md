@@ -48,12 +48,14 @@ recursively sorted by basename to keep link order deterministic. See
    countdown), configurable auto-off (30s / 60s / 120s / 300s / Off, applied
    in every mode and reset while TEST or MODE is held) and a state machine
    for idle, measurement, Zener measurement and dispatch.
-4. Manual modes, the Extras battery test and the Tools/Extras menu are
-   serviced cooperatively so TEST and MODE remain responsive; scan, dispatch
-   acquisitions, Zener sampling and the battery test poll TEST cancellation
-   (measurement aborts play a cancellation beep). Automatic scans use the
-   fast probe discharge; the full external-voltage/battery probe check runs
-   only for calibration and Extras → Battery.
+4. Manual modes, the Extras battery ready/measurement flow and the
+   Tools/Extras menu are serviced cooperatively so TEST and MODE remain
+   responsive; scan, dispatch acquisitions, Zener sampling and the battery
+   test poll TEST cancellation (measurement aborts play a cancellation beep).
+   Automatic scans use the fast probe discharge; calibration keeps the full
+   500-sample external-voltage probe check, while Extras → Battery uses a
+   safe high-Z connect-first screen followed by a brief bounded 4-iteration
+   pass (never the 500-sample sink window).
 
 ## Persistence
 
@@ -85,10 +87,13 @@ each reflash and calibration runs once on first boot.
   short = OK/edit, ZENER short = next/back, long ZENER = repeat next; long TEST
   backs out of a detail page to the Tools list and exits to home only from the
   list. Extras opens the four transient manual functions (Continuity, Live R,
-  DHT, Potentiometer) plus the one-shot Battery test. Every active manual
-  function consumes short MODE/ZENER to toggle its Info page and never enters
-  Zener mode. Leaving Tools returns to normal Auto measurement without any
-  persisted On/Off state.
+  DHT, Potentiometer) plus Battery mode. Short MODE/ZENER toggles the Info
+  page only for DHT and Potentiometer; Continuity/Live R ignore it. Battery
+  enters on a high-Z ready screen, measures only on TEST with a brief bounded
+  pass, renders only battery results, returns home on short MODE and opens
+  Tools on long MODE. Short MODE/ZENER never enters Zener mode while a manual
+  or Battery mode is active. Leaving Tools returns to normal Auto measurement
+  without any persisted On/Off state.
 - Result screens use the shared title + divider header. Result titles use
   component nouns (`Capacitor`, `Resistor`, `Dual Resistors`, `N-channel
   MOSFET`); quantity labels remain Capacitance/Resistance/Inductance.

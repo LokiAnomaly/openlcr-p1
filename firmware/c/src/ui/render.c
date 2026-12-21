@@ -743,7 +743,7 @@ static uint32_t roles_key(const uint8_t *roles)
 
 static void draw_warning_green(void)
 {
-    lcr_lcd_draw_bitmap(58, 45, g_ui_warning_bits, 14, 22,
+    lcr_lcd_draw_bitmap(57, 28, g_ui_warning_bits, 14, 22,
                         DIAGRAM_GREEN, BG_BLACK, true);
 }
 
@@ -1270,7 +1270,7 @@ static void render_thyristor(bool bothway)
     draw_value_milli(24U, 87U, uf, "mV", "V", uf);
 }
 
-static void render_battery(void)
+void render_battery_result(void)
 {
     uint32_t bits = (uint32_t)(g_measure.battery_source & 3U)
                   | ((uint32_t)(g_measure.battery_polarity & 3U) << 2);
@@ -1312,15 +1312,32 @@ void render_zener_result(void)
 
 
 /* ------------------------- Identification screens ----------------------- */
-/* Identification/idle/IR/Zener/measuring screens share a cleared header
- * layout (no stock pinout backdrop).  status 0 selects themed screens; status
- * 1 is the unknown-result fallback with warning icon and damaged message.
- * Detail values: 1 unknown/idle, 2 IR decoding, 3 Zener idle, 4 measuring. */
+/* Stock 0x0800DF10-style ZIF/pinout guide: warning icon above a compact
+ * rounded panel with two rows of contact labels.  Used only on non-Zener
+ * identification screens; Zener uses its own clean Diode screen. */
+static void draw_stock_backdrop(void)
+{
+    draw_warning_green();
+    fill_rounded_rect(4U, 72U, 124U, 124U, 3U, PANEL_CYAN);
+    static const char labels[15] = "1231232KAA1233";
+    for (uint8_t i = 0U; i < 7U; ++i) {
+        uint8_t x = (uint8_t)(10U + i * 16U);
+        lcr_lcd_fill_rect(x, 80U, 12U, 14U, BG_BLACK);
+        stock_glyph_color((uint8_t)(x + 3U), 81U, labels[i], FG_WHITE, BG_BLACK);
+        lcr_lcd_fill_rect(x, 100U, 12U, 14U, BG_BLACK);
+        stock_glyph_color((uint8_t)(x + 3U), 101U, labels[7U + i], FG_WHITE, BG_BLACK);
+    }
+}
+
+/* Identification/idle/IR/Zener/measuring screens.  Non-Zener screens use the
+ * polished ZIF/pinout backdrop; Zener keeps a clean dedicated screen with
+ * Vz: -- + TEST: Measure on idle and the measured Vz on result. */
 void render_identification_status(uint8_t status, uint8_t detail)
 {
     g_result_key_valid = false;
     bool zener_on = (g_measure.zener_flags & 1U) != 0U;
     bool measuring_zener = (status == 0U && detail == 4U && zener_on);
+    bool zener_idle = (status == 0U && detail == 3U && zener_on);
     uint8_t key = (uint8_t)(((status & 0x0fU) << 4) | (detail & 0x0fU));
     if (measuring_zener) {
         key |= 0x80U;
@@ -1329,21 +1346,28 @@ void render_identification_status(uint8_t status, uint8_t detail)
         return; /* already on screen */
     }
 
-    clear_screen();
-    if (measuring_zener || (status == 0U && detail == 3U && zener_on)) {
+    if (measuring_zener || zener_idle) {
+        clear_screen();
         screen_header(STR_ZENER_DIODE);
         symbol_zener();
         if (measuring_zener) {
-            title_centered(87U, LCR_TR(STR_MEASURING));
+            title_centered(100U, LCR_TR(STR_MEASURING));
+        } else {
+            text(6U, 98U, LCR_TR(STR_VZ));
+            text(37U, 98U, "--");
+            title_centered(112U, LCR_TR(STR_TEST_MEASURE));
         }
-    } else if (status == 0U && detail == 2U) {
-        screen_header(STR_IR_DECODING);
-    } else if (status == 0U && detail == 4U) {
-        screen_header(STR_MEASURING);
     } else {
-        screen_header(STR_UNKNOWN);
-        draw_warning_green();
-        title_centered(84U, LCR_TR(STR_OR_DAMAGED));
+        clear_screen();
+        draw_stock_backdrop();
+        if (status == 0U && detail == 2U) {
+            screen_header(STR_IR_DECODING);
+        } else if (status == 0U && detail == 4U) {
+            screen_header(STR_MEASURING);
+        } else {
+            screen_header(STR_UNKNOWN);
+            title_centered(54U, LCR_TR(STR_OR_DAMAGED));
+        }
     }
     g_id_cache = key;
     g_id_cache_valid = true;
@@ -1665,7 +1689,16 @@ void ui_draw_battery_status(text_id_t status)
 {
     clear_screen();
     screen_header(STR_BATTERY);
-    title_centered(54U, LCR_TR(status));
+    lcr_lcd_draw_bitmap(53, 28, g_ui_battery_bits, 21, 36, DIAGRAM_GREEN,
+                        BG_BLACK, true);
+    title_centered(76U, LCR_TR(status));
+}
+
+void ui_draw_battery_ready(void)
+{
+    ui_draw_battery_status(STR_CONNECT_BATTERY);
+    title_centered(94U, LCR_TR(STR_TEST_MEASURE));
+    title_centered(114U, LCR_TR(STR_ZENER_BACK_HINT));
 }
 
 /* DHT sensor/pinout backdrop.  Drawn once per detection/type/pinout change;
@@ -2089,7 +2122,7 @@ void measure_dispatch_render(void)
         render_capacitor();
         break;
     case CLS_BATTERY:
-        render_battery();
+        render_battery_result();
         break;
     case CLS_IDENT_1:
     case CLS_IDENT_2:

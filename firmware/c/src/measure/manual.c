@@ -22,7 +22,8 @@
  * bytes/checksum/frame/error/last-status diagnostics.  Caveats: wrong
  * candidates briefly bias the sensor through the frontend resistors and pin
  * current/voltage is unverified; an external 4.7k-10k DATA pull-up is
- * recommended.  Every manual mode toggles its Info page on short MODE/ZENER.
+ * recommended.  DHT/Pot toggle their Info page on short MODE/ZENER; resistance
+ * modes ignore that press and stay on their main screen.
  */
 #include "manual.h"
 
@@ -780,47 +781,8 @@ static uint16_t resistance_status(char *status, uint8_t cap)
     return MANUAL_DIM;
 }
 
-/* Continuity/Live-R Info page shares the manual info backdrop and shows the
- * current value, continuity threshold (Continuity only) and status. */
-static void resistance_info_screen_update(void)
-{
-    bool continuity = g_mode == (uint8_t)MANUAL_MODE_CONTINUITY;
-    if (g_info_bg_valid == 0U) {
-        ui_draw_manual_info_backdrop(LCR_TR(continuity ? STR_CONTINUITY : STR_TEST_LIVER),
-                                     LCR_TR(STR_ZENER_BACK_HINT));
-        draw_badge();
-        g_info_bg_valid = 1U;
-        for (uint8_t i = 0U; i < 3U; ++i) {
-            g_info_lines[i][0] = '\0';
-        }
-        text_at(4U, 42U, LCR_TR(STR_VALUE), MANUAL_FG);
-        if (continuity) {
-            text_at(4U, 60U, LCR_TR(STR_MANUAL_THRESH), MANUAL_FG);
-        }
-    }
-    char val[24];
-    if (g_res_valid != 0U) {
-        format_ohms(g_res_deci, val);
-    } else {
-        val[0] = '-'; val[1] = '-'; val[2] = '-'; val[3] = '\0';
-    }
-    patch_field(g_info_lines[0], sizeof(g_info_lines[0]), val, 46U, 42U);
-    if (continuity) {
-        patch_field(g_info_lines[1], sizeof(g_info_lines[1]), threshold_text(),
-                    52U, 60U);
-    }
-    char status[24];
-    uint16_t fg = resistance_status(status, sizeof(status));
-    patch_centered_row(g_info_lines[2], sizeof(g_info_lines[2]),
-                       status, 84U, fg);
-}
-
 static void resistance_screen_update(void)
 {
-    if (g_info_page != 0U) {
-        resistance_info_screen_update();
-        return;
-    }
     uint8_t valid = (g_res_valid != 0U) ? 1U : 0U;
     uint8_t ra = g_res_ra;
     uint8_t rb = g_res_rb;
@@ -1429,10 +1391,12 @@ bool manual_handle_mode_short(void)
     if (g_active == 0U) {
         return false;
     }
+    if (!(mode_is_dht(g_mode) || g_mode == (uint8_t)MANUAL_MODE_POT)) {
+        return false;
+    }
     g_info_page = (g_info_page != 0U) ? 0U : 1U;
     g_dht_bg_valid = 0U;
     g_pot_bg_valid = 0U;
-    g_res_bg_valid = 0U;
     g_info_bg_valid = 0U;
     g_redraw = 1U;
     return true;

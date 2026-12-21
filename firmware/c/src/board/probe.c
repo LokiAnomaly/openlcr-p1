@@ -275,12 +275,14 @@ uint16_t sample_probe_adc(uint16_t code, uint8_t delay_selector)
     return (uint16_t)((product >> 12) & 0xffffUL);
 }
 
-/* Discharge the probes; when detect_battery is true also detect an externally
- * powered component/battery (stock class 9).  A zero-sample first pass means
- * the probes are already discharged and returns immediately; scan paths call
- * the fast wrapper so normal measurements do not pay the 500-sample window. */
-static void discharge_core(bool cancelable, bool detect_battery)
+/* Discharge the probes; a nonzero battery_limit also detects an externally
+ * powered component/battery (stock class 9).  limit 0 = fast discharge for
+ * scans, 4 = brief explicit Extras Battery pass, 500 = full calibration
+ * window.  Leaving probes analog/high-Z is always the final state. */
+static void discharge_core(bool cancelable, uint16_t battery_limit)
 {
+    bool detect_battery = (battery_limit != 0U);
+    uint16_t limit = detect_battery ? battery_limit : 64U;
     if (detect_battery && g_measure.class_id == (uint8_t)CLS_BATTERY) {
         return;
     }
@@ -334,7 +336,7 @@ static void discharge_core(bool cancelable, bool detect_battery)
                 break;
             }
             ++count;
-            if (count >= (detect_battery ? 500U : 64U)) {
+            if (count >= limit) {
                 break;
             }
         }
@@ -343,7 +345,7 @@ static void discharge_core(bool cancelable, bool detect_battery)
             probe_configure(0x1000U);
             return;
         }
-        if (count >= (detect_battery ? 500U : 64U)) {
+        if (count >= limit) {
             if (detect_battery) {
                 break;
             }
@@ -384,6 +386,10 @@ static void discharge_core(bool cancelable, bool detect_battery)
         best = v3;
         source = 2U;
     }
+    if (best < 1300U) {
+        probe_configure(0x1000U);
+        return;
+    }
     g_measure.battery_source = source;
     g_measure.battery_value = best;
 
@@ -391,7 +397,7 @@ static void discharge_core(bool cancelable, bool detect_battery)
     uint16_t v1b = sample_probe_adc(2U, 20U);
     uint16_t v2b = sample_probe_adc(8U, 0U);
     uint16_t v3b = sample_probe_adc(64U, 0U);
-    probe_configure(0x0800U);
+    probe_configure(0x1000U);
 
     switch (source) {
     case 0U:
@@ -414,10 +420,18 @@ cancelled:
 
 void discharge_probes(bool cancelable)
 {
-    discharge_core(cancelable, false);
+    discharge_core(cancelable, 0U);
 }
 
 void discharge_and_check_probes(bool cancelable)
 {
-    discharge_core(cancelable, true);
+    discharge_core(cancelable, 500U);
+}
+
+bool measure_external_battery(bool cancelable)
+{
+    /* Brief bounded pass after the user connects the cell on the high-Z
+     * Battery ready screen; never the stock 500-sample sink window. */
+    discharge_core(cancelable, 4U);
+    return g_measure.class_id == (uint8_t)CLS_BATTERY;
 }
