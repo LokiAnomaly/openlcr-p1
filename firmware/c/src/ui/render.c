@@ -1891,46 +1891,32 @@ static void render_fet_dispatch(uint16_t flags)
             render_dispatch_fallback();
             return;
         }
-        discharge_probes(true);
-        if (measure_cancelled()) {
-            return;
-        }
+        discharge_probes();
         if ((flags & 0x20U) != 0U) {
             measurement_pair_timing(g_measure.roles754[0],
                                     g_measure.roles754[2], 0U);
             g_measure.acq_state = 2U;
-            if (!measure_cancelled()) {
-                render_mosfet(false);
-            }
+            render_mosfet(false);
         } else if ((flags & 0x10U) != 0U) {
             measurement_pair_timing(g_measure.roles770[0],
                                     g_measure.roles770[2], 0U);
-            if (!measure_cancelled()) {
-                render_mosfet(true);
-            }
+            render_mosfet(true);
         } else {
             render_dispatch_fallback();
         }
         return;
     }
     if ((flags & 0x04U) != 0U) {
-        discharge_probes(true);
-        if (measure_cancelled()) {
-            return;
-        }
+        discharge_probes();
         if ((flags & 0x20U) != 0U) {
             measurement_pair_timing(g_measure.roles754[0],
                                     g_measure.roles754[2], 0U);
             g_measure.acq_state = 2U;
-            if (!measure_cancelled()) {
-                render_igbt(false);
-            }
+            render_igbt(false);
         } else if ((flags & 0x10U) != 0U) {
             measurement_pair_timing(g_measure.roles770[0],
                                     g_measure.roles770[2], 0U);
-            if (!measure_cancelled()) {
-                render_igbt(true);
-            }
+            render_igbt(true);
         } else {
             render_dispatch_fallback();
         }
@@ -1950,9 +1936,6 @@ void measure_dispatch_render(void)
             uint8_t role0 = (uint8_t)(g_measure.rl_role_r0[0] & 0xffU);
             uint8_t role1 = (uint8_t)(g_measure.rl_role_r1[0] & 0xffU);
             (void)timed_inductance_candidate(role0, role1);
-            if (measure_cancelled()) {
-                break;
-            }
             uint32_t ind = g_measure.ind_value;
             uint32_t rl = g_measure.rl_value[0];
             bool use_inductor;
@@ -2019,18 +2002,12 @@ void measure_dispatch_render(void)
             uint32_t ir = 0UL;
             for (uint32_t i = 0UL; i < 20UL; ++i) {
                 ir = class3_ir_value_helper(role_r8, role_r9);
-                if (ir != 0UL || measure_cancelled()) {
+                if (ir != 0UL) {
                     break;
                 }
             }
-            if (measure_cancelled()) {
-                break;
-            }
             g_measure.acq_state = 2U;
             uint16_t cap = class3_cap_value_helper(role_r8, role_r9);
-            if (measure_cancelled()) {
-                break;
-            }
             render_diode((uint16_t)ir, cap);
         } else if (g_measure.diode_count == 2U ||
                    g_measure.diode_count == 3U) {
@@ -2080,14 +2057,8 @@ void measure_dispatch_render(void)
     case CLS_CAP:
         acquire_esr((uint8_t)(g_measure.timing_role_r0 & 0xffUL),
                     (uint8_t)(g_measure.timing_role_r1 & 0xffUL));
-        if (measure_cancelled()) {
-            break;
-        }
         acquire_voltage_loss((uint8_t)(g_measure.timing_role_r0 & 0xffUL),
                              (uint8_t)(g_measure.timing_role_r1 & 0xffUL));
-        if (measure_cancelled()) {
-            break;
-        }
         render_capacitor();
         break;
     case CLS_IDENT_1:

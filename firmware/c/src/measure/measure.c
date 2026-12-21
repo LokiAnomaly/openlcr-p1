@@ -7,7 +7,6 @@
 #include "adc.h"
 #include "board.h"
 #include "calibration.h"
-#include "inputs.h"
 #include "measure_extra.h"
 #include "math.h"
 #include "probe.h"
@@ -15,26 +14,6 @@
 #include "timing.h"
 
 measure_state_t g_measure;
-
-static uint8_t g_measure_cancel;
-
-bool measure_cancel_poll(void)
-{
-    if (input_test_pressed()) {
-        g_measure_cancel = 1U;
-    }
-    return g_measure_cancel != 0U;
-}
-
-bool measure_cancelled(void)
-{
-    return g_measure_cancel != 0U;
-}
-
-void measure_cancel_reset(void)
-{
-    g_measure_cancel = 0U;
-}
 
 static uint16_t scale_sub(uint16_t x)
 {
@@ -159,9 +138,6 @@ static uint16_t bounded_mix(uint16_t r0, uint16_t r1, uint16_t r2)
         }
         uint16_t old_iter = iter;
         ++iter;
-        if ((iter & 0x03ffU) == 0U && measure_cancel_poll()) {
-            return 0;
-        }
         if ((uint32_t)old_iter > 0xea60UL) {
             return 0;
         }
@@ -170,10 +146,6 @@ static uint16_t bounded_mix(uint16_t r0, uint16_t r1, uint16_t r2)
 
 void measurement_pair_timing(uint8_t r0, uint8_t r1, uint8_t r2)
 {
-    if (measure_cancel_poll()) {
-        g_measure.acq_state = 3U;
-        return;
-    }
     g_measure.acq_state = 1;
     configure_probe_roles(r0, r1, r2);
     probe_timing_ramp_candidate(r0, r1);
@@ -185,15 +157,7 @@ void probe_timing_ramp_candidate(uint8_t r0, uint8_t r1)
     if (g_measure.acq_state != 1U) {
         return;
     }
-    if (measure_cancel_poll()) {
-        g_measure.acq_state = 3U;
-        return;
-    }
-    discharge_probes(true);
-    if (measure_cancelled()) {
-        g_measure.acq_state = 3U;
-        return;
-    }
+    discharge_probes();
 
     probe_pin_drive(16, false);
     probe_pin_drive(4, false);
@@ -204,10 +168,6 @@ void probe_timing_ramp_candidate(uint8_t r0, uint8_t r1)
     int32_t diff = 0;
 
     for (;;) {
-        if (measure_cancel_poll()) {
-            g_measure.acq_state = 3U;
-            return;
-        }
         drive_probe_and_settle(PROBE_PIN(2), 10);
         lcr_delay_us(50);
         uint16_t sample = probe_pin_sample(14, 0);
@@ -237,10 +197,6 @@ void probe_timing_ramp_candidate(uint8_t r0, uint8_t r1)
     /* Stock runs the settle loop for i in 0..iter (iter+1 samples). */
     int32_t last = 0;
     for (uint16_t i = 0U; i <= iter; ++i) {
-        if (measure_cancel_poll()) {
-            g_measure.acq_state = 3U;
-            return;
-        }
         lcr_delay_ms(5);
         uint16_t s = probe_pin_sample(14, 0);
         last = (int32_t)s - (int32_t)baseline;
@@ -282,15 +238,7 @@ void probe_timing_acquisition_candidate(uint8_t r0, uint8_t r1)
     if (g_measure.acq_state != 2U) {
         return;
     }
-    if (measure_cancel_poll()) {
-        g_measure.acq_state = 3U;
-        return;
-    }
-    discharge_probes(true);
-    if (measure_cancelled()) {
-        g_measure.acq_state = 3U;
-        return;
-    }
+    discharge_probes();
 
     probe_configure(0x0200U);
     g_measure.timing_flags |= 2U;
@@ -309,9 +257,6 @@ void probe_timing_acquisition_candidate(uint8_t r0, uint8_t r1)
      * Never let the compiler hoist these loads out of the polling loop. */
     uint32_t guard = 0UL;
     while ((g_measure.timing_flags & 1U) != 0U) {
-        if (measure_cancel_poll()) {
-            break;
-        }
         if (g_measure.timing_timeout > 9521U) {
             break;
         }
@@ -329,13 +274,9 @@ void probe_timing_acquisition_candidate(uint8_t r0, uint8_t r1)
         return;
     }
 
-    discharge_probes(true);
+    discharge_probes();
     timing_capture_stop();
     g_measure.timing_flags &= (uint8_t)~2U;
-    if (measure_cancelled()) {
-        g_measure.acq_state = 3U;
-        return;
-    }
 
     int8_t exponent = -12;
     /* Stock stores the TIM3 overflow count in the high halfword (+22) and
@@ -398,9 +339,6 @@ void probe_timing_acquisition_candidate(uint8_t r0, uint8_t r1)
 
 void component_scan_pair(uint8_t r0, uint8_t r1, uint8_t r2)
 {
-    if (measure_cancel_poll()) {
-        return;
-    }
     g_measure.scan_stage = 0;
     configure_probe_roles(r0, r1, r2);
     pin_check_diagnostics();
@@ -424,38 +362,22 @@ static void measure_scan_pass(void)
     measure_reset_scan_results();
     for (uint8_t i = 0U; i < 6U; ++i) {
         component_scan_pair(kPairOrder[i][0], kPairOrder[i][1], kPairOrder[i][2]);
-        if (measure_cancelled()) {
-            return;
-        }
     }
     if (g_measure.class_id == 0U) {
         measurement_pair_timing(2, 1, 0);
-        if (!measure_cancelled()) {
-            measurement_pair_timing(2, 0, 1);
-        }
-        if (!measure_cancelled()) {
-            measurement_pair_timing(1, 0, 2);
-        }
+        measurement_pair_timing(2, 0, 1);
+        measurement_pair_timing(1, 0, 2);
     }
 }
 
 void measure_component_scan(void)
 {
-    if (measure_cancelled()) {
-        return;
-    }
     /* Always start from a discharged frontend and a short settle window.
      * Residual charge from a previously measured capacitor or from handling
      * can otherwise create a false RC timing hit on the first scan. */
-    discharge_probes(true);
-    if (measure_cancelled()) {
-        return;
-    }
+    discharge_probes();
     lcr_delay_ms(2U);
     measure_scan_pass();
-    if (measure_cancelled()) {
-        return;
-    }
 
     if (g_measure.class_id == (uint8_t)CLS_CAP) {
         /* Capacitor results get one confirmation pass.  A contact that was
@@ -467,14 +389,9 @@ void measure_component_scan(void)
          * turning a valid reading into "unknown". */
         measure_state_t first = g_measure;
         measure_reset_all_results();
-        discharge_probes(true);
+        discharge_probes();
         lcr_delay_ms(5U);
-        if (!measure_cancelled()) {
-            measure_scan_pass();
-        }
-        if (measure_cancelled()) {
-            return;
-        }
+        measure_scan_pass();
         if (g_measure.class_id == 0U) {
             g_measure = first;
         }
@@ -497,10 +414,6 @@ static void set_roles_path_a(uint8_t roles[3])
 
 void probe_classification_path_a(void)
 {
-    if (measure_cancel_poll()) {
-        g_measure.scan_stage = 6U;
-        return;
-    }
     if (g_measure.scan_stage != 1U) {
         return;
     }
@@ -645,10 +558,6 @@ void probe_classification_path_a(void)
 
 void probe_classification_path_b(void)
 {
-    if (measure_cancel_poll()) {
-        g_measure.scan_stage = 6U;
-        return;
-    }
     if (g_measure.scan_stage == 5U || g_measure.scan_stage == 6U) {
         return;
     }
@@ -661,10 +570,6 @@ void probe_classification_path_b(void)
 
     probe_pin_drive(10, false);
     for (uint32_t i = 0; i < 200UL; ++i) {
-        if (measure_cancel_poll()) {
-            g_measure.scan_stage = 6U;
-            return;
-        }
         probe_pin_drive(16, false);
         probe_pin_drive(14, false);
         lcr_delay_ms(5);
@@ -797,10 +702,6 @@ static void adc11_tail(bool use_770)
     uint16_t first = 0;
     uint16_t input_mask = sense_code;
     for (uint32_t i = 0; i < 11UL; ++i) {
-        if (measure_cancel_poll()) {
-            g_measure.scan_stage = 6U;
-            return;
-        }
         probe_pulse(PROBE_PIN(0), use_770, 10U);
         probe_pin_drive(6, !use_770);
         for (uint32_t wait = 0; wait < 0x100000UL; ++wait) {
@@ -839,10 +740,6 @@ static void adc11_tail(bool use_770)
 
 void probe_ratio_classification_stage(void)
 {
-    if (measure_cancel_poll()) {
-        g_measure.scan_stage = 6U;
-        return;
-    }
     if (g_measure.scan_stage != 2U) {
         return;
     }
@@ -1171,17 +1068,13 @@ static bool resistance_from_samples(uint16_t A, uint16_t B, uint16_t second,
 
 void rl_candidate_acquisition(void)
 {
-    if (measure_cancel_poll()) {
-        g_measure.scan_stage = 6U;
-        return;
-    }
     if (g_measure.class_id >= (uint8_t)CLS_DIODE
         && g_measure.class_id <= (uint8_t)CLS_TRIAC) {
         return;
     }
     if (g_measure.scan_stage == 5U || g_measure.scan_stage == 6U) {
         g_measure.sample_count = 10U;
-        discharge_probes(true);
+        discharge_probes();
         return;
     }
 
@@ -1197,10 +1090,7 @@ void rl_candidate_acquisition(void)
     g_measure.rl_pin_prev = pinmask;
 
     g_measure.sample_count = 50U;
-    discharge_probes(true);
-    if (measure_cancelled()) {
-        return;
-    }
+    discharge_probes();
 
     probe_pin_drive(4, true);
     probe_pin_drive(14, false);
@@ -1211,10 +1101,6 @@ void rl_candidate_acquisition(void)
     uint16_t first = 0U;
     uint16_t second = 0U;
     for (;;) {
-        if (measure_cancel_poll()) {
-            g_measure.scan_stage = 6U;
-            return;
-        }
         first = probe_pin_sample(14, 5);
         second = probe_pin_sample(16, 0);
         int16_t diff = (int16_t)(second - prev);
@@ -1256,10 +1142,6 @@ void rl_candidate_acquisition(void)
     uint16_t p = 0U;
     uint16_t q = 0U;
     for (;;) {
-        if (measure_cancel_poll()) {
-            g_measure.scan_stage = 6U;
-            return;
-        }
         p = probe_pin_sample(16, 5);
         q = probe_pin_sample(14, 0);
         int16_t diff = (int16_t)(q - prev2);
@@ -1289,7 +1171,7 @@ void rl_candidate_acquisition(void)
     }
     if (A >= 4850U) {
         g_measure.sample_count = 10U;
-        discharge_probes(true);
+        discharge_probes();
         return;
     }
 
@@ -1318,7 +1200,7 @@ void rl_candidate_acquisition(void)
 
 /* Fast manual/live resistance measurement for a single known role pair.
  * Mirrors the stock rl_candidate_acquisition math but uses direct scaled ADC
- * averages with short settling and bounded loops, polling TEST cancellation;
+ * averages with short settling and bounded loops;
  * no full six-pair scan/capacitance timing is involved. */
 bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
                                uint32_t *value, uint8_t *flag)
@@ -1333,9 +1215,6 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
     probe_drive(0x0800U, false);
     lcr_delay_ms(2U);
     probe_configure(0x1000U);
-    if (measure_cancel_poll()) {
-        return false;
-    }
 
     /* Phase 1 preconditioning: driveA_r0 high, sense_r1 low.  Use the
      * stock settling/sampling selectors so manual readings match the
@@ -1347,10 +1226,6 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
     uint16_t second = 0U;
     uint8_t count1 = 0U;
     for (;;) {
-        if (measure_cancel_poll()) {
-            probe_configure(0x1000U);
-            return false;
-        }
         first = sample_probe_adc(PROBE_PIN(14), 5U);
         second = sample_probe_adc(PROBE_PIN(16), 0U);
         int16_t diff = (int16_t)(second - prev);
@@ -1381,10 +1256,6 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
     probe_pin_drive(10, true);
     probe_pin_drive(14, false);
     uint16_t A = sample_probe_adc(PROBE_PIN(16), 25U);
-    if (measure_cancel_poll()) {
-        probe_configure(0x1000U);
-        return false;
-    }
 
     probe_configure(0x1000U);
     probe_pin_drive(16, true);
@@ -1394,10 +1265,6 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
     uint16_t q = 0U;
     uint8_t count2 = 0U;
     for (;;) {
-        if (measure_cancel_poll()) {
-            probe_configure(0x1000U);
-            return false;
-        }
         p = sample_probe_adc(PROBE_PIN(16), 5U);
         q = sample_probe_adc(PROBE_PIN(14), 0U);
         int16_t diff = (int16_t)(q - prev2);
@@ -1420,10 +1287,6 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
     probe_pin_drive(16, true);
     probe_pin_drive(8, false);
     uint16_t B = sample_probe_adc(PROBE_PIN(14), 25U);
-    if (measure_cancel_poll()) {
-        probe_configure(0x1000U);
-        return false;
-    }
 
     if (!(second >= 4000U || A <= 97U) || A >= 4850U) {
         probe_configure(0x1000U);

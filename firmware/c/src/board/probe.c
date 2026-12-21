@@ -292,14 +292,11 @@ uint16_t sample_probe_adc(uint16_t code, uint8_t delay_selector)
 /* Discharge the probes; when check_external is true also run the stock
  * 500-sample external-voltage window for calibration.  Returns true when an
  * external source prevents discharge; always leaves probes analog/high-Z. */
-static bool discharge_core(bool cancelable, bool check_external)
+static bool discharge_core(bool check_external)
 {
     uint16_t limit = check_external ? 500U : 64U;
     uint16_t attempts = 0;
     for (;;) {
-        if (cancelable && measure_cancel_poll()) {
-            goto cancelled;
-        }
         probe_configure(0x1000U);
         probe_drive(0x0800U, false);
 
@@ -324,9 +321,6 @@ static bool discharge_core(bool cancelable, bool check_external)
         uint16_t count = 0U;
         uint16_t d = 0U, e = 0U, f = 0U;
         for (;;) {
-            if (cancelable && measure_cancel_poll()) {
-                goto cancelled;
-            }
             d = sample_probe_adc(2U, 20U);
             e = sample_probe_adc(8U, 0U);
             f = sample_probe_adc(64U, 0U);
@@ -360,9 +354,6 @@ static bool discharge_core(bool cancelable, bool check_external)
 
         /* Stock waits count milliseconds before retrying the discharge. */
         for (uint16_t i = 0U; i < count; ++i) {
-            if ((i & 0x0fU) == 0U && cancelable && measure_cancel_poll()) {
-                goto cancelled;
-            }
             lcr_delay_ms(1U);
         }
         ++attempts;
@@ -371,17 +362,14 @@ static bool discharge_core(bool cancelable, bool check_external)
             return false;
         }
     }
-cancelled:
-    probe_configure(0x1000U);
-    return false;
 }
 
-void discharge_probes(bool cancelable)
+void discharge_probes(void)
 {
-    (void)discharge_core(cancelable, false);
+    (void)discharge_core(false);
 }
 
-bool discharge_and_check_probes(bool cancelable)
+bool discharge_and_check_probes(void)
 {
-    return discharge_core(cancelable, true);
+    return discharge_core(true);
 }

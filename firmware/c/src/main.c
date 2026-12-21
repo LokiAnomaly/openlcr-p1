@@ -252,7 +252,6 @@ static void power_off_long_press(void)
 
 static void start_measurement_cycle(void)
 {
-    measure_cancel_reset();
     g_busy = 1U;
     inputs_set_busy(true);
     g_idle_ticks = 0UL;
@@ -468,56 +467,10 @@ static void state_busy_check(void)
     }
 }
 
-/* TEST pressed during the automatic component scan cancels it: discharge the
- * probes, wait for button release, release PB3 and return to idle. */
-static void abort_measurement_cleanup(void)
-{
-    if (zener_enabled()) {
-        g_measure.zener_flags &= (uint8_t)~1U;
-        set_pf6(false);
-    }
-    discharge_probes(false);
-    while (input_test_pressed()) {
-        lcr_delay_ms(10U);
-    }
-    measure_cancel_reset();
-    measure_reset_all_results();
-    inputs_set_busy(false);
-    input_clear_events();
-    GPIOB_BRR = (1UL << 3); /* PB3 low: relay/frontend idle */
-    g_busy = 0U;
-    g_state = (uint8_t)APP_STATE_IDLE;
-    g_screen_state = 0U;
-    g_idle_ticks = 0UL;
-    g_auto_expired = 0U;
-    g_bat_last_tick = board_tick_5ms();
-    g_measure.sample_count = 10U;
-}
-
-static void cancel_beep(void)
-{
-    if (settings_const()->buzzer_on != 0U) {
-        lcr_beep_schedule(20U);
-    }
-}
-
-static bool cancel_measurement_if_requested(void)
-{
-    if (!measure_cancelled()) {
-        return false;
-    }
-    cancel_beep();
-    abort_measurement_cleanup();
-    return true;
-}
-
 static void state_measure(void)
 {
     if (g_measure.class_id == 0U) {
         measure_component_scan();
-    }
-    if (cancel_measurement_if_requested()) {
-        return;
     }
     g_state = (uint8_t)APP_STATE_DISPATCH;
 }
@@ -529,22 +482,13 @@ static void state_zener_measure(void)
         g_measure.sample_count = (uint8_t)OPENLCR_ZENER_SAMPLES;
         zener_sample_and_scale();
         g_measure.sample_count = 10U;
-        if (cancel_measurement_if_requested()) {
-            return;
-        }
     }
     g_state = (uint8_t)APP_STATE_DISPATCH;
 }
 
 static void state_dispatch(void)
 {
-    if (cancel_measurement_if_requested()) {
-        return;
-    }
     measure_dispatch_render();
-    if (cancel_measurement_if_requested()) {
-        return;
-    }
     if (settings_const()->buzzer_on != 0U) {
         lcr_beep_schedule(100U);
     }

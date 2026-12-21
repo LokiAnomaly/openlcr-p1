@@ -1,10 +1,10 @@
 /* Transient manual functions: Continuity, Live R, Potentiometer and
- * DHT11/DHT22 sensor test, opened directly from Tools -> Extras.
+ * DHT11/DHT22 sensor test, opened from Tools → Measurements.
  *
  * Resistance modes use the bounded per-pair measure_manual_resistance()
- * primitive with stock settling selectors (one socket pair per main-loop tick)
- * and TEST cancellation polling.  PB3 is raised once on entering/resuming the
- * active mode and lowered on Hold/menu/Zener/IR/low-battery/power-off; probe
+ * primitive with stock settling selectors (one socket pair per main-loop
+ * tick). PB3 is raised once on entering/resuming the active mode and lowered
+ * on Hold/menu/Zener/IR/low-battery/power-off; probe
  * pins return to analog between readings.
  *
  * Potentiometer mode measures all three socket pairs into smoothed values,
@@ -1492,17 +1492,8 @@ void manual_service(uint32_t now)
     }
     uint32_t value = 0UL;
     uint8_t flag = 0U;
-    measure_cancel_reset();
     bool ok = measure_manual_resistance(kPairR0[idx], kPairR1[idx], kPairR2[idx],
                                         &value, &flag);
-    if (measure_cancelled()) {
-        measure_cancel_reset();
-        g_pair_step = PAIR_COUNT;
-        reset_accumulator();
-        probe_configure(0x1000U);
-        g_next_tick = board_tick_5ms() + 2U;
-        return;
-    }
     if (ok) {
         g_pairs.valid[idx] = 1U;
         g_pairs.value[idx] = value;

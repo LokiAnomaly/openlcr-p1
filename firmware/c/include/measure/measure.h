@@ -95,12 +95,6 @@ extern measure_state_t g_measure;
 void measure_reset_scan_results(void);
 void measure_reset_all_results(void);
 
-/* Cooperative TEST-button abort for the automatic measurement scan.  The
- * measurement loops poll the raw button; main cleans up probes/timers/PB3 when
- * measure_cancelled() becomes true. */
-bool measure_cancel_poll(void);
-bool measure_cancelled(void);
-void measure_cancel_reset(void);
 void component_scan_pair(uint8_t r0, uint8_t r1, uint8_t r2);
 void measurement_pair_timing(uint8_t r0, uint8_t r1, uint8_t r2);
 void probe_timing_ramp_candidate(uint8_t r0, uint8_t r1);

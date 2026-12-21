@@ -55,12 +55,11 @@ uint16_t probe_pin_sample(uint16_t offset, uint8_t selector);
 void probe_pin_drive(uint16_t offset, bool high);
 void probe_pin_configure(uint16_t offset);
 /* Release/discharge probes to a safe analog state.  The fast variant stops
- * once the sense nodes are already low (used by scan/timing/abort).  The
- * checking variant also runs the stock 500-sample external-voltage window
- * used by calibration and returns true when probes cannot be discharged
- * (external source present).  With cancelable=true, TEST aborts and leaves
- * probes analog. */
-void discharge_probes(bool cancelable);
-bool discharge_and_check_probes(bool cancelable);
+ * once the sense nodes are already low (used by scan/timing).  The checking
+ * variant also runs the stock 500-sample external-voltage window used by
+ * calibration and returns true when probes cannot be discharged (external
+ * source present). */
+void discharge_probes(void);
+bool discharge_and_check_probes(void);
 
 #endif /* OPENLCR_C_PROBE_H */

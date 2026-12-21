@@ -141,7 +141,7 @@ bool calibration_calibrate_adc_scale(uint8_t sample_count)
     g_cal_payload[13] = (uint8_t)(new_scale >> 8);
     adc_set_scale(new_scale);
 
-    if (discharge_and_check_probes(false)) {
+    if (discharge_and_check_probes()) {
         return true;
     }
 
@@ -171,7 +171,7 @@ uint8_t calibration_calibrate_timed_probe_path(uint8_t role_a, uint8_t role_b)
     if (role_a > 2U || role_b > 2U) {
         return 0U;
     }
-    if (discharge_and_check_probes(false)) {
+    if (discharge_and_check_probes()) {
         return 0U;
     }
     probe_configure(0x0200U);
@@ -200,7 +200,7 @@ uint8_t calibration_calibrate_timed_probe_path(uint8_t role_a, uint8_t role_b)
         }
     }
 
-    discharge_and_check_probes(false);
+    discharge_and_check_probes();
     timing_capture_stop();
     g_measure.timing_flags &= (uint8_t)~3U;
 
