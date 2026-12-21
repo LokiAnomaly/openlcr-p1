@@ -105,14 +105,14 @@ class CFirmwareBuildTests(unittest.TestCase):
                          b"Dual Resistors", b"Thyristor SCR", b"Thyristor TRIAC",
                          b"Measuring...", b"Power off in"):
                 self.assertIn(item, raw)
-            for old in (b"Averaging", b"Modules", b"Test mode",
+            for old in (b"Averaging", b"Modules", b"Extras", b"Test mode",
                         b"Field-Effect", b"Tube(", b"JEFT", b"Transistor(NPN)",
                         b"Thyristor(one way)", b"Two diode", b"Two Resistance",
                         b"Test-In-Process", b"Please pull out", b"short connector",
                         b"s power off in", b"Backlight", b"Continuity thresh",
                         b"Not available yet", b"Waiting..."):
                 self.assertNotIn(old, raw)
-            for item in (b"Tools", b"Extras", b"Continuity", b"Calibrated",
+            for item in (b"Tools", b"Measurements", b"Continuity", b"Threshold", b"Calibrated",
                          b"Buzzer", b"Auto-off", b"Calibration",
                          b"Diagnostics", b"Restore defaults", b"About",
                          b"TEST:OK ZENER:Next", b"TEST:OK ZENER:Back",
@@ -130,7 +130,7 @@ class CFirmwareBuildTests(unittest.TestCase):
             for item in (b"Live R", b"Pot", b"DHT11", b"DHT22", b"5 OHM",
                          b"10 OHM", b"50 OHM", b"100 OHM", b"HOLD", b"LIVE",
                          b"TEST: Hold/Resume", b"OPEN", b"Continuity",
-                         b"Thresh:", b"Total:", b"Pos:",
+                         b"Threshold:", b"Total:", b"Pos:",
                          b"Humidity:", b"Temp:", b"Detecting pinout...",
                          b"No response", b"Checksum err", b"TEST: Recheck",
                          b"Potentiometer", b"DHT Info", b"Pot Info",
@@ -207,7 +207,9 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn('[STR_DHT_DETECTING] = "Detecting pinout...",', lang)
         self.assertIn('[STR_TEST_DHT] = "DHT",', lang)
         self.assertIn('[STR_DHT_RECHECK_HINT] = "TEST: Recheck",', lang)
-        self.assertIn('[STR_MENU_EXTRAS] = "Extras",', lang)
+        self.assertIn('[STR_MANUAL_THRESH] = "Threshold:",', lang)
+        self.assertNotIn("STR_MENU_THRESHOLD", lang + header("i18n.h").read_text())
+        self.assertNotIn("STR_MENU_EXTRAS", lang + header("i18n.h").read_text())
         self.assertIn('[STR_CONTINUITY] = "Continuity",', lang)
         self.assertIn('[STR_CALIBRATED] = "Calibrated",', lang)
         self.assertIn('[STR_CAL_KEPT] = "Keeping previous",', lang)
@@ -244,6 +246,12 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("IR_SCREEN_HISTORY", main)
         self.assertIn("lcr_beep_schedule(30U)", main)
         self.assertIn("decoded.repeat == 0U && settings_const()->buzzer_on != 0U", main)
+        # IR duplicate suppression: one filter before info/history/beep updates.
+        self.assertIn("IR_POLL_DUPLICATE", header("ir.h").read_text())
+        self.assertIn("#define IR_DUPLICATE_WINDOW_TICKS 30U", ir_c)
+        self.assertIn("static bool same_frame(const ir_decoded_t *decoded)", ir_c)
+        self.assertLess(ir_c.index("if (duplicate) {"), ir_c.index("g_info.frames++;"))
+        self.assertIn("poll == IR_POLL_DUPLICATE || poll == IR_POLL_REARM", main)
         self.assertIn("g_menu_switch_state = input_ir_switch_high() ? 1U : 0U;", main)
         self.assertIn("(input_ir_switch_high() ? 1U : 0U) != g_menu_switch_state", main)
         self.assertNotIn("suspend_auto_off", main)
@@ -280,7 +288,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         manual = src("manual.c").read_text()
         calibration = src("calibration.c").read_text()
         dht = src("dht.c").read_text()
-        for item in ("STR_MENU_EXTRAS", "STR_CONTINUITY",
+        for item in ("STR_MENU_MEASUREMENTS", "STR_MANUAL_THRESH", "STR_CONTINUITY",
                      "STR_MENU_BUZZER", "STR_MENU_AUTO_OFF", "STR_MENU_CALIBRATION",
                      "STR_MENU_DIAGNOSTICS", "STR_MENU_DEFAULTS", "STR_MENU_ABOUT",
                      "STR_CAL_HINT", "STR_CONFIRM_RESET", "STR_CALIBRATED",
@@ -294,9 +302,12 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertNotIn("STR_OPEN_HINT", menu)
         self.assertIn("STR_MENU_HINT", menu)
         self.assertIn("text_at(4U, 4U, LCR_TR(title), MENU_FG, MENU_BG);", menu)
-        self.assertIn("draw_menu_row(row_y(slot), LCR_TR(kModeChoices[slot]), 0,", menu)
-        self.assertIn("g_screen == SCREEN_LIST || g_screen == SCREEN_EXTRAS", menu)
+        self.assertIn("case ITEM_MEASUREMENTS:", menu)
+        self.assertIn("g_open_mode = kManualModes[g_sub_sel];", menu)
         self.assertIn("if (input_ir_switch_high()) {\n                return MENU_RESULT_EXIT;", menu)
+        self.assertIn("draw_title_only(STR_MENU_MEASUREMENTS);", menu)
+        self.assertIn("draw_title_only(STR_MENU_TITLE);\n    draw_page_rows();", menu)
+        self.assertNotIn("STR_MENU_EXTRAS", menu + menu_h)
         self.assertNotIn("STR_ON", menu)
         for fn in ("settings_toggle_buzzer",
                    "settings_step_auto_off", "settings_step_continuity",
@@ -304,10 +315,14 @@ class CFirmwareBuildTests(unittest.TestCase):
                    "MENU_RESULT_RECALIBRATE", "MENU_RESULT_OPEN",
                    "menu_open_mode", "draw_page_rows", "format_iso_date",
                    "menu_tick_5ms", "g_nav_repeat", "draw_battery_icon",
-                   "SCREEN_EXTRAS", "ITEM_EXTRAS", "kModeChoices[4]",
-                   "kModeValues[4]", "draw_choice_detail",
-                   "draw_choice_rows"):
+                   "kManualModes[4]", "kMeasurementItems[4]",
+                   "SCREEN_MEASUREMENTS", "ITEM_MEASUREMENTS", "g_sub_sel",
+                   "draw_title_only", "open_measurements", "advance_current"):
             self.assertIn(fn, menu + menu_h)
+        for gone in ("SCREEN_EXTRAS", "ITEM_EXTRAS", "kModeChoices",
+                     "kModeValues", "draw_choice_detail", "draw_choice_rows",
+                     "advance_choice", "g_choice_sel"):
+            self.assertNotIn(gone, menu + menu_h)
         self.assertNotIn("SCREEN_MODULES", menu)
         self.assertNotIn("SCREEN_TEST_MODE", menu)
         # Manual functions: transient open/stop, hold, averaging, relay, DHT.
@@ -343,8 +358,9 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("g_dht_last_valid", manual)
         self.assertIn("g_dht_off_pending", manual)
         self.assertIn("DHT_OFF_TICKS", manual)
-        self.assertIn("#define DHT_RETRY_TICKS", manual)
-        self.assertIn("g_dht_candidate_tries", manual)
+        self.assertNotIn("DHT_RETRY_TICKS", manual)
+        self.assertNotIn("g_dht_candidate_tries", manual)
+        self.assertNotIn("g_dht_try_strong", manual)
         self.assertIn("DHT_DETECTING_STATUS", manual)
         self.assertIn("STR_DHT_DETECTING", manual)
         # v27: automatic DHT11/DHT22 type detection + single menu mode +
@@ -378,8 +394,8 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("ui_draw_dht_background", render)
         self.assertIn("STR_TEST_DHT11", render)
         self.assertIn("STR_TEST_DHT22", render)
-        # v28: realistic DHT housing, white DHT22 / blue DHT11, adaptive DHT11
-        # timing/start and TEST: Recheck action when no sensor is found.
+        # v28: realistic DHT housing, white DHT22 / blue DHT11 and TEST:
+        # Recheck action when no sensor is found.
         self.assertIn("body = FG_WHITE;", render)
         self.assertIn("body = PAD_MID_BLUE;", render)
         self.assertIn("title_fg = PAD_MID_BLUE;", render)
@@ -388,9 +404,11 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("fill_rounded_rect(44U, 26U, 84U, 52U, 1U, body);", render)
         self.assertIn("for (uint8_t row = 0U; row < 4U; ++row)", render)
         self.assertIn("lcr_delay_ms(20U);", dht)
-        self.assertIn("g_bit_widths[40]", dht)
-        self.assertIn("bool spread", dht)
-        self.assertIn("threshold", dht)
+        self.assertNotIn("g_bit_widths", dht)
+        self.assertNotIn("bool spread", dht)
+        self.assertIn("dht_elapsed(t0) > 360UL", dht)
+        self.assertIn("bool dht_read(uint8_t out[5], dht_status_t *status)",
+                      dht + header("dht.h").read_text())
         self.assertIn("STR_DHT_RECHECK_HINT", manual)
         self.assertIn("g_dht_status == (uint8_t)DHT_TIMEOUT", manual)
         self.assertIn("g_dht_drawn_recheck", manual)
@@ -444,7 +462,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         # long TEST backs out of detail pages and exits to home from the list.
         self.assertIn("if (event == INPUT_EVENT_MODE_SHORT || event == INPUT_EVENT_MODE_LONG) {", menu)
         self.assertIn("g_nav_repeat = (event == INPUT_EVENT_MODE_LONG);", menu)
-        self.assertIn("static menu_result_t list_test_short(void)\n{\n    switch (g_selected) {", menu)
+        self.assertIn("static menu_result_t list_test_short(void)\n{\n    switch (g_selected) {\n    case ITEM_MEASUREMENTS:", menu)
         self.assertIn("if (event == INPUT_EVENT_TEST_SHORT) { /* OK = recalibrate */", menu)
         self.assertIn("if (event == INPUT_EVENT_TEST_SHORT) { /* OK = yes, restore defaults */", menu)
         self.assertIn("menu_tick_5ms();", main)
@@ -455,7 +473,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertNotIn("OPENLCR_FEATURE_MENU", main)
         self.assertNotIn("OPENLCR_FEATURE_TEST_BEEP", header("config.h").read_text() + board)
         self.assertIn("if (event == INPUT_EVENT_TEST_LONG) {\n        if (g_screen == SCREEN_LIST) {\n            return MENU_RESULT_EXIT;", menu)
-        self.assertIn("if (g_screen == SCREEN_LIST) {\n        return (event == INPUT_EVENT_TEST_SHORT) ? list_test_short()", menu)
+        self.assertIn("return (event == INPUT_EVENT_TEST_SHORT) ? list_test_short()", menu)
         self.assertIn("lcr_lcd_fill_rect(0U, 21U, 128U, 90U, MENU_BG);", menu)
         self.assertIn("g_page = new_page;\n        draw_page_rows();", menu)
         # Buzzer: PB8 AF5 via GPIOB_AFRH + TIM8 MOE/BDTR bit15.
@@ -479,11 +497,11 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("GPIOB_BSRR = (1UL << 3)", flow)
         self.assertLess(flow.index("GPIOB_BSRR = (1UL << 3)"), flow.index("calibration_short_state"))
         self.assertIn("GPIOB_BRR = (1UL << 3)", flow)
-        self.assertIn("measure_cancel_poll", measure)
-        self.assertIn("measure_cancel_reset", measure)
-        self.assertIn("abort_measurement_cleanup", main)
-        self.assertIn("measure_cancelled", main)
-        self.assertIn("measure_cancel_reset", main)
+        self.assertNotIn("measure_cancel", measure + main + extra + render
+                         + header("measure.h").read_text())
+        self.assertNotIn("abort_measurement_cleanup", main)
+        self.assertNotIn("cancel_beep", main)
+        self.assertNotIn("cancel_measurement_if_requested", main)
         self.assertIn("settings_validate", settings)
         self.assertIn("settings_serialize", settings)
         self.assertIn("settings_deserialize", settings)
@@ -514,8 +532,8 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("residual", measure.lower())
         self.assertIn("product > 0xffffUL", extra)
         # current build: fast per-pair manual measurement eliminates full-scan hangs;
-        # stock-style backdrops/partial values; Pot/DHT info pages; Modules page;
-        # strong-pull-up DHT11 fallback; -Oz selective build; terminology titles.
+        # stock-style backdrops/partial values; Pot/DHT info pages; -Oz
+        # selective build; terminology titles.
         self.assertIn("measure_manual_resistance", measure)
         self.assertNotIn("measure_component_scan();", manual)
         probe_c = src("probe.c").read_text()
@@ -554,11 +572,12 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("patch_field_fg(g_info_lines[6], sizeof(g_info_lines[6]), val,\n                   106U, 98U, MANUAL_FG);", manual)
         self.assertIn("text_at(76U, 98U, LCR_TR(STR_POT_ERR), MANUAL_FG);", manual)
         self.assertNotIn("wiper_drop", manual)
-        self.assertIn("g_dht_try_strong", manual)
-        self.assertIn("g_dht_lock_strong", manual)
+        self.assertNotIn("g_dht_try_strong", manual)
+        self.assertNotIn("g_dht_lock_strong", manual)
         self.assertIn("g_dht_raw[5]", manual)
         self.assertIn("g_dht_checksum_ok", manual)
-        self.assertIn("strong_pullup", dht)
+        self.assertNotIn("strong_pullup", dht)
+        self.assertIn("dht_record_result", manual)
         self.assertIn("STR_POT_TITLE", render)
         self.assertIn("screen_header", render)
         self.assertIn("screen_header(pnp ? STR_P_JFET : STR_N_JFET);", render)
@@ -566,17 +585,22 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("STR_VZ", render)
         self.assertIn("STR_TEST_MEASURE", render)
         self.assertIn("draw_stock_backdrop", render)
-        self.assertIn("discharge_probes(true)", extra + measure)
-        self.assertNotIn("discharge_and_check_probes(true)", main)
-        self.assertIn("measure_cancel_poll()", extra)
+        self.assertIn("discharge_probes()", extra + measure)
+        self.assertNotIn("discharge_probes(true)", extra + measure + render)
+        self.assertNotIn("discharge_and_check_probes(false)", main + calibration)
         self.assertNotIn("measure_external_battery", main + probe_c + header("probe.h").read_text())
-        self.assertIn("discharge_core(cancelable, false)", probe_c)
-        self.assertIn("discharge_core(cancelable, true)", probe_c)
+        self.assertIn("discharge_core(false)", probe_c)
+        self.assertIn("discharge_core(true)", probe_c)
         self.assertIn("configure_input_pull", probe_c)
-        self.assertIn("bool discharge_and_check_probes(bool cancelable)", probe_c + header("probe.h").read_text())
+        self.assertIn("void discharge_probes(void)", probe_c + header("probe.h").read_text())
+        self.assertIn("bool discharge_and_check_probes(void)", probe_c + header("probe.h").read_text())
+        self.assertIn("identification_title", render)
+        self.assertIn("bool stock_screen = g_id_cache_valid && (g_id_cache & 0x80U) == 0U;", render)
+        self.assertIn("lcr_lcd_fill_rect(0U, 2U, 128U, 16U, BG_BLACK);", render)
+        self.assertNotIn("lcr_lcd_fill_rect(0U, 26U, 128U, 18U, BG_BLACK);", render)
         self.assertIn("pot_prompt()", manual)
         self.assertIn("patch_centered_row(g_info_lines[0], sizeof(g_info_lines[0]),\n                           pot_prompt(), 84U, MANUAL_DIM);", manual)
-        self.assertIn("title_centered(30U, LCR_TR(STR_OR_DAMAGED));", render)
+        self.assertNotIn("STR_OR_DAMAGED", render + lang + header("i18n.h").read_text())
         self.assertIn("static const uint8_t box_x[7] = {19U, 32U, 44U, 62U, 74U, 87U, 99U};", render)
         self.assertNotIn("run_battery_measurement", main)
         self.assertNotIn("enter_battery_mode", main)
@@ -607,23 +631,19 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("if (++g_bat_low_count >= 2U)", main)
         self.assertIn("g_bat_low_count = 0U;", main)
         self.assertIn("measure_reset_all_results();\n    uint8_t prev_payload[16];", main)
-        self.assertIn("discharge_and_check_probes(false)", calibration)
+        self.assertIn("discharge_and_check_probes()", calibration)
         self.assertNotIn("CLS_BATTERY", measure)
-        self.assertIn("discharge_probes(false)", main)
         self.assertIn("resistance_status", manual)
         self.assertIn("clear_screen();\n    screen_header(STR_ZENER_DIODE);", render)
         self.assertIn("title_centered(100U, LCR_TR(STR_MEASURING));", render)
-        self.assertIn("text(37U, 98U, \"--\");", render)
+        self.assertIn("text(37U, 87U, \"--\");", render)
         self.assertIn("title_centered(112U, LCR_TR(STR_TEST_MEASURE));", render)
         self.assertIn("STR_ZENER_DIODE", lang)
         self.assertIn("STR_VZ", lang)
         self.assertNotIn("STR_VOLTAGE_REGULATOR", lang)
         self.assertNotIn("STR_VEXT", lang)
         self.assertNotIn("STR_MANUAL_CONT_OK", lang)
-        self.assertIn("cancel_beep();", main)
         self.assertIn("timing_ok", calibration)
-        self.assertIn("cancel_measurement_if_requested", main)
-        self.assertIn("abort_measurement_cleanup();", main)
         builder_src = (ROOT / "tools" / "builder.py").read_text()
         self.assertIn("oz_files", builder_src)
         oz_section = builder_src.split("oz_files", 1)[1]

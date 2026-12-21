@@ -8,21 +8,22 @@
 > voltage reading** (removed entirely after safety/benefit audit; internal
 > low-battery ADC supervision remains), the original stock ZIF/pinout layout
 > restored on non-Zener identification screens under the shared header,
-> `Zener Diode`/`Vz:` UI with intentional idle `Vz: --` + `TEST: Measure`
-> placeholder and measured result voltage, DHT/Potentiometer Info pages
-> (redundant Continuity/Live-R pages removed), common Tools/Extras UI (left
-> title, divider, page badge, same row spacing, shared `TEST:OK ZENER:Next`
-> hint, hold-ZENER continuous scrolling, and direct IR return when selecting
-> an extra with PC14 high), aligned Pot Info/main `OPEN` prompt without
+> `Zener Diode`/`Vz:` UI with idle `Vz: --` + `TEST: Measure` placeholder on
+> the same row as the result voltage, DHT/Potentiometer Info pages
+> (redundant Continuity/Live-R pages removed), Tools UI with Measurements
+> submenu (left title, divider, page badge, same row spacing, shared
+> `TEST:OK ZENER:Next` hint, hold-ZENER continuous scrolling, partial
+> Tools/submenu redraws, and direct IR return when selecting a manual
+> function with PC14 high), aligned Pot Info/main `OPEN` prompt without
 > identical redraws, IR History TEST reset, auto-off hold protection,
-> cancellation beep, two-sample low-battery filtering, calibration timing
-> validation on load, consolidated Extras entries (Continuity/Live R/DHT/
-> Potentiometer), shared result/manual/menu headers, press/menu-repeat beeps,
+> two-sample low-battery filtering, calibration timing validation on load,
+> Tools → Measurements submenu (Continuity/Live R/DHT/Potentiometer), shared
+> result/manual/menu headers, press/menu-repeat beeps,
 > hierarchical long-TEST back, manual-mode Zener suppression, Pot Info
 > analyzer (wiper/legs/position/span/faults/WEAR/OPEN with partial-glyph value
 > refresh preserving unchanged OHM/`%` glyphs and shifted `Mis:`/`Err:` fields),
-> DHT Info diagnostics and strong-pull-up retry, and Capacitor/Resistor
-> titles. Removed unused `STR_OPEN_HINT`, subset the English font to 75 glyphs
+> DHT Info diagnostics, and Capacitor/Resistor titles. Removed unused
+> `STR_OPEN_HINT`, subset the English font to 75 glyphs
 > with an index map, removed `OPENLCR_FEATURE_TEST_BEEP` and
 > `OPENLCR_FEATURE_MENU` compile switches (runtime Tools → Buzzer setting plus
 > `OPENLCR_DEFAULT_BUZZER_ON` config default), and cleaned duplicate
@@ -30,7 +31,7 @@
 > and board modules use `-Oz`. Curve tracer/capacitor
 > discharge graphs, pot linear/log taper recognition (needs a mechanical angle
 > reference) and forced component-class Test modes are deferred as
-> measurement-path/hardware work. DHT11/DHT22 support remains in Extras with
+> measurement-path/hardware work. DHT11/DHT22 support remains in Tools → Measurements with
 > an external 4.7k–10k DATA pull-up recommended; wrong candidates briefly bias
 > the sensor through frontend resistors and pin current/voltage remain
 > unverified. The firmware stores calibration and settings on the final flash

@@ -19,7 +19,7 @@
 - **Tests:** host logic, build reproducibility, updater framing, packaging and
   measurement-parser tests (`make test`).
 - **Highlights:** External battery voltage reading has been removed entirely
-  (Extras Battery entry, ready/status screens, battery result renderer,
+  (battery menu entry, ready/status screens, battery result renderer,
   class-9 fields/rendering and measurement helper), because even weak-pull
   probing left cells heating/sagging and the usable range was poor. Internal
   low-battery ADC supervision remains. Removed the unused `STR_OPEN_HINT`
@@ -32,17 +32,18 @@
   pin-offset probe helpers across measure/measure_extra, shared header helper,
   unified menu advance helper and pruned unused runtime memclr/memset helpers.
   Also included: original stock ZIF/pinout layout on non-Zener
-  identification screens, common Tools/Extras UI (left title, divider, page
-  badge, y=22/15 rows, `TEST:OK ZENER:Next` hint, hold-ZENER continuous scroll,
-  direct IR return when selecting an extra with PC14 high), Zener idle
+  identification screens, Tools UI with Measurements submenu (left title,
+  divider, page badge, y=22/15 rows, `TEST:OK ZENER:Next` hint, hold-ZENER
+  continuous scroll, direct IR return when selecting a manual function with
+  PC14 high), Zener idle
   `Vz: --` + `TEST: Measure` and measured result, aligned Pot Info/main `OPEN`
   prompt via shared helper with no identical redraws, DHT/Pot Info pages,
-  IR History TEST reset, auto-off hold protection, cancellation beep,
+  IR History TEST reset, auto-off hold protection,
   two-sample low-battery filtering, calibration timing validation,
   Continuity/Live-R/Potentiometer modes, locked pot mapping/WEAR/WIPER/OPEN
   diagnostics, shared headers, press/menu-repeat beeps, hierarchical long-TEST
-  back, manual-mode Zener suppression, DHT strong-pull-up retry, Pot Info/main
-  Pot partial-glyph refresh and shifted `Mis:`/`Err:` fields. Probe,
+  back, manual-mode Zener suppression, Pot Info/main Pot partial-glyph refresh
+  and shifted `Mis:`/`Err:` fields. Probe,
   calibration, ADC and board modules build with `-Oz`.
 
 ## Deferred standalone features

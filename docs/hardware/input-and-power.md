@@ -188,25 +188,28 @@ v10 fixes this in clean C:
   coil does not click on every scan.
 - **Relay/boot click:** a bootloader click before the application may still
   occur; the firmware releases PB3 as early as possible.
-- **Cancellation:** TEST during an automatic scan, post-scan dispatch
-  acquisition or Zener sample stops the measurement, plays a short
-  cancellation beep (when the Buzzer setting is on) and returns safely to idle
-  using the fast probe release (cancelling Zener also turns off PF6). Every debounced button press beeps when the Buzzer setting is on, as
-  does each continuous menu-scroll repeat. In manual modes TEST toggles
-  Hold/Resume; short ZENER never activates Zener mode (DHT and Potentiometer
+- **Measurement input:** TEST is ignored while an automatic or Zener
+  measurement is busy; stages complete and release the frontend normally,
+  matching stock (there is no mid-measurement cancellation path). Every
+  debounced button press beeps when the Buzzer setting is on, as does each
+  continuous menu-scroll repeat. In manual modes TEST toggles Hold/Resume;
+  short ZENER never activates Zener mode (DHT and Potentiometer
   use it to toggle their Info page; Continuity/Live R ignore it), and leaving
   via long MODE/Tools or the IR switch stops the function. Long TEST powers
   off everywhere except Tools menu detail-page back navigation (and exiting
   the Tools list to home).
 - **Auto-off protection:** the idle timer resets while TEST or MODE is held,
-  including MODE continuous scrolling in Tools and Extras lists, so holding
-  buttons in menus never expires auto-off.
-- **Menu consistency:** Tools and Extras share the same left-aligned title +
-  divider, page badge, row start/spacing (y=22, step 15), selected-row
-  inversion and `TEST:OK ZENER:Next` hint; holding MODE/ZENER scrolls
-  continuously in both lists (short advances one, long TEST backs to Tools).
-  Opening an Extras entry while the PC14 switch is in IR position exits
-  straight back to IR instead of briefly starting the extra first.
+  including MODE continuous scrolling in the Tools and Measurements lists, so
+  holding buttons in menus never expires auto-off.
+- **Menu consistency:** Tools and the Measurements submenu share one style:
+  left-aligned title + divider, page badge, row start/spacing (y=22, step
+  15), selected-row inversion and `TEST:OK ZENER:Next` hint; holding
+  MODE/ZENER scrolls continuously (short advances one, long TEST backs to
+  Tools from Measurements or detail pages). Tools ↔ Measurements repaints
+  only the title/badge/rows, keeping the divider and footer intact. Selecting
+  a manual-function entry (Continuity, Live R, DHT, Potentiometer) while the
+  PC14 switch is in IR position exits straight back to IR instead of briefly
+  starting it first.
 - **Zener Diode UI:** short MODE toggles Zener mode; the dedicated
   `Zener Diode`/`Vz:` screens fully clear and redraw, idle intentionally
   shows the `Vz: --` placeholder + `TEST: Measure` until TEST so active
@@ -214,11 +217,11 @@ v10 fixes this in clean C:
   and reverse-insertion warnings are retained. Normal idle/unknown/measuring
   screens keep the original stock ZIF/pinout layout under the shared header.
 - **Manual modes / DHT:** Continuity, Live-R and Potentiometer run one bounded
-  resistance pair per main-loop tick with cooperative TEST cancellation.
+  resistance pair per main-loop tick without TEST cancellation.
   DHT and Potentiometer have a short-MODE Info page; Continuity/Live-R ignore
   MODE short because their main screen already shows value/threshold/status.
-  DHT11/DHT22 probes all six 3-pin permutations with strong-pull-up retry; an
-  external 4.7k–10k DATA pull-up is recommended and frontend current/voltage
+  DHT11/DHT22 probes all six 3-pin permutations; an external 4.7k–10k DATA
+  pull-up is recommended and frontend current/voltage
   limits remain unverified.
 - **IR History:** short TEST on the IR History page resets IR info/history
   memory and the cached last waveform; it is not a calibration trigger

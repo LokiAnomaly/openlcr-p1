@@ -26,7 +26,7 @@ that `.data` is empty because the raw binary has no separate RAM load segment.
 | `include/board/`, `src/board/` | N32G032 register map/board clocks, power, inputs, ADC, probe, timing and ST7735 LCD. |
 | `include/measure/`, `src/measure/` | Stock-order measurement/classification, calibration, inductance tables, manual modes and DHT11/DHT22. |
 | `include/storage/`, `src/storage/` | Settings validation and final-page flash persistence. |
-| `include/ui/`, `src/ui/` | i18n string tables/UTF-8 helpers, UI assets/fonts, renderers and Tools/Extras menu. |
+| `include/ui/`, `src/ui/` | i18n string tables/UTF-8 helpers, UI assets/fonts, renderers and Tools menu. |
 | `include/ir/`, `src/ir/` | PC14 IR switch, IR capture, multi-protocol decode, NEC decoder and IR Info screens. |
 | `include/system/`, `src/system/` | Vector table/reset startup, freestanding ABI helpers and integer math. |
 | `src/main.c` | Boot sequence, calibration gate, 5 ms tick loop, battery/auto-off, state machine and routing. |
@@ -48,9 +48,9 @@ recursively sorted by basename to keep link order deterministic. See
    countdown), configurable auto-off (30s / 60s / 120s / 300s / Off, applied
    in every mode and reset while TEST or MODE is held) and a state machine
    for idle, measurement, Zener measurement and dispatch.
-4. Manual modes and the Tools/Extras menu are serviced cooperatively so TEST
-   and MODE remain responsive; scan, dispatch acquisitions and Zener sampling
-   poll TEST cancellation (measurement aborts play a cancellation beep).
+4. Manual modes and the Tools menu are serviced cooperatively so TEST and
+   MODE remain responsive; TEST is ignored while a measurement is busy and
+   stages complete normally (stock has no mid-measurement cancellation path).
    Automatic scans use the fast probe discharge; calibration keeps the full
    500-sample external-voltage probe check to reject voltage on open sockets.
    External battery voltage reading is not implemented.
@@ -81,18 +81,17 @@ each reflash and calibration runs once on first boot.
   (PC14 high), short MODE cycles waveform/IR Info/IR History and Zener is never
   enabled. Short TEST on IR History resets IR info/history memory and the last
   decoded frame.
-- Long MODE in idle or during a manual function opens Tools. Tools and Extras
-  lists share one UI: TEST short = OK/edit/open, ZENER short = next, long
+- Long MODE in idle or during a manual function opens Tools. Tools and the
+  Measurements submenu use TEST short = OK/edit/open, ZENER short = next, long
   ZENER = continuous next while held; long TEST backs to the Tools list from
-  details/Extras and exits to home only from the list. Extras opens the four
-  transient manual functions (Continuity, Live R, DHT, Potentiometer). Short
-  MODE/ZENER toggles the Info page only for DHT and Potentiometer;
+  Measurements or detail pages and exits to home from the Tools list. The
+  Measurements submenu holds the transient manual functions (Continuity, Live
+  R, DHT, Potentiometer); settings and actions follow on the Tools pages.
+  Short MODE/ZENER toggles the Info page only for DHT and Potentiometer;
   Continuity/Live R ignore it. Short MODE/ZENER never enters Zener mode while
-  a manual function is active. Tools and Extras share the same left-aligned
-  header, row spacing, page badge, hint and hold-ZENER scrolling; selecting
-  an Extras entry while PC14 is high exits straight to IR rather than flashing
-  the extra. Leaving Tools returns to normal Auto measurement without any
-  persisted On/Off state.
+  a manual function is active. Selecting a manual-function entry while PC14
+  is high exits straight to IR rather than flashing it first. Leaving Tools
+  returns to normal Auto measurement without any persisted On/Off state.
 - Result screens use the shared title + divider header. Result titles use
   component nouns (`Capacitor`, `Resistor`, `Dual Resistors`, `N-channel
   MOSFET`); quantity labels remain Capacitance/Resistance/Inductance.

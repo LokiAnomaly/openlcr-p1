@@ -247,16 +247,15 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
 
 - **Automatic scan:** six role permutations with pre-scan discharge/settle and
   a capacitor confirmation pass; classification, R/L/C, ESR, Vloss and timing
-  stages follow the recovered stock order. Scan, timing and abort paths use
-  the fast `discharge_probes()` release (stops immediately when all sense
-  nodes are already low; no 500-sample external-voltage window), while
-  calibration uses `discharge_and_check_probes()` to reject external voltage
-  on open sockets. External battery voltage reading is removed entirely;
-  there is no Extras battery test and class-9 rendering is not compiled.
-  TEST during an automatic scan, post-scan dispatch acquisition (ESR/Vloss,
-  diode, inductance, FET timing) or Zener sampling aborts cooperatively with a
-  cancellation beep, safe probe release, button-release wait, PB3 release and
-  return to idle; cancelling a Zener measurement also disables Zener/PF6.
+  stages follow the recovered stock order. Scan and timing paths use the fast
+  `discharge_probes()` release (stops immediately when all sense nodes are
+  already low; no 500-sample external-voltage window), while calibration uses
+  `discharge_and_check_probes()` to reject external voltage on open sockets.
+  External battery voltage reading is removed entirely; there is no menu
+  battery test and class-9 rendering is not compiled. TEST is ignored while a
+  measurement is busy: automatic scans, dispatch acquisitions and Zener
+  sampling complete and release the frontend normally, matching stock, which
+  has no mid-measurement cancellation path.
 - **Calibration:** open-socket flow (socket pads 1/2/3, MODE skip), PB3
   bracketing, validation of ADC scale (`3000..7000`) and timing bytes (`0` for
   defaults or `1..200`) on save and record load, with defaults fallback on
@@ -265,11 +264,11 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   numeric calibration values. Standard builds persist calibration and settings
   together in one CRC-32 protected record on the final flash page
   `0x0800FE00–0x08010000`.
-- **Manual functions (transient, opened from Tools → Extras; no persisted
-  On/Off state):** Continuity, Live-R and Potentiometer use
+- **Manual functions (transient, opened from Tools → Measurements; no
+  persisted On/Off state):** Continuity, Live-R and Potentiometer use
   `measure_manual_resistance(r0, r1, r2)` with stock settling/sampling
-  selectors, direct scaled ADC averages and cooperative TEST cancellation,
-  one pair per main-loop tick. Short MODE/ZENER toggles the Info page for DHT
+  selectors, direct scaled ADC averages, one pair per main-loop tick. Short
+  MODE/ZENER toggles the Info page for DHT
   and Potentiometer only; Continuity/Live-R ignore it because their main
   screen already shows value, threshold (Continuity) and status. Potentiometer Info/main value patches clear and redraw only
   the changed glyph prefix when the field length is unchanged, preserving
@@ -303,8 +302,8 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   reverse-insertion warning driven by the range flag. Non-Zener idle/unknown/
   measuring screens retain the original stock ZIF/pinout layout under the
   shared header/divider.
-- **DHT11/DHT22:** six 3-pin permutations with strong-pull-up retry, 20 ms
-  start and adaptive pulse thresholds; the screen uses a proportional sensor
+- **DHT11/DHT22:** six 3-pin permutations, 20 ms start and the nominal
+  ~60 us bit threshold; the screen uses a proportional sensor
   icon with static `%`/`C` units and number-only value refreshes. DHT Info
   draws its labels once and patches only changed values (type, pinout, raw
   bytes, checksum, frames/errors, last status). An external 4.7k–10k DATA

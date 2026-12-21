@@ -20,7 +20,7 @@ in [tools/README.md](../tools/README.md).
 | `c/src/board/` | Board/clock/power, inputs, ADC, probe, timing and ST7735 LCD drivers. |
 | `c/src/measure/` | Measurement engine, calibration, inductance tables, manual modes and DHT11/DHT22. |
 | `c/src/storage/` | Settings validation and final-page flash persistence. |
-| `c/src/ui/` | i18n lookup, UI assets/fonts, renderers and Tools/Extras menu. |
+| `c/src/ui/` | i18n lookup, UI assets/fonts, renderers and Tools menu. |
 | `c/src/ir/` | IR capture, multi-protocol decode and NEC decoder. |
 | `c/src/system/` | Vector table/reset startup, freestanding ABI runtime and integer math. |
 | `c/lang/lang_en.inc` | Data-only English string table. |
@@ -157,26 +157,25 @@ To add a language:
   Zener (entering IR clears any active Zener/PF6). TEST short on IR History
   resets IR info/history memory and the cached last waveform (TEST is not a
   calibration trigger). Long MODE in idle or during a manual function opens
-  Tools. Tools and Extras share one menu style: the same
-  left-aligned title + divider header, page badge, row start/spacing
-  (y=22, step 15), selected-row inversion and bottom `TEST:OK ZENER:Next` hint.
-  In both lists TEST short = OK/edit/open, ZENER short = next, long ZENER =
-  continuous next while held (release/MODE_REL stops); long TEST backs out of
-  a detail page to the Tools list, while long TEST on the list leaves to home
-  (hold TEST again at home to power off). Detail hints remain
-  `TEST:OK ZENER:Back`, `TEST:Recal ZENER:Back`, `TEST:Yes ZENER:No`.
-  Flipping the PC14 switch while Tools is open saves and exits directly into
-  that mode; selecting an Extras entry while PC14 is already high also exits
-  straight to IR instead of briefly starting the extra. While a manual
-  function is active, short MODE/ZENER never enters Zener mode: DHT and
-  Potentiometer toggle their Info page, while Continuity/Live R ignore it
-  (their main screen already shows the same value/threshold/status).
+  Tools. Tools and the Measurements submenu use one menu style: the same
+  left-aligned title + divider header, page badge, row start/spacing (y=22,
+  step 15), selected-row inversion and bottom `TEST:OK ZENER:Next` hint. TEST
+  short = OK/edit/open, ZENER short = next, long ZENER = continuous next while
+  held (release/MODE_REL stops); long TEST backs out of Measurements or a
+  detail page to the Tools list, while long TEST on the Tools list leaves to
+  home (hold TEST again at home to power off). Detail hints remain
+  `TEST:OK ZENER:Back`, `TEST:Recal ZENER:Back`, `TEST:Yes ZENER:No`. Flipping
+  the PC14 switch while Tools is open saves and exits directly into that mode;
+  selecting a manual function while PC14 is already high also exits straight
+  to IR instead of briefly starting it. While a manual function is active,
+  short MODE/ZENER never enters Zener mode: DHT and Potentiometer toggle
+  their Info page, while Continuity/Live R ignore it (their main screen
+  already shows the same value/threshold/status).
 - **Buzzer:** PB8 uses AF5 (`TIM8_CH1`) via `GPIOB_AFRH`, with TIM8 `BDTR`
   MOE bit15 and `CR1` ARPE+CEN enabled. The Buzzer setting gates beeps on every
   debounced button press, each continuous menu-scroll repeat, confirm/result/
-  IR-decode events, the continuous continuity tone, and a 20 ms cancellation
-  beep when TEST aborts an automatic or Zener measurement. Starting a test
-  uses the press beep instead of a separate TEST-start tone.
+  IR-decode events, and the continuous continuity tone. Starting a test uses
+  the press beep instead of a separate TEST-start tone.
 - **Auto measurement:** six role permutations, classification paths, R/L and
   timing stages; pre-scan discharge/settle and a capacitor confirmation pass
   guard against residual-charge false classifications. Scans and timing use
@@ -185,10 +184,9 @@ To add a language:
   window, so normal automatic detection is faster. Calibration still runs the
   full 500-sample probe check to reject external voltage while sockets are
   meant to be open; external battery voltage reading has been removed
-  entirely (no Extras measurement or class-9 result screen). Pressing TEST
-  during the scan, dispatch acquisitions or Zener sample beeps and aborts
-  safely (fast probe release, wait for release, release PB3, return to idle;
-  cancelling a Zener measurement also turns off PF6/Zener mode).
+  entirely (no menu measurement or class-9 result screen). TEST is ignored
+  while a measurement is busy; the stages complete and release the frontend
+  normally (the stock firmware has no mid-measurement cancellation path).
 - **Zener Diode mode:** PF6 on, ADC channel 2 sampled/scaled with saturation;
   `OPENLCR_ZENER_SAMPLES` sets the ADC sample count (stock default 10). The
   dedicated `Zener Diode` screens fully clear and redraw: idle intentionally
@@ -197,20 +195,21 @@ To add a language:
   active), measuring shows `Measuring...`, and result replaces the placeholder
   with the measured voltage under `Vz:` even outside the stock valid band plus
   the reverse-insertion warning when the range flag is clear.
-- **Manual functions / Extras (component mode, PC14 low):** Tools → Extras
+- **Manual functions (component mode, PC14 low):** Tools → Measurements
   lists Continuity, Live R, DHT and Potentiometer. TEST opens the selected
   function directly and exits the menu; there is no On/Off state and no
-  persisted test mode. ZENER short
-  steps through the choices and long ZENER scrolls continuously like Tools;
-  long TEST returns to Tools. While a manual function is active, short ZENER
+  persisted test mode. ZENER short steps through the list and long ZENER
+  scrolls continuously; long TEST returns to Tools from Measurements and
+  detail pages.
+  While a manual function is active, short ZENER
   never enables Zener mode: DHT and Potentiometer toggle
   their Info page, while Continuity/Live R ignore it; long ZENER opens Tools
   and stops the function. Entering Tools from an active function stops it and
   returning home resumes normal Auto measurement.
   Continuity/Live R/Potentiometer use the bounded per-pair
   `measure_manual_resistance()` primitive with stock settling/sampling
-  selectors (one pair per main loop tick, cooperative TEST cancellation, no
-  full-scan timing) so readings match the automatic resistance path. Backdrops
+  selectors (one pair per main loop tick, no full-scan timing) so readings
+  match the automatic resistance path. Backdrops
   use stock-style green diagrams + colored numbered pads and value-only
   updates; static labels are drawn once per backdrop. Continuity displays
   resistance/threshold/`Continuity`/`OPEN` and sounds a continuous tone in
@@ -235,10 +234,10 @@ To add a language:
   `OPENLCR_MANUAL_AVG_CYCLES` sets the number of measurement blocks averaged
   for Continuity/Live R (default 1, fastest); potentiometer uses its own fixed
   smoothing for responsive tracking, and auto component scan stays single-pass.
-- **DHT11/DHT22:** Tools → Extras hosts the single `DHT` function. Entering or resuming DHT probes the six 3-pin VDD/DATA/GND
+- **DHT11/DHT22:** Tools → Measurements hosts the single `DHT` function. Entering or resuming DHT probes the six 3-pin VDD/DATA/GND
   permutations in order (`V-D-G`, `G-V-D`, `G-D-V`, `V-G-D`, `D-V-G`,
-  `D-G-V`) with a strong sense-pin pull-up retry, locks the successful mode
-  and renders a more compact white DHT22 / blue DHT11 icon with values.
+  `D-G-V`), locks the successful mode and renders a more compact white DHT22 /
+  blue DHT11 icon with values.
   Only the number fields repaint; static `%` and `C` units and labels stay
   on the panel. Short ZENER toggles `DHT Info` (type, pins, raw 5-byte hex,
   checksum, frames/errors, last status); its labels are drawn once and only
@@ -248,13 +247,15 @@ To add a language:
   remain unverified.
 - **IR mode:** PC14 high selects IR; TIM4/EXTI capture and multi-protocol
   decode (NEC, RC6 and others), waveform/Info screens, optional decode beep.
-- **Tools menu:** flat paged overlay with Extras (Continuity, Live R, DHT,
-  Potentiometer), Continuity threshold, Buzzer, Auto-off, Calibration,
+  Identical non-repeat frames within 150 ms are treated as one button press,
+  suppressing duplicate beeps, frame counts and history entries.
+- **Tools menu:** paged overlay with the Measurements submenu (Continuity,
+  Live R, DHT, Potentiometer), Threshold, Buzzer, Auto-off, Calibration,
   Diagnostics, Restore defaults and About. Manual functions are opened
-  directly, not toggled On/Off. Calibration shows `Calibrated` or `Using
-  defaults` status plus the recalculate action; Diagnostics shows the battery
-  and numeric calibration values (Scale, T21, T20, T10). Settings save to the
-  persistence page with CRC-32.
+  directly from Measurements, not toggled On/Off. Calibration shows
+  `Calibrated` or `Using defaults` status plus the recalculate action;
+  Diagnostics shows the battery and numeric calibration values (Scale, T21,
+  T20, T10). Settings save to the persistence page with CRC-32.
 - **Display refresh:** result screens use the shared title + divider header
   and reuse their title/diagram, clearing only value rows when the
   component/role layout is unchanged; non-Zener identification/idle/unknown/
@@ -269,9 +270,14 @@ To add a language:
   prefix is cleared/redrawn, so unchanged units/`%` glyphs (including Pot
   Info OHM and `%` suffixes) are not refreshed; the Pot Info `Mis:` and main
   Pot `Err:` fields sit one character left so two-digit values fit on-screen.
-  DHT Info labels and DHT `%`/`C` units stay static. Menu list/Extras
-  navigation repaints only the affected rows (page changes repaint only the
-  list area). Full clears reset all caches.
+  DHT Info labels and DHT `%`/`C` units stay static. Menu list and
+  Measurements navigation repaint only the affected rows (page changes
+  repaint only the list area); Tools ↔ Measurements repaints only the
+  title/badge/rows, keeping the divider and footer untouched; detail pages
+  clear because their layout and hint change. Non-Zener
+  identification/idle/measuring/unknown screens keep the shared warning
+  image, ZIF socket panel and divider line and repaint only the title row.
+  Full clears reset all caches.
 
 ## Deferred / not yet implemented
 
