@@ -12,7 +12,6 @@
 #include <stdint.h>
 
 #define STORAGE_PAGE_ADDR   0x0800FE00UL
-#define STORAGE_RECORD_ADDR STORAGE_PAGE_ADDR
 #define STORAGE_RECORD_MAGIC 0x4F4C4350UL /* "PCLO" (little-endian) */
 
 /* Read the calibration payload from the persistence record. Returns false

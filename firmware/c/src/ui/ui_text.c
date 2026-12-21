@@ -50,3 +50,13 @@ void ui_text_copy(char *dst, const char *src, uint8_t cap)
     }
     dst[i] = '\0';
 }
+
+void ui_text_append(char *dst, uint8_t *length, const char *src, uint8_t limit)
+{
+    uint8_t n = *length;
+    while (n < limit && *src != '\0') {
+        dst[n++] = *src++;
+    }
+    dst[n] = '\0';
+    *length = n;
+}

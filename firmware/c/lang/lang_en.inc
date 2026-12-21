@@ -4,6 +4,7 @@
 [STR_SAVED] = "Saved",
 [STR_CAL_FAILED] = "Calibration failed",
 [STR_USING_DEFAULTS] = "Using defaults",
+[STR_CAL_KEPT] = "Keeping previous",
 [STR_CAL_RUNNING] = "Calibrating...",
 [STR_KEEP_OPEN] = "Keep sockets open",
 [STR_REMOVE_PARTS] = "Remove all parts",

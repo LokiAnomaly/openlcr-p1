@@ -1,5 +1,5 @@
-/* Flat Tools overlay: Sensors, Test mode, settings, diagnostics, calibration
- * and about.  Sensors opens DHT or Potentiometer directly; Test mode opens
+/* Flat Tools overlay: Modules, Test mode, settings, diagnostics, calibration
+ * and about.  Modules opens DHT or Potentiometer directly; Test mode opens
  * Continuity or Live R directly.  Manual functions are transient: they have
  * no On/Off state and are never stored in settings.
  *
@@ -87,13 +87,6 @@ static bool g_dirty;
 static bool g_nav_repeat;
 static uint8_t g_nav_repeat_ticks;
 
-static uint8_t centered_x(const char *s)
-{
-    uint8_t cells = i18n_text_cells(s);
-    uint8_t width = (cells > 21U) ? 126U : (uint8_t)(cells * 6U);
-    return (uint8_t)((128U - width) / 2U);
-}
-
 static void text_at(uint8_t x, uint8_t y, const char *s, uint16_t fg, uint16_t bg)
 {
     lcr_lcd_draw_text12(x, y, s, fg, bg);
@@ -101,7 +94,7 @@ static void text_at(uint8_t x, uint8_t y, const char *s, uint16_t fg, uint16_t b
 
 static void text_centered(uint8_t y, const char *s, uint16_t fg)
 {
-    text_at(centered_x(s), y, s, fg, MENU_BG);
+    text_at(ui_center_x_cells(i18n_text_cells(s)), y, s, fg, MENU_BG);
 }
 
 static void screen_begin(void)
@@ -112,8 +105,8 @@ static void screen_begin(void)
 
 static void draw_title_divider(text_id_t title)
 {
-    text_centered(6U, LCR_TR(title), MENU_FG);
-    lcr_lcd_fill_rect(0U, 20U, 128U, 1U, MENU_DIM);
+    text_centered(3U, LCR_TR(title), MENU_FG);
+    lcr_lcd_fill_rect(0U, 17U, 128U, 1U, MENU_DIM);
 }
 
 static void draw_label_value(uint8_t y, text_id_t label, uint32_t value)
@@ -122,7 +115,7 @@ static void draw_label_value(uint8_t y, text_id_t label, uint32_t value)
     char num[11];
     ui_format_u32(value, num);
     text_at(4U, y, lbl, MENU_FG, MENU_BG);
-    uint8_t x = (uint8_t)(4U + i18n_text_cells(lbl) * 6U);
+    uint8_t x = (uint8_t)(4U + i18n_text_cells(lbl) * 6U + 6U);
     text_at(x, y, num, MENU_FG, MENU_BG);
 }
 
@@ -276,7 +269,7 @@ static void draw_choice_detail(menu_screen_t screen, text_id_t title)
     screen_begin();
     draw_title_divider(title);
     draw_choice_rows();
-    text_centered(112U, LCR_TR(STR_OPEN_HINT), MENU_FG);
+    text_centered(114U, LCR_TR(STR_OPEN_HINT), MENU_FG);
 }
 
 static void draw_calibration_detail(void)
@@ -284,10 +277,10 @@ static void draw_calibration_detail(void)
     screen_begin();
     draw_title_divider(STR_MENU_CALIBRATION);
     draw_label_value(34U, STR_DIAG_SCALE, (uint32_t)adc_get_scale());
-    draw_label_value(46U, STR_DIAG_T21, (uint32_t)g_cal_payload[8]);
-    draw_label_value(58U, STR_DIAG_T20, (uint32_t)g_cal_payload[7]);
-    draw_label_value(70U, STR_DIAG_T10, (uint32_t)g_cal_payload[6]);
-    text_centered(112U, LCR_TR(STR_CAL_HINT), MENU_FG);
+    draw_label_value(48U, STR_DIAG_T21, (uint32_t)g_cal_payload[8]);
+    draw_label_value(62U, STR_DIAG_T20, (uint32_t)g_cal_payload[7]);
+    draw_label_value(76U, STR_DIAG_T10, (uint32_t)g_cal_payload[6]);
+    text_centered(114U, LCR_TR(STR_CAL_HINT), MENU_FG);
 }
 
 /* Approximate 4-segment battery gauge drawn from the stock battery ADC
@@ -328,16 +321,16 @@ static void draw_diagnostics_detail(void)
     char num[11];
     ui_format_u32(battery_mv, num);
     text_at(4U, 34U, bat_lbl, MENU_FG, MENU_BG);
-    uint8_t x = (uint8_t)(4U + i18n_text_cells(bat_lbl) * 6U);
+    uint8_t x = (uint8_t)(4U + i18n_text_cells(bat_lbl) * 6U + 6U);
     text_at(x, 34U, num, MENU_FG, MENU_BG);
-    text_at((uint8_t)(x + i18n_text_cells(num) * 6U), 34U, "mV", MENU_FG, MENU_BG);
+    text_at((uint8_t)(x + i18n_text_cells(num) * 6U + 2U), 34U, "mV", MENU_FG, MENU_BG);
     draw_battery_icon(96U, 32U, battery_mv);
 
     draw_label_value(52U, STR_DIAG_SCALE, (uint32_t)adc_get_scale());
-    draw_label_value(68U, STR_DIAG_T21, (uint32_t)g_cal_payload[8]);
+    draw_label_value(66U, STR_DIAG_T21, (uint32_t)g_cal_payload[8]);
     draw_label_value(80U, STR_DIAG_T20, (uint32_t)g_cal_payload[7]);
-    draw_label_value(92U, STR_DIAG_T10, (uint32_t)g_cal_payload[6]);
-    text_centered(112U, LCR_TR(STR_DETAIL_HINT), MENU_FG);
+    draw_label_value(94U, STR_DIAG_T10, (uint32_t)g_cal_payload[6]);
+    text_centered(114U, LCR_TR(STR_DETAIL_HINT), MENU_FG);
 }
 
 static void draw_confirm_reset(void)
@@ -345,7 +338,7 @@ static void draw_confirm_reset(void)
     screen_begin();
     draw_title_divider(STR_MENU_DEFAULTS);
     text_centered(50U, LCR_TR(STR_CONFIRM_RESET), MENU_FG);
-    text_centered(112U, LCR_TR(STR_HINT_NO_YES), MENU_FG);
+    text_centered(114U, LCR_TR(STR_HINT_NO_YES), MENU_FG);
 }
 
 /* Convert the compiler __DATE__ format ("Mmm dd yyyy") to ISO "yyyy-mm-dd".
@@ -417,7 +410,7 @@ static void draw_about(void)
     text_centered(62U, LCR_TR(STR_ABOUT_CREATED_BY), MENU_DIM);
     text_centered(74U, LCR_TR(STR_ABOUT_AUTHOR), MENU_FG);
     text_centered(86U, LCR_TR(STR_ABOUT_GITHUB), MENU_ACCENT);
-    text_centered(112U, LCR_TR(STR_DETAIL_HINT), MENU_FG);
+    text_centered(114U, LCR_TR(STR_DETAIL_HINT), MENU_FG);
 }
 
 void menu_open(void)

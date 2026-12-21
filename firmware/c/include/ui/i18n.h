@@ -21,6 +21,7 @@ typedef enum {
     STR_SAVED,               /* Saved */
     STR_CAL_FAILED,          /* Calibration failed */
     STR_USING_DEFAULTS,      /* Using defaults */
+    STR_CAL_KEPT,            /* Keeping previous */
     STR_CAL_RUNNING,         /* Calibrating... */
     STR_KEEP_OPEN,           /* Keep sockets open */
     STR_REMOVE_PARTS,        /* Remove all parts */
@@ -86,7 +87,7 @@ typedef enum {
     STR_MENU_TITLE,          /* Tools */
     STR_MENU_MODULES,        /* Modules */
     STR_MENU_TEST_MODE,      /* Test mode */
-    STR_MENU_CONT_THRESH,    /* Continuity thresh */
+    STR_MENU_CONT_THRESH,    /* Continuity */
     STR_MENU_BUZZER,         /* Buzzer */
     STR_MENU_AUTO_OFF,       /* Auto-off */
     STR_MENU_CALIBRATION,    /* Calibration */

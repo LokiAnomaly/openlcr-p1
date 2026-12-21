@@ -16,4 +16,8 @@ uint8_t ui_format_u32(uint32_t value, char out[11]);
 bool ui_text_same(const char *a, const char *b);
 void ui_text_copy(char *dst, const char *src, uint8_t cap);
 
+/* Append src to dst (NUL-terminated at dst[*length]) stopping at limit
+ * total characters, and update *length. */
+void ui_text_append(char *dst, uint8_t *length, const char *src, uint8_t limit);
+
 #endif /* OPENLCR_C_UI_TEXT_H */

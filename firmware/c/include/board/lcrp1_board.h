@@ -1,9 +1,7 @@
-/* OpenLCR-P1 Dev-Board Header & HAL Contract (C99 / C11 / C++).
+/* OpenLCR-P1 board constants and pin map for the N32G032 (Cortex-M0).
  *
- * Targets Cortex-M0 (thumbv6m-none-eabi, N32G032 register family).
- * N32G032 register and board constants used by the C firmware.
- *
- * Pin status legend:
+ * Register and interface declarations live in regs.h, board.h, lcd.h,
+ * inputs.h, probe.h and adc.h.  Pin status legend:
  *   [HW]     Verified on physical unit (standalone bring-up)
  *   [STATIC] High-confidence from stock v1.2.0 disassembly (not PCB-probed)
  */
@@ -15,14 +13,8 @@
 #include <stdbool.h>
 
 /* -------------------------------------------------------------------------- */
-/* Memory & persistence layout                                                */
+/* Memory layout                                                              */
 /* -------------------------------------------------------------------------- */
-#define LCR_APP_BASE             0x08001800UL
-#define LCR_PERSIST_PAGE_START   0x0800FE00UL  /* 512 B erase page */
-#define LCR_PERSIST_RECORD_ADDR  0x0800FE00UL  /* Combined record, 48 B */
-#define LCR_PERSIST_MAGIC        0x4F4C4350UL
-#define LCR_FLASH_END            0x08010000UL
-#define LCR_FLASH_PAGE_SIZE      0x00000200UL
 #define LCR_MSP_TOP              0x200018C8UL  /* Proven SRAM lower bound */
 
 /* -------------------------------------------------------------------------- */
@@ -32,7 +24,6 @@
 #define LCR_STOCK_SYSCLK_HZ   48000000UL
 #define LCR_UART_BAUD         115200UL
 #define LCR_TIM8_HZ           2700UL
-#define LCR_AUTO_OFF_DEFAULT_MS 60000UL
 
 /* -------------------------------------------------------------------------- */
 /* Peripheral bases (N32G032)                                                 */
@@ -87,54 +78,5 @@
 #define LCR_ADC_CH_PROBE2     3U          /* PA3 [STATIC] */
 #define LCR_ADC_CH_PROBE3     6U          /* PA6 [STATIC] */
 #define LCR_ADC_CH_BATTERY    8U          /* [STATIC] */
-
-/* -------------------------------------------------------------------------- */
-/* OpenLCR-P1 HAL API (Arduino-like ergonomics, C99). The first C11 safe     */
-/* shell is implemented under firmware/c/ using Clang + LLD. Probe drive and  */
-/* PF6 boost remain opt-in safety-gated modules.                             */
-/* -------------------------------------------------------------------------- */
-
-typedef enum {
-    LCR_BTN_NONE = 0,
-    LCR_BTN_TEST = 1 << 0,  /* PC13 */
-    LCR_BTN_MODE = 1 << 1,  /* PF7 */
-} lcr_button_mask_t;
-
-typedef struct {
-    uint8_t width;
-    uint8_t height;
-    uint8_t x_offset;
-    uint8_t y_offset;
-    uint8_t madctl;
-} lcr_lcd_geometry_t;
-
-/* Core & power */
-void     lcr_init(void);                /* Clock, PA8 latch, PF6 low, safe GPIO */
-void     lcr_delay_ms(uint32_t ms);
-uint32_t lcr_millis(void);
-void     lcr_power_off(void);           /* BL off, LCD off, PF6 low, PA8 low */
-
-/* Display & backlight */
-void lcr_lcd_init(uint8_t rotation);    /* 0..3; default 1 matches stock */
-void lcr_lcd_backlight(bool on);        /* PB9 active high (PWM later) */
-void lcr_lcd_clear(uint16_t rgb565);
-void lcr_lcd_fill_rect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint16_t rgb565);
-void lcr_lcd_draw_text(uint8_t x, uint8_t y, const char *text, uint16_t fg, uint16_t bg);
-
-/* Audio */
-void lcr_beep_ms(uint16_t duration_ms); /* PB8 TIM8_CH1 @ 2.7 kHz */
-
-/* Input */
-uint8_t lcr_buttons_read_raw(void);     /* Returns lcr_button_mask_t */
-uint8_t lcr_buttons_poll_event(void);   /* Stock codes: 33/37/38, 43/47/48 */
-
-/* Serial (USART1 TX -> CH341 USB) */
-void lcr_uart_init(uint32_t baud);
-void lcr_uart_putc(char c);
-void lcr_uart_puts(const char *s);
-
-/* Read-only analog (safe channels) */
-uint16_t lcr_adc_read_avg(uint8_t channel, uint8_t sample_sel, uint8_t count);
-uint16_t lcr_battery_raw_scaled(void);  /* Channel 8; calibration unverified */
 
 #endif /* OPENLCR_P1_BOARD_H */

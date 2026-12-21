@@ -5,7 +5,6 @@
 #include "measure_extra.h"
 #include "adc.h"
 #include "board.h"
-#include "calibration.h"
 #include "inductance_tables.h"
 #include "config.h"
 #include "math.h"
@@ -486,7 +485,6 @@ void acquire_voltage_loss(uint8_t role_a, uint8_t role_b)
     }
 
     uint8_t channel_a = kSenseChan[role_a];
-    uint8_t pin_b = kSensePin[role_b];
     uint8_t pin_a = kDriveAPin[role_a];
     uint8_t port_a_b = kDriveAPortB[role_a];
 
@@ -496,9 +494,6 @@ void acquire_voltage_loss(uint8_t role_a, uint8_t role_b)
     probe_drive(kProbeSense[role_b], false);
     /* Role-a drive-A pin: MODER output, OTYPER cleared, ODR cleared (low). */
     probe_drive(kProbeDriveA[role_a], false);
-    (void)pin_b;
-    (void)pin_a;
-    (void)port_a_b;
 
     uint32_t baseline = adc_two_convert_word(channel_a);
     uint32_t cg = g_measure.cg_value;

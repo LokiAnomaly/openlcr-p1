@@ -7,10 +7,7 @@
  * from lcd.c are used.
  */
 #include "measure_extra.h"
-#include "adc.h"
 #include "dht_decode.h"
-#include "board.h"
-#include "calibration.h"
 #include "config.h"
 #include "i18n.h"
 #include "ir.h"
@@ -216,8 +213,6 @@ static void diagram_resistor(uint8_t role_a, uint8_t role_b)
     draw_pin_pad(8U, 53U, PAD_LEFT_RED, lo);
     draw_pin_pad(107U, 53U, PAD_RIGHT_AMB, hi);
 }
-
-static void draw_pin_pad(uint8_t x0, uint8_t y0, uint16_t color, uint8_t role);
 
 /* Stock 0x0800B340 inductor connection diagram: green four-peak coil from
  * x=43..83 between y=35 and y=28, gray leads x=13/113 down to y=55, and
@@ -1427,9 +1422,11 @@ void ui_draw_startup_screen(void)
     title_centered(78U, OPENLCR_VERSION_STRING);
 }
 
-/* Open-socket calibration screens (steps 7..10).  The old stock shorted-
- * connector animation is intentionally gone: those steps never contributed
- * to the calibration payload. */
+/* Open-socket calibration screens (steps 7..11).  Steps 10/11 distinguish a
+ * failed calibration that fell back to defaults from one that kept the
+ * previous valid calibration.  The old stock shorted-connector animation is
+ * intentionally gone: those steps never contributed to the calibration
+ * payload. */
 void ui_draw_calibration_screen(uint8_t step)
 {
     switch (step) {
@@ -1465,24 +1462,22 @@ void ui_draw_calibration_screen(uint8_t step)
         title_centered(50U, LCR_TR(STR_CAL_FAILED));
         title_centered(68U, LCR_TR(STR_USING_DEFAULTS));
         break;
+    case 11U: /* failed, previous valid calibration kept */
+        clear_screen();
+        title_centered(8U, LCR_TR(STR_CAL_PAGE));
+        title_centered(50U, LCR_TR(STR_CAL_FAILED));
+        title_centered(68U, LCR_TR(STR_CAL_KEPT));
+        break;
     default:
         break;
     }
-}
-
-static void ir_line_append(char *out, uint8_t *n, const char *s)
-{
-    while (*s != '\0' && *n < 21U) {
-        out[(*n)++] = *s++;
-    }
-    out[*n] = '\0';
 }
 
 static void ir_line_append_u32(char *out, uint8_t *n, uint32_t value)
 {
     char num[11];
     ui_format_u32(value, num);
-    ir_line_append(out, n, num);
+    ui_text_append(out, n, num, 21U);
 }
 
 /* Patch one 12-pixel-high row, skipping the LCD write when unchanged. */
@@ -1531,7 +1526,7 @@ void ui_draw_ir_info(const ir_info_t *info)
         clear_screen();
         title_centered(5U, LCR_TR(STR_IR_INFO_TITLE));
         lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
-        title_centered(112U, LCR_TR(STR_IR_NEXT_HINT));
+        title_centered(114U, LCR_TR(STR_IR_NEXT_HINT));
         for (uint8_t i = 0U; i < 6U; ++i) {
             g_ir_info_lines[i][0] = '\0';
         }
@@ -1549,37 +1544,37 @@ void ui_draw_ir_info(const ir_info_t *info)
         ui_text_copy(line, LCR_TR(STR_IR_DECODE_FAILED), sizeof(line));
         patch_ir_line(g_ir_info_lines[0], 46U, line, true);
         line[0] = '\0';
-        ir_line_append(line, &n, LCR_TR(STR_IR_ERRORS));
+        ui_text_append(line, &n, LCR_TR(STR_IR_ERRORS), 21U);
         ir_line_append_u32(line, &n, info->errors);
         patch_ir_line(g_ir_info_lines[1], 64U, line, false);
         return;
     }
     line[0] = '\0';
-    ir_line_append(line, &n, LCR_TR(STR_IR_PROTOCOL));
-    ir_line_append(line, &n, LCR_TR(ir_protocol_text_id(info->protocol)));
+    ui_text_append(line, &n, LCR_TR(STR_IR_PROTOCOL), 21U);
+    ui_text_append(line, &n, LCR_TR(ir_protocol_text_id(info->protocol)), 21U);
     patch_ir_line(g_ir_info_lines[0], 26U, line, false);
     line[0] = '\0'; n = 0U;
-    ir_line_append(line, &n, LCR_TR(STR_IR_BITS));
+    ui_text_append(line, &n, LCR_TR(STR_IR_BITS), 21U);
     ir_line_append_u32(line, &n, (uint32_t)info->bits);
     patch_ir_line(g_ir_info_lines[1], 40U, line, false);
     line[0] = '\0'; n = 0U;
-    ir_line_append(line, &n, LCR_TR(STR_IR_FRAMES));
+    ui_text_append(line, &n, LCR_TR(STR_IR_FRAMES), 21U);
     ir_line_append_u32(line, &n, info->frames);
     patch_ir_line(g_ir_info_lines[2], 54U, line, false);
     line[0] = '\0'; n = 0U;
-    ir_line_append(line, &n, LCR_TR(STR_IR_ERRORS));
+    ui_text_append(line, &n, LCR_TR(STR_IR_ERRORS), 21U);
     ir_line_append_u32(line, &n, info->errors);
     patch_ir_line(g_ir_info_lines[3], 68U, line, false);
     line[0] = '\0'; n = 0U;
-    ir_line_append(line, &n, LCR_TR(STR_IR_LEAD));
+    ui_text_append(line, &n, LCR_TR(STR_IR_LEAD), 21U);
     ir_line_append_u32(line, &n, (uint32_t)info->lead_mark);
-    ir_line_append(line, &n, "/");
+    ui_text_append(line, &n, "/", 21U);
     ir_line_append_u32(line, &n, (uint32_t)info->lead_space);
     patch_ir_line(g_ir_info_lines[4], 82U, line, false);
     line[0] = '\0'; n = 0U;
-    ir_line_append(line, &n, LCR_TR(STR_IR_BIT_TIMES));
+    ui_text_append(line, &n, LCR_TR(STR_IR_BIT_TIMES), 21U);
     ir_line_append_u32(line, &n, (uint32_t)info->bit_mark);
-    ir_line_append(line, &n, "/");
+    ui_text_append(line, &n, "/", 21U);
     ir_line_append_u32(line, &n, (uint32_t)info->bit_space);
     patch_ir_line(g_ir_info_lines[5], 96U, line, false);
 }
@@ -1619,7 +1614,7 @@ void ui_draw_ir_history(const ir_history_t *history)
         if (nonempty == 0U) {
             title_centered(54U, LCR_TR(STR_IR_NO_FRAME));
         }
-        title_centered(112U, LCR_TR(STR_IR_NEXT_HINT));
+        title_centered(114U, LCR_TR(STR_IR_NEXT_HINT));
         for (uint8_t i = 0U; i < 5U; ++i) {
             g_ir_history_lines[i][0] = '\0';
         }
@@ -1851,8 +1846,8 @@ void ui_draw_ir_result(const ir_decoded_t *decoded, bool full_reset)
         /* Clear only the value fields and two waveform bands. */
         lcr_lcd_fill_rect(84U, 50U, 36U, 12U, BG_BLACK);
         lcr_lcd_fill_rect(84U, 100U, 36U, 12U, BG_BLACK);
-        lcr_lcd_fill_rect(22U, 24U, 106U, 17U, BG_BLACK);
-        lcr_lcd_fill_rect(22U, 74U, 106U, 17U, BG_BLACK);
+        lcr_lcd_fill_rect(22U, 24U, 106U, 18U, BG_BLACK);
+        lcr_lcd_fill_rect(22U, 74U, 106U, 18U, BG_BLACK);
     }
 
     g_ir_result_address = decoded->address;

@@ -104,6 +104,7 @@ static void calibration_restore_payload(const uint8_t payload[16],
 
 static bool run_calibration_flow(void)
 {
+    g_measure.sample_count = 10U;
     uint8_t prev_payload[16];
     for (uint32_t i = 0U; i < 16U; ++i) {
         prev_payload[i] = g_cal_payload[i];
@@ -149,7 +150,7 @@ static bool run_calibration_flow(void)
         ui_draw_calibration_screen(9U);
     } else if (had_valid_record) {
         calibration_restore_payload(prev_payload, prev_scale, true);
-        ui_draw_calibration_screen(10U);
+        ui_draw_calibration_screen(11U);
     } else {
         calibration_apply_defaults();
         (void)calibration_save_current(true);
@@ -618,6 +619,10 @@ int main(void)
         }
 
         uint8_t event = input_pop_event();
+        if (event != 0U) {
+            g_idle_ticks = 0UL;
+            g_auto_expired = 0U;
+        }
         if (event == INPUT_EVENT_TEST_LONG) {
 #if OPENLCR_FEATURE_MENU
             if (g_menu_active != 0U) {

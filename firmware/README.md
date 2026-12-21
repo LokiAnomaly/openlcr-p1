@@ -19,7 +19,7 @@ in [tools/README.md](../tools/README.md).
 | `c/src/main.c` | Boot sequence, calibration gate, main loop and state-machine routing. |
 | `c/src/board/` | Board/clock/power, inputs, ADC, probe, timing and ST7735 LCD drivers. |
 | `c/src/measure/` | Measurement engine, calibration, inductance tables, manual modes and experimental DHT11/DHT22. |
-| `c/src/storage/` | Settings validation/migration and final-page flash persistence. |
+| `c/src/storage/` | Settings validation and final-page flash persistence. |
 | `c/src/ui/` | i18n lookup, UI assets/fonts, renderers and Tools/Modules menu. |
 | `c/src/ir/` | IR capture, multi-protocol decode and NEC decoder. |
 | `c/src/system/` | Vector table/reset startup, freestanding ABI runtime and integer math. |
@@ -77,12 +77,16 @@ size.
 - **Settings compatibility:** the payload is fixed at 8 bytes. Manual functions
   are transient and never stored as settings.
 - **Calibration validation:** ADC scale must be `3000..7000` and timing bytes
-  `1..200`; implausible results restore defaults (scale `4940`, zero timing)
-  and are never persisted. Records with an invalid scale are rejected on load.
-- **Calibration flow:** `run_calibration_flow()` raises PB3 and waits 20 ms
-  before the open-probe check, holds PB3 through calibration and lowers it on
-  skip/completion. Calibration runs at first boot or from Tools → Calibration
-  → TEST recalibrate; TEST in IR mode does not start calibration. MODE skips.
+  `1..200`; implausible results are never persisted. On a fresh/invalid record
+  failure falls back to defaults (scale `4940`, zero timing) and shows `Using
+  defaults`; recalibrating a device with a valid record keeps the previous
+  calibration and shows `Keeping previous`. Records with an invalid scale are
+  rejected on load.
+- **Calibration flow:** `run_calibration_flow()` resets measurement sample
+  count to the stock default, raises PB3 and waits 20 ms before the open-probe
+  check, holds PB3 through calibration and lowers it on skip/completion.
+  Calibration runs at first boot or from Tools → Calibration → TEST
+  recalibrate; TEST in IR mode does not start calibration. MODE skips.
 - **PB3 / relay:** PB3 is the likely measurement relay/frontend control,
   driven low/config-output at the top of `lcr_init()`. Automatic measurements
   raise it for the active cycle; manual modes raise it once while active and

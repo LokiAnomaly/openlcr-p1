@@ -25,7 +25,7 @@ that `.data` is empty because the raw binary has no separate RAM load segment.
 | `include/config.h` | Version, `__DATE__`-based build date, language selection, feature switches, factory defaults. |
 | `include/board/`, `src/board/` | N32G032 register map/board clocks, power, inputs, ADC, probe, timing and ST7735 LCD. |
 | `include/measure/`, `src/measure/` | Stock-order measurement/classification, calibration, inductance tables, manual modes and DHT11/DHT22. |
-| `include/storage/`, `src/storage/` | Settings validation/migration and final-page flash persistence. |
+| `include/storage/`, `src/storage/` | Settings validation and final-page flash persistence. |
 | `include/ui/`, `src/ui/` | i18n string tables/UTF-8 helpers, UI assets/fonts, renderers and Tools/Modules menu. |
 | `include/ir/`, `src/ir/` | PC14 IR switch, IR capture, multi-protocol decode, NEC decoder and IR Info screens. |
 | `include/system/`, `src/system/` | Vector table/reset startup, freestanding ABI helpers and integer math. |
@@ -58,8 +58,9 @@ rewritten and verified:
 
 - **Header** at `0x00`: magic `0x4F4C4350`, version `3`, payload length `32`.
 - **Calibration** at `0x0C`: 16-byte payload (ADC scale at `+12` and three
-  timed-path bytes). Validation rejects implausible values and restores
-  defaults.
+  timed-path bytes). Validation rejects implausible values; first-boot
+  failure falls back to defaults, while recalibration failure keeps the
+  previous valid calibration.
 - **Settings** at `0x1C`: 8-byte payload `{buzzer_on, auto_off_code,
   continuity_code, 0, 0, 0, 0, 0}`. Manual functions are transient and not
   stored.

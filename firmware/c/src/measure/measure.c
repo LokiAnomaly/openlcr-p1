@@ -1137,6 +1137,51 @@ adc11_754_path:
     return;
 }
 
+/* Shared resistance formula for the automatic and manual acquisition paths:
+ * high-resistance branch uses 47000 and the >=80000 correction, low-resistance
+ * branch uses 7120 saturating subtraction.  Returns false when the B channel
+ * is too low for a valid long-range divider reading. */
+static bool resistance_from_samples(uint16_t A, uint16_t B, uint16_t second,
+                                    uint16_t min_a, uint16_t max_pq, uint16_t q,
+                                    uint32_t *value, uint8_t *flag)
+{
+    if (q >= 169U) {
+        uint16_t r7 = (second > min_a) ? second : min_a;
+        uint16_t r4 = (max_pq < q) ? max_pq : q;
+        uint16_t x = scale_sub(r7);
+        uint32_t q1 = (x != 0U)
+            ? udiv32(7120UL * math_sat_sub16(r7, min_a), x) : 0UL;
+        uint32_t q2 = (r4 != 0U)
+            ? udiv32(7120UL * math_sat_sub16(max_pq, r4), r4) : 0UL;
+        *value = (q1 + q2) >> 1;
+        *flag = 0U;
+        return true;
+    }
+    if (B < 38U) {
+        return false;
+    }
+    uint16_t scale = adc_get_scale();
+    uint32_t q1 = (scale > A)
+        ? udiv32(47000UL * A, scale - A) : 0UL;
+    uint32_t q2 = (B != 0U)
+        ? udiv32(47000UL * (uint32_t)(scale - B), B) : 0UL;
+    /* Average without overflowing q1+q2 (each can approach 2^32/2 at the
+     * rail) and replace (avg*100)/1000 with the mathematically identical
+     * floor(avg/10) to avoid a 32-bit overflow. */
+    uint32_t avg = (q1 >> 1) + (q2 >> 1) + ((q1 & q2 & 1UL) != 0UL ? 1UL : 0UL);
+    uint32_t val = udiv32(avg, 10UL);
+    if (val >= 80000UL) {
+        uint64_t x = val;
+        uint64_t total = lmul64(lmul64(x, 3311ULL), 100ULL)
+                       + lmul64(lmul64(x, x), 4ULL)
+                       + 45526000000ULL;
+        val = udiv64_32(total, 1000000UL);
+    }
+    *value = val;
+    *flag = 1U;
+    return true;
+}
+
 void rl_candidate_acquisition(void)
 {
     if (measure_cancel_poll()) {
@@ -1269,39 +1314,9 @@ void rl_candidate_acquisition(void)
 
     uint32_t val;
     uint8_t flag;
-    if (q >= 169U) {
-        uint16_t r7 = (second > min_a) ? second : min_a;
-        uint16_t r4 = (max_pq < q) ? max_pq : q;
-        uint16_t x = scale_sub(r7);
-        uint32_t q1 = (x != 0U)
-            ? udiv32(7120UL * math_sat_sub16(r7, min_a), x) : 0UL;
-        uint32_t q2 = (r4 != 0U)
-            ? udiv32(7120UL * math_sat_sub16(max_pq, r4), r4) : 0UL;
-        val = (q1 + q2) >> 1;
-        flag = 0U;
-    } else {
-        if (B < 38U) {
-            g_measure.scan_stage = 6U;
-            return;
-        }
-        uint16_t scale = adc_get_scale();
-        uint32_t q1 = (scale > A)
-            ? udiv32(47000UL * A, scale - A) : 0UL;
-        uint32_t q2 = (B != 0U)
-            ? udiv32(47000UL * (uint32_t)(scale - B), B) : 0UL;
-        /* Average without overflowing q1+q2 (each can approach 2^32/2 at
-         * the rail) and replace (avg*100)/1000 with the mathematically
-         * identical floor(avg/10) to avoid a 32-bit overflow. */
-        uint32_t avg = (q1 >> 1) + (q2 >> 1) + ((q1 & q2 & 1UL) != 0UL ? 1UL : 0UL);
-        val = udiv32(avg, 10UL);
-        if (val >= 80000UL) {
-            uint64_t x = val;
-            uint64_t total = lmul64(lmul64(x, 3311ULL), 100ULL)
-                           + lmul64(lmul64(x, x), 4ULL)
-                           + 45526000000ULL;
-            val = udiv64_32(total, 1000000UL);
-        }
-        flag = 1U;
+    if (!resistance_from_samples(A, B, second, min_a, max_pq, q, &val, &flag)) {
+        g_measure.scan_stage = 6U;
+        return;
     }
 
     g_measure.rl_value[n] = val;
@@ -1429,36 +1444,9 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
     }
     uint32_t val;
     uint8_t result_flag;
-    if (q >= 169U) {
-        uint16_t r7 = (second > min_a) ? second : min_a;
-        uint16_t r4 = (max_pq < q) ? max_pq : q;
-        uint16_t x = scale_sub(r7);
-        uint32_t q1 = (x != 0U)
-            ? udiv32(7120UL * math_sat_sub16(r7, min_a), x) : 0UL;
-        uint32_t q2 = (r4 != 0U)
-            ? udiv32(7120UL * math_sat_sub16(max_pq, r4), r4) : 0UL;
-        val = (q1 + q2) >> 1;
-        result_flag = 0U;
-    } else {
-        if (B < 38U) {
-            probe_configure(0x1000U);
-            return false;
-        }
-        uint16_t scale = adc_get_scale();
-        uint32_t q1 = (scale > A)
-            ? udiv32(47000UL * A, scale - A) : 0UL;
-        uint32_t q2 = (B != 0U)
-            ? udiv32(47000UL * (uint32_t)(scale - B), B) : 0UL;
-        uint32_t avg = (q1 >> 1) + (q2 >> 1) + ((q1 & q2 & 1UL) != 0UL ? 1UL : 0UL);
-        val = udiv32(avg, 10UL);
-        if (val >= 80000UL) {
-            uint64_t x = val;
-            uint64_t total = lmul64(lmul64(x, 3311ULL), 100ULL)
-                           + lmul64(lmul64(x, x), 4ULL)
-                           + 45526000000ULL;
-            val = udiv64_32(total, 1000000UL);
-        }
-        result_flag = 1U;
+    if (!resistance_from_samples(A, B, second, min_a, max_pq, q, &val, &result_flag)) {
+        probe_configure(0x1000U);
+        return false;
     }
     probe_configure(0x1000U);
     *value = val;
