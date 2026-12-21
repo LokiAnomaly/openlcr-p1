@@ -1,7 +1,7 @@
 # Firmware developer guide
 
 This directory contains the OpenLCR-P1 C11 firmware sources and linker script.
-The active firmware lives under [c/](c/) (OpenLCR v0.14.0). The
+The active firmware lives under [c/](c/) (OpenLCR v0.15.0). The
 builder, packager and flasher live in [../tools/](../tools/) and are documented
 in [tools/README.md](../tools/README.md).
 
@@ -9,7 +9,7 @@ in [tools/README.md](../tools/README.md).
 
 | Path | Purpose |
 | --- | --- |
-| `c/include/config.h` | Firmware version (`0.14.0`), `__DATE__`-based build date, language selection, feature switches and factory defaults. |
+| `c/include/config.h` | Firmware version (`0.15.0`), `__DATE__`-based build date, language selection, feature switches and factory defaults. |
 | `c/include/board/` | N32G032 register/board headers, ADC, inputs, LCD, probe and timing interfaces. |
 | `c/include/measure/` | Measurement, calibration, inductance tables, manual modes and DHT interfaces. |
 | `c/include/storage/` | Settings and flash persistence interfaces. |
@@ -53,11 +53,11 @@ asserts that `.data` is empty because the raw binary has no separate RAM load
 segment.
 
 Current release artifact (reproducible with `OPENLCR_BUILD_DATE="Dec 21 2026"`):
-raw `artifacts/openlcr.bin` is 58,641 bytes, reset `0x0800E199`, SHA-256
-`598ca092967cf4845bb10ee9dbe52977d8077c7546773984092bb25e58fec997`;
+raw `artifacts/openlcr.bin` is 58,617 bytes, reset `0x0800E195`, SHA-256
+`874dc58ac9bbfcc666756d04b3205020aedcc82c34bfd1cec0f44ca33ddd3d94`;
 carrier `artifacts/openlcr-usb.bin` is 59,324 bytes, SHA-256
-`05fc81b04a2bb8bf2e85d4e49c8c38f93d0f3ad9116c0f00b0ce382031308679`.
-Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 239
+`bc77aacf5f51efe10a148da14233cd1323bc1fa078a2ceb4565e851801343c9a`.
+Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 263
 bytes free before the persistence page; `.bss` is 1,688 bytes. Without a
 pinned build date the `__DATE__` string changes the hash but not the layout or
 size.
@@ -140,7 +140,7 @@ To add a language:
 
 - **Boot:** settings defaults, board/clock/timers, inputs, ADC, read-only
   calibration load, settings load from the persistence record, splash (FNIRSI
-  logo + centered `OpenLCR v0.14.0`), then open-socket calibration if no valid
+  logo + centered `OpenLCR v0.15.0`), then open-socket calibration if no valid
   record.
 - **Main loop:** TIM6-paced 5 ms ticks, 20 ms debounced button events, battery
   supervision (5 s low-battery countdown), configurable auto-off (30s / 60s /
