@@ -31,7 +31,6 @@ typedef enum {
     STR_POWER_OFF_IN,        /* Power off in */
 
     STR_UNKNOWN,             /* Unknown/No Component */
-    STR_OR_DAMAGED,          /* or damaged */
     STR_IR_DECODING,         /* Infrared Decoding */
     STR_ADDRESS_CODE,        /* Address Code */
     STR_COMMAND_CODE,        /* Command Code */

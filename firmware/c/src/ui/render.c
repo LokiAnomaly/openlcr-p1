@@ -1303,6 +1303,17 @@ static void draw_stock_backdrop(void)
     }
 }
 
+static text_id_t identification_title(uint8_t status, uint8_t detail)
+{
+    if (status == 0U && detail == 2U) {
+        return STR_IR_DECODING;
+    }
+    if (status == 0U && detail == 4U) {
+        return STR_MEASURING;
+    }
+    return STR_UNKNOWN;
+}
+
 /* Identification/idle/IR/Zener/measuring screens.  Non-Zener screens use the
  * polished ZIF/pinout backdrop; Zener keeps a clean dedicated screen with
  * Vz: -- + TEST: Measure on idle and the measured Vz on result. */
@@ -1310,38 +1321,39 @@ void render_identification_status(uint8_t status, uint8_t detail)
 {
     g_result_key_valid = false;
     bool zener_on = (g_measure.zener_flags & 1U) != 0U;
-    bool measuring_zener = (status == 0U && detail == 4U && zener_on);
     bool zener_idle = (status == 0U && detail == 3U && zener_on);
+    bool measuring_zener = (status == 0U && detail == 4U && zener_on);
+    bool zener_screen = zener_idle || measuring_zener;
+    bool stock_screen = g_id_cache_valid && (g_id_cache & 0x80U) == 0U;
     uint8_t key = (uint8_t)(((status & 0x0fU) << 4) | (detail & 0x0fU));
-    if (measuring_zener) {
+    if (zener_screen) {
         key |= 0x80U;
     }
     if (g_id_cache_valid && key == g_id_cache) {
         return; /* already on screen */
     }
 
-    if (measuring_zener || zener_idle) {
+    if (zener_screen) {
         clear_screen();
         screen_header(STR_ZENER_DIODE);
         symbol_zener();
         if (measuring_zener) {
             title_centered(100U, LCR_TR(STR_MEASURING));
         } else {
-            text(6U, 98U, LCR_TR(STR_VZ));
-            text(37U, 98U, "--");
+            text(6U, 87U, LCR_TR(STR_VZ));
+            text(37U, 87U, "--");
             title_centered(112U, LCR_TR(STR_TEST_MEASURE));
         }
+    } else if (stock_screen) {
+        /* Keep the shared warning/question-mark image, ZIF panel and divider
+         * line on screen; only the title row changes. */
+        text_id_t title_id = identification_title(status, detail);
+        lcr_lcd_fill_rect(0U, 2U, 128U, 16U, BG_BLACK);
+        title_centered(4U, LCR_TR(title_id));
     } else {
         clear_screen();
         draw_stock_backdrop();
-        if (status == 0U && detail == 2U) {
-            screen_header(STR_IR_DECODING);
-        } else if (status == 0U && detail == 4U) {
-            screen_header(STR_MEASURING);
-        } else {
-            screen_header(STR_UNKNOWN);
-            title_centered(30U, LCR_TR(STR_OR_DAMAGED));
-        }
+        screen_header(identification_title(status, detail));
     }
     g_id_cache = key;
     g_id_cache_valid = true;
