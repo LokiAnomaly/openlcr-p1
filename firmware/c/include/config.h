@@ -13,7 +13,7 @@
 /* --------------------------------------------------------------------------
  * Firmware versioning
  * -------------------------------------------------------------------------- */
-#define OPENLCR_VERSION          "0.16.2"
+#define OPENLCR_VERSION          "0.17.0"
 #define OPENLCR_VERSION_STRING   "OpenLCR v" OPENLCR_VERSION
 /* Compile date shown on the About page.  Uses the compiler's __DATE__ by
  * default; release tests can pin it with -DOPENLCR_BUILD_DATE="..." to
@@ -52,17 +52,6 @@
 /* Measurement blocks averaged for Continuity/Live R (1 = fastest). */
 #ifndef OPENLCR_MANUAL_AVG_CYCLES
 #define OPENLCR_MANUAL_AVG_CYCLES 1U
-#endif
-
-/* PB8/TIM8_CH1 2.7 kHz buzzer beeps on TEST start and result dispatch. */
-#ifndef OPENLCR_FEATURE_TEST_BEEP
-#define OPENLCR_FEATURE_TEST_BEEP 1
-#endif
-
-/* Flat Tools overlay opened by holding MODE/ZENER while idle.  Every entry is
- * functional; settings save together with calibration on the final flash page. */
-#ifndef OPENLCR_FEATURE_MENU
-#define OPENLCR_FEATURE_MENU 1
 #endif
 
 /* --------------------------------------------------------------------------

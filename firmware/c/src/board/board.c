@@ -74,33 +74,24 @@ static void buzzer_output(bool on)
 
 void lcr_buzzer_hold(bool on)
 {
-#if OPENLCR_FEATURE_TEST_BEEP
     g_beep_active = 0U;
     buzzer_output(on);
-#else
-    (void)on;
-#endif
 }
 
 /* Stock buzzer_schedule wrapper: one-shot PB8 pulse of on_ms. */
 void lcr_beep_schedule(uint16_t on_ms)
 {
-#if OPENLCR_FEATURE_TEST_BEEP
     if (on_ms < 10U) {
         on_ms = 10U;
     }
     g_beep_on_ms = on_ms;
     g_beep_elapsed_ms = 0;
     g_beep_active = 1U;
-#else
-    (void)on_ms;
-#endif
 }
 
 /* Stock 0x08002858 one-shot scheduler, 5 ms per TIM6 tick. */
 static void buzzer_tick_5ms(void)
 {
-#if OPENLCR_FEATURE_TEST_BEEP
     if (g_beep_active == 0U) {
         return;
     }
@@ -112,7 +103,6 @@ static void buzzer_tick_5ms(void)
         buzzer_output(false);
         g_beep_active = 0U;
     }
-#endif
 }
 
 uint32_t board_tick_5ms(void)

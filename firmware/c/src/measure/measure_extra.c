@@ -23,21 +23,6 @@ static uint32_t mul_div_u32(uint32_t value, uint32_t mul, uint32_t div)
     return (uint32_t)udiv64_32((uint64_t)value * (uint64_t)mul, div);
 }
 
-static uint16_t pin_check_sample(uint16_t offset, uint8_t selector)
-{
-    return sample_probe_adc(PROBE_PIN(offset), selector);
-}
-
-static void pin_check_drive(uint16_t offset, bool high)
-{
-    probe_drive(PROBE_PIN(offset), high);
-}
-
-static void pin_check_configure(uint16_t offset)
-{
-    probe_configure(PROBE_PIN(offset));
-}
-
 /* Stock 0x08002454 pin-contact check and scan-stage selector.
  * In addition to the optional serial diagnostic it samples three role phases,
  * fills scratch fields SCR(0/4/6/8/10/16/26/28), and writes the scan stage
@@ -65,46 +50,46 @@ void pin_check_diagnostics(void)
 #endif
 
     probe_configure(0x1000U);
-    pin_check_drive(16U, true);
-    pin_check_drive(2U, false);
-    pin_check_drive(0U, true);
-    SCR(0) = pin_check_sample(14U, 5U);
+    probe_pin_drive(16U, true);
+    probe_pin_drive(2U, false);
+    probe_pin_drive(0U, true);
+    SCR(0) = probe_pin_sample(14U, 5U);
 
     probe_drive(0x0200U, false);
     lcr_delay_ms(1U);
     probe_configure(0x1000U);
-    pin_check_drive(16U, true);
-    pin_check_drive(2U, false);
-    SCR(4) = pin_check_sample(14U, 5U);
+    probe_pin_drive(16U, true);
+    probe_pin_drive(2U, false);
+    SCR(4) = probe_pin_sample(14U, 5U);
 
     probe_drive(0x0200U, false);
     lcr_delay_ms(10U);
     probe_configure(0x1000U);
-    pin_check_drive(16U, true);
-    pin_check_drive(2U, false);
-    pin_check_drive(0U, false);
-    SCR(16) = pin_check_sample(14U, 5U);
+    probe_pin_drive(16U, true);
+    probe_pin_drive(2U, false);
+    probe_pin_drive(0U, false);
+    SCR(16) = probe_pin_sample(14U, 5U);
     SCR(26) = math_abs_diff16(SCR(16), SCR(0));
 
     probe_configure(0x1000U);
-    pin_check_drive(4U, true);
-    pin_check_drive(14U, false);
-    pin_check_drive(0U, true);
-    SCR(6) = math_sat_sub16(adc_get_scale(), pin_check_sample(16U, 5U));
+    probe_pin_drive(4U, true);
+    probe_pin_drive(14U, false);
+    probe_pin_drive(0U, true);
+    SCR(6) = math_sat_sub16(adc_get_scale(), probe_pin_sample(16U, 5U));
 
     probe_drive(0x0800U, false);
     lcr_delay_ms(10U);
     probe_configure(0x1000U);
-    pin_check_drive(4U, true);
-    pin_check_drive(14U, false);
-    pin_check_drive(0U, false);
-    SCR(8) = math_sat_sub16(adc_get_scale(), pin_check_sample(16U, 5U));
+    probe_pin_drive(4U, true);
+    probe_pin_drive(14U, false);
+    probe_pin_drive(0U, false);
+    SCR(8) = math_sat_sub16(adc_get_scale(), probe_pin_sample(16U, 5U));
 
     probe_configure(0x1000U);
-    pin_check_drive(4U, true);
-    pin_check_drive(14U, false);
-    pin_check_configure(0U);
-    SCR(10) = math_sat_sub16(adc_get_scale(), pin_check_sample(16U, 5U));
+    probe_pin_drive(4U, true);
+    probe_pin_drive(14U, false);
+    probe_pin_configure(0U);
+    SCR(10) = math_sat_sub16(adc_get_scale(), probe_pin_sample(16U, 5U));
 
     SCR(28) = math_abs_diff16(SCR(6), SCR(8));
 

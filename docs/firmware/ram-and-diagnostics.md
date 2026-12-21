@@ -367,10 +367,9 @@ timeouts. `acquire_esr`/`acquire_voltage_loss` and `zener_sample_and_scale`
 follow decoded stock pin/delay/arithmetic semantics, except OpenLCR keeps the
 Zener class for every reading so the `Zener Diode`/`Vz:` screen always renders
 the measured voltage (idle shows `Vz: --` + `TEST: Measure`). Automatic scans
-use the fast probe discharge without the stock 500-sample external-voltage/
-battery window; calibration keeps the full probe check, and Extras → Battery
-uses a high-Z connect-first ready screen plus weak internal pull-down/pull-up
-sensing (no push-pull drive) with dedicated battery rendering (never generic
-component dispatch). The 5 ms
-input event FSM lives in `inputs.c` and the state machine consuming those
-events lives in `main.c`.
+use the fast probe discharge without the stock 500-sample external-voltage
+window; calibration keeps the full probe check to reject voltage on open
+sockets. External battery voltage reading and class-9 rendering are not
+compiled; only internal low-battery ADC supervision remains. The 5 ms input
+event FSM lives in `inputs.c` and the state machine consuming those events
+lives in `main.c`.

@@ -141,8 +141,7 @@ bool calibration_calibrate_adc_scale(uint8_t sample_count)
     g_cal_payload[13] = (uint8_t)(new_scale >> 8);
     adc_set_scale(new_scale);
 
-    discharge_and_check_probes(false);
-    if (g_measure.class_id == (uint8_t)CLS_BATTERY) {
+    if (discharge_and_check_probes(false)) {
         return true;
     }
 
@@ -172,8 +171,7 @@ uint8_t calibration_calibrate_timed_probe_path(uint8_t role_a, uint8_t role_b)
     if (role_a > 2U || role_b > 2U) {
         return 0U;
     }
-    discharge_and_check_probes(false);
-    if (g_measure.class_id == (uint8_t)CLS_BATTERY) {
+    if (discharge_and_check_probes(false)) {
         return 0U;
     }
     probe_configure(0x0200U);

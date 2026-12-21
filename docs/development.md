@@ -70,9 +70,11 @@ explicit `--port` and `--confirm-test-device`.
 - New sources compile with `-Os` by default. Add UI/logic modules (including
   probe/calibration/board/ADC helpers) to `oz_files` in `tools/builder.py` for
   `-Oz`; keep cycle/timing-sensitive display/timing-capture drivers at `-Os`.
-- Keep one standard profile. Optional or hardware-dependent features belong behind
-  `OPENLCR_FEATURE_*` switches in `firmware/c/include/config.h` or in a separate
-  branch, not as a second flash layout.
+- Keep one standard profile. Optional or hardware-dependent features belong
+  behind compile-time switches such as `OPENLCR_FEATURE_SERIAL_DIAG` in
+  `firmware/c/include/config.h` or in a separate branch, not as a second flash
+  layout. Runtime user defaults (for example `OPENLCR_DEFAULT_BUZZER_ON`) live
+  in `config.h`; the menu and buzzer are always compiled.
 
 ## Version and release updates
 

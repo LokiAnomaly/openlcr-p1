@@ -41,21 +41,6 @@ static uint16_t scale_sub(uint16_t x)
     return math_sat_sub16(adc_get_scale(), x);
 }
 
-static uint16_t pin_sample(uint16_t probe_offset, uint8_t selector)
-{
-    return sample_probe_adc(PROBE_PIN(probe_offset), selector);
-}
-
-static void pin_drive(uint16_t probe_offset, bool high)
-{
-    probe_drive(PROBE_PIN(probe_offset), high);
-}
-
-static void pin_configure_role(uint16_t probe_offset)
-{
-    probe_configure(PROBE_PIN(probe_offset));
-}
-
 void measure_reset_scan_results(void)
 {
     for (uint32_t i = 0; i < 6UL; ++i) {
@@ -210,10 +195,10 @@ void probe_timing_ramp_candidate(uint8_t r0, uint8_t r1)
         return;
     }
 
-    pin_drive(16, false);
-    pin_drive(4, false);
-    pin_drive(10, false);
-    uint16_t baseline = pin_sample(14, 0);
+    probe_pin_drive(16, false);
+    probe_pin_drive(4, false);
+    probe_pin_drive(10, false);
+    uint16_t baseline = probe_pin_sample(14, 0);
     uint16_t iter = 0;
     const int32_t threshold = 300;
     int32_t diff = 0;
@@ -225,7 +210,7 @@ void probe_timing_ramp_candidate(uint8_t r0, uint8_t r1)
         }
         drive_probe_and_settle(PROBE_PIN(2), 10);
         lcr_delay_us(50);
-        uint16_t sample = pin_sample(14, 0);
+        uint16_t sample = probe_pin_sample(14, 0);
         diff = (int32_t)sample - (int32_t)baseline;
         if (iter >= 125U && diff < 75) {
             g_measure.acq_state = 3;
@@ -257,7 +242,7 @@ void probe_timing_ramp_candidate(uint8_t r0, uint8_t r1)
             return;
         }
         lcr_delay_ms(5);
-        uint16_t s = pin_sample(14, 0);
+        uint16_t s = probe_pin_sample(14, 0);
         last = (int32_t)s - (int32_t)baseline;
     }
     int32_t delta = diff - last;
@@ -314,8 +299,8 @@ void probe_timing_acquisition_candidate(uint8_t r0, uint8_t r1)
     g_measure.timing_timeout = 0;
     configure_timed_probe_capture(r0);
 
-    pin_drive(14, false);
-    pin_drive(10, true);
+    probe_pin_drive(14, false);
+    probe_pin_drive(10, true);
     RTC_CFG_A |= 1UL;
     TIM3_CR1 |= 1UL;
 
@@ -521,21 +506,21 @@ void probe_classification_path_a(void)
     }
 
     probe_configure(0x1000U);
-    pin_drive(16, true);
-    pin_drive(2, false);
-    pin_drive(6, false);
-    SCR(14) = pin_sample(14, 10);
-    SCR(20) = pin_sample(12, 0);
-    pin_drive(6, true);
-    SCR(16) = pin_sample(14, 10);
+    probe_pin_drive(16, true);
+    probe_pin_drive(2, false);
+    probe_pin_drive(6, false);
+    SCR(14) = probe_pin_sample(14, 10);
+    SCR(20) = probe_pin_sample(12, 0);
+    probe_pin_drive(6, true);
+    SCR(16) = probe_pin_sample(14, 10);
 
     if (SCR(16) > (uint16_t)(SCR(14) + 599U)) {
         /* first block: 0x20000754 */
         probe_configure(0x1000U);
-        pin_drive(4, true);
-        pin_drive(14, false);
-        pin_drive(6, true);
-        uint16_t s = pin_sample(12, 10);
+        probe_pin_drive(4, true);
+        probe_pin_drive(14, false);
+        probe_pin_drive(6, true);
+        uint16_t s = probe_pin_sample(12, 10);
         SCR(16) = s;
         g_measure.class_id = (uint8_t)CLS_FET;
         g_measure.flags = (s <= 3911U) ? 0x68U : 0x62U;
@@ -545,11 +530,11 @@ void probe_classification_path_a(void)
         set_roles_path_a(g_measure.roles754);
 
         probe_configure(0x1000U);
-        pin_drive(16, true);
-        pin_drive(8, false);
-        pin_drive(6, false);
-        SCR(16) = pin_sample(12, 0);
-        g_measure.res754[3] = math_sat_sub16(pin_sample(14, 10), SCR(16));
+        probe_pin_drive(16, true);
+        probe_pin_drive(8, false);
+        probe_pin_drive(6, false);
+        SCR(16) = probe_pin_sample(12, 0);
+        g_measure.res754[3] = math_sat_sub16(probe_pin_sample(14, 10), SCR(16));
 
         if ((g_measure.flags & 0x08U) != 0U) {
             uint16_t ret = bounded_mix((uint16_t)g_measure.res754[3],
@@ -561,10 +546,10 @@ void probe_classification_path_a(void)
                 return;
             }
             probe_configure(0x1000U);
-            pin_drive(16, true);
-            pin_drive(14, false);
-            pin_drive(6, false);
-            uint16_t r4 = pin_sample(14, 10);
+            probe_pin_drive(16, true);
+            probe_pin_drive(14, false);
+            probe_pin_drive(6, false);
+            uint16_t r4 = probe_pin_sample(14, 10);
             SCR(16) = r4;
             probe_configure(0x0200U);
             uint16_t r2 = (uint16_t)udiv32(10000UL * r4, 183UL);
@@ -574,12 +559,12 @@ void probe_classification_path_a(void)
         }
 
         probe_configure(0x1000U);
-        pin_drive(4, true);
-        pin_drive(14, false);
-        pin_drive(12, false);
-        SCR(8) = pin_sample(16, 5);
+        probe_pin_drive(4, true);
+        probe_pin_drive(14, false);
+        probe_pin_drive(12, false);
+        SCR(8) = probe_pin_sample(16, 5);
         SCR(30) = scale_sub(SCR(8));
-        SCR(16) = pin_sample(12, 0);
+        SCR(16) = probe_pin_sample(12, 0);
         uint16_t denom = SCR(30);
         g_measure.res754[1] = (denom != 0U)
             ? (uint16_t)(udiv32(7120UL * math_sat_sub16(SCR(8), SCR(16)), denom))
@@ -590,14 +575,14 @@ void probe_classification_path_a(void)
 
     /* second block: 0x20000770 */
     probe_configure(0x1000U);
-    pin_drive(4, true);
-    pin_drive(14, false);
-    pin_drive(6, true);
-    SCR(6) = pin_sample(16, 10);
-    SCR(20) = pin_sample(12, 0);
-    pin_drive(6, false);
-    SCR(8) = pin_sample(14, 10);
-    SCR(10) = pin_sample(16, 0);
+    probe_pin_drive(4, true);
+    probe_pin_drive(14, false);
+    probe_pin_drive(6, true);
+    SCR(6) = probe_pin_sample(16, 10);
+    SCR(20) = probe_pin_sample(12, 0);
+    probe_pin_drive(6, false);
+    SCR(8) = probe_pin_sample(14, 10);
+    SCR(10) = probe_pin_sample(16, 0);
     if (!(SCR(6) > (uint16_t)(SCR(8) + 650U)
           && SCR(6) > (uint16_t)(SCR(10) + 100U))) {
         g_measure.scan_stage = 3U;
@@ -605,9 +590,9 @@ void probe_classification_path_a(void)
     }
 
     probe_configure(0x1000U);
-    pin_drive(16, true);
-    pin_drive(6, false);
-    uint16_t s = pin_sample(12, 10);
+    probe_pin_drive(16, true);
+    probe_pin_drive(6, false);
+    uint16_t s = probe_pin_sample(12, 10);
     SCR(22) = s;
     g_measure.class_id = (uint8_t)CLS_FET;
     g_measure.flags = (s >= 977U) ? 0x58U : 0x52U;
@@ -616,12 +601,12 @@ void probe_classification_path_a(void)
     set_roles_path_a(g_measure.roles770);
 
     probe_configure(0x1000U);
-    pin_drive(16, true);
-    pin_drive(10, true);
-    pin_drive(14, false);
-    pin_drive(6, true);
-    SCR(16) = pin_sample(16, 0);
-    g_measure.res770[3] = math_sat_sub16(pin_sample(12, 10), SCR(16));
+    probe_pin_drive(16, true);
+    probe_pin_drive(10, true);
+    probe_pin_drive(14, false);
+    probe_pin_drive(6, true);
+    SCR(16) = probe_pin_sample(16, 0);
+    g_measure.res770[3] = math_sat_sub16(probe_pin_sample(12, 10), SCR(16));
 
     if ((g_measure.flags & 0x08U) != 0U) {
         uint16_t ret = bounded_mix((uint16_t)g_measure.res770[3],
@@ -633,10 +618,10 @@ void probe_classification_path_a(void)
             return;
         }
         probe_configure(0x1000U);
-        pin_drive(16, true);
-        pin_drive(14, false);
-        pin_drive(6, true);
-        SCR(10) = scale_sub(pin_sample(16, 10));
+        probe_pin_drive(16, true);
+        probe_pin_drive(14, false);
+        probe_pin_drive(6, true);
+        SCR(10) = scale_sub(probe_pin_sample(16, 10));
         probe_configure(0x0200U);
         uint16_t r4 = SCR(10);
         uint16_t r2 = (uint16_t)udiv32(10000UL * r4, 183UL);
@@ -646,12 +631,12 @@ void probe_classification_path_a(void)
     }
 
     probe_configure(0x1000U);
-    pin_drive(16, true);
-    pin_drive(12, true);
-    pin_drive(4, false);
-    pin_drive(0, false);
-    SCR(8) = pin_sample(16, 5);
-    SCR(14) = pin_sample(14, 0);
+    probe_pin_drive(16, true);
+    probe_pin_drive(12, true);
+    probe_pin_drive(4, false);
+    probe_pin_drive(0, false);
+    SCR(8) = probe_pin_sample(16, 5);
+    SCR(14) = probe_pin_sample(14, 0);
     g_measure.res770[1] = (SCR(14) != 0U)
         ? (uint16_t)udiv32(7120UL * math_sat_sub16(SCR(8), SCR(14)), SCR(14))
         : 0U;
@@ -674,41 +659,41 @@ void probe_classification_path_b(void)
         return;
     }
 
-    pin_drive(10, false);
+    probe_pin_drive(10, false);
     for (uint32_t i = 0; i < 200UL; ++i) {
         if (measure_cancel_poll()) {
             g_measure.scan_stage = 6U;
             return;
         }
-        pin_drive(16, false);
-        pin_drive(14, false);
+        probe_pin_drive(16, false);
+        probe_pin_drive(14, false);
         lcr_delay_ms(5);
-        pin_configure_role(16);
-        if (pin_sample(16, 0) < 18U) {
+        probe_pin_configure(16);
+        if (probe_pin_sample(16, 0) < 18U) {
             break;
         }
     }
 
     probe_configure(0x1000U);
-    pin_drive(10, true);
-    pin_drive(14, false);
+    probe_pin_drive(10, true);
+    probe_pin_drive(14, false);
     probe_pulse(PROBE_PIN(0), true, 10U);
-    uint16_t saved_first = pin_sample(16, 5);
+    uint16_t saved_first = probe_pin_sample(16, 5);
 
     probe_configure(0x1000U);
-    pin_drive(16, true);
-    pin_drive(8, false);
+    probe_pin_drive(16, true);
+    probe_pin_drive(8, false);
     probe_pulse(PROBE_PIN(0), false, 10U);
-    uint16_t r7 = scale_sub(pin_sample(14, 5));
+    uint16_t r7 = scale_sub(probe_pin_sample(14, 5));
 
     probe_configure(0x1000U);
-    pin_drive(16, true);
-    pin_drive(2, false);
-    uint16_t s14 = pin_sample(14, 0);
-    uint16_t s16 = pin_sample(16, 5);
+    probe_pin_drive(16, true);
+    probe_pin_drive(2, false);
+    uint16_t s14 = probe_pin_sample(14, 0);
+    uint16_t s16 = probe_pin_sample(16, 5);
     uint16_t r4 = math_sat_sub16(s16, s14);
-    s14 = pin_sample(14, 0);
-    s16 = pin_sample(16, 5);
+    s14 = probe_pin_sample(14, 0);
+    s16 = probe_pin_sample(16, 5);
     uint16_t r5 = math_sat_sub16(s16, s14);
     /* Stock sets state 6 and aborts only when r5 > r4 + 20. */
     if (r5 > (uint16_t)(r4 + 20U)) {
@@ -717,34 +702,34 @@ void probe_classification_path_b(void)
     }
 
     probe_configure(0x1000U);
-    pin_drive(16, false);
-    pin_drive(2, true);
-    uint16_t probe_level = pin_sample(14, 10);
+    probe_pin_drive(16, false);
+    probe_pin_drive(2, true);
+    uint16_t probe_level = probe_pin_sample(14, 10);
     if (r5 > 4500U || probe_level < 4800U) {
         return;
     }
 
     probe_configure(0x1000U);
-    pin_drive(4, true);
-    pin_drive(14, false);
+    probe_pin_drive(4, true);
+    probe_pin_drive(14, false);
     probe_pulse(PROBE_PIN(0), true, 10U);
-    r5 = pin_sample(14, 0);
-    uint16_t q = pin_sample(16, 5);
+    r5 = probe_pin_sample(14, 0);
+    uint16_t q = probe_pin_sample(16, 5);
     uint16_t r0 = math_sat_sub16(q, r5);
     uint16_t r6;
     if (r0 > r4) {
         r4 = r0;
         r7 = saved_first;
         probe_configure(0x1000U);
-        pin_drive(10, true);
-        pin_drive(14, false);
-        r6 = (uint16_t)(pin_sample(16, 5) - 50U);
+        probe_pin_drive(10, true);
+        probe_pin_drive(14, false);
+        r6 = (uint16_t)(probe_pin_sample(16, 5) - 50U);
     } else {
         probe_configure(0x1000U);
-        pin_drive(16, true);
-        pin_drive(8, false);
+        probe_pin_drive(16, true);
+        probe_pin_drive(8, false);
         probe_pulse(PROBE_PIN(0), false, 10U);
-        r6 = scale_sub(pin_sample(14, 5));
+        r6 = scale_sub(probe_pin_sample(14, 5));
     }
 
     r5 = (uint16_t)(r7 >> 3);
@@ -797,11 +782,11 @@ static void adc11_tail(bool use_770)
     probe_configure_input(sense_code);
 
     if (use_770) {
-        pin_drive(16, true);
-        pin_drive(2, false);
+        probe_pin_drive(16, true);
+        probe_pin_drive(2, false);
     } else {
-        pin_drive(4, true);
-        pin_drive(14, false);
+        probe_pin_drive(4, true);
+        probe_pin_drive(14, false);
     }
 
     uint8_t role_r2 = g_probe_roles.role_r2;
@@ -817,7 +802,7 @@ static void adc11_tail(bool use_770)
             return;
         }
         probe_pulse(PROBE_PIN(0), use_770, 10U);
-        pin_drive(6, !use_770);
+        probe_pin_drive(6, !use_770);
         for (uint32_t wait = 0; wait < 0x100000UL; ++wait) {
             bool high = (GPIOA_IDR & input_mask) != 0UL;
             if (use_770 ? high : !high) {
@@ -864,22 +849,22 @@ void probe_ratio_classification_stage(void)
 
     /* First ratio-12 block. */
     probe_configure(0x1000U);
-    pin_drive(4, true);
-    pin_drive(14, false);
-    pin_drive(6, false);
-    SCR(6) = pin_sample(16, 10);
+    probe_pin_drive(4, true);
+    probe_pin_drive(14, false);
+    probe_pin_drive(6, false);
+    SCR(6) = probe_pin_sample(16, 10);
     SCR(30) = scale_sub(SCR(6));
-    SCR(20) = pin_sample(12, 0);
+    SCR(20) = probe_pin_sample(12, 0);
     uint32_t ratio12;
     if (SCR(30) > (uint16_t)(SCR(4) + 100U)) {
         ratio12 = udiv32(66011UL * math_sat_sub16(SCR(30), SCR(4)), SCR(20));
     } else {
         uint16_t saved = math_sat_sub16(SCR(30), SCR(4));
-        pin_configure_role(6);
-        pin_drive(0, false);
-        SCR(6) = pin_sample(16, 10);
+        probe_pin_configure(6);
+        probe_pin_drive(0, false);
+        SCR(6) = probe_pin_sample(16, 10);
         SCR(30) = scale_sub(SCR(6));
-        SCR(20) = pin_sample(12, 0);
+        SCR(20) = probe_pin_sample(12, 0);
         ratio12 = udiv32(100UL * math_sat_sub16(saved, SCR(20)), SCR(20));
     }
     g_measure.ratio12 = ratio12;
@@ -896,11 +881,11 @@ void probe_ratio_classification_stage(void)
     }
 
     probe_configure(0x1000U);
-    pin_drive(16, true);
+    probe_pin_drive(16, true);
     lcr_delay_ms(5);
-    pin_drive(2, false);
-    pin_drive(0, false);
-    SCR(14) = pin_sample(14, 5);
+    probe_pin_drive(2, false);
+    probe_pin_drive(0, false);
+    SCR(14) = probe_pin_sample(14, 5);
     if (SCR(14) <= 4000U) {
         goto ratio8_block;
     }
@@ -909,15 +894,15 @@ void probe_ratio_classification_stage(void)
      * reconfigure selector +0, release selector +6, then take two 10/0
      * sample pairs followed by one selector +16 sample.  Do not insert an
      * extra 0x1000 reconfiguration here; it changes the settled levels. */
-    pin_configure_role(0);
-    pin_drive(6, false);
-    SCR(14) = pin_sample(14, 10);
-    SCR(22) = pin_sample(12, 0);
-    pin_configure_role(0);
-    pin_drive(6, false);
-    SCR(14) = pin_sample(14, 10);
-    SCR(22) = pin_sample(12, 0);
-    SCR(8) = pin_sample(16, 0);
+    probe_pin_configure(0);
+    probe_pin_drive(6, false);
+    SCR(14) = probe_pin_sample(14, 10);
+    SCR(22) = probe_pin_sample(12, 0);
+    probe_pin_configure(0);
+    probe_pin_drive(6, false);
+    SCR(14) = probe_pin_sample(14, 10);
+    SCR(22) = probe_pin_sample(12, 0);
+    SCR(8) = probe_pin_sample(16, 0);
 
     if (SCR(22) <= 2000U) {
         if (SCR(4) < 97U && SCR(14) > 2000U) {
@@ -936,10 +921,10 @@ void probe_ratio_classification_stage(void)
 
     /* Class-10/class-4 candidate. */
     probe_configure(0x1000U);
-    pin_drive(16, true);
-    pin_drive(2, false);
-    pin_drive(6, true);
-    uint16_t v = pin_sample(14, 10);
+    probe_pin_drive(16, true);
+    probe_pin_drive(2, false);
+    probe_pin_drive(6, true);
+    uint16_t v = probe_pin_sample(14, 10);
     if (v < 1024U || g_measure.class_id >= (uint8_t)CLS_BJT) {
         g_measure.class_id = (uint8_t)CLS_BJT;
     } else {
@@ -983,20 +968,20 @@ void probe_ratio_classification_stage(void)
 
 ratio8_block:
     probe_configure(0x1000U);
-    pin_drive(16, true);
-    pin_drive(2, false);
-    pin_drive(6, true);
-    SCR(14) = pin_sample(14, 5);
-    SCR(20) = pin_sample(12, 0);
+    probe_pin_drive(16, true);
+    probe_pin_drive(2, false);
+    probe_pin_drive(6, true);
+    SCR(14) = probe_pin_sample(14, 5);
+    SCR(20) = probe_pin_sample(12, 0);
     SCR(32) = scale_sub(SCR(20));
     uint32_t ratio8;
     if (SCR(14) > (uint16_t)(SCR(4) + 100U)) {
         ratio8 = udiv32(66011UL * math_sat_sub16(SCR(14), SCR(4)), SCR(32));
     } else {
-        pin_configure_role(6);
-        pin_drive(0, true);
-        SCR(14) = pin_sample(14, 5);
-        SCR(20) = pin_sample(12, 0);
+        probe_pin_configure(6);
+        probe_pin_drive(0, true);
+        SCR(14) = probe_pin_sample(14, 5);
+        SCR(20) = probe_pin_sample(12, 0);
         SCR(32) = scale_sub(SCR(20));
         uint16_t r2 = (SCR(4) < SCR(14))
             ? (uint16_t)(SCR(14) - SCR(4)) : SCR(14);
@@ -1016,24 +1001,24 @@ ratio8_block:
 
     /* Class-6/class-7 block. */
     probe_configure(0x1000U);
-    pin_drive(4, true);
-    pin_drive(14, false);
-    pin_drive(0, true);
-    SCR(6) = pin_sample(16, 5);
-    SCR(22) = pin_sample(12, 0);
-    SCR(16) = pin_sample(14, 0);
+    probe_pin_drive(4, true);
+    probe_pin_drive(14, false);
+    probe_pin_drive(0, true);
+    SCR(6) = probe_pin_sample(16, 5);
+    SCR(22) = probe_pin_sample(12, 0);
+    SCR(16) = probe_pin_sample(14, 0);
     if (SCR(6) >= 4400U) {
         probe_configure(0x0200U);
         return;
     }
-    pin_drive(0, false);
-    SCR(12) = pin_sample(16, 5);
-    pin_configure_role(0);
-    SCR(10) = pin_sample(16, 5);
-    pin_drive(4, false);
+    probe_pin_drive(0, false);
+    SCR(12) = probe_pin_sample(16, 5);
+    probe_pin_configure(0);
+    SCR(10) = probe_pin_sample(16, 5);
+    probe_pin_drive(4, false);
     lcr_delay_ms(5);
-    pin_drive(4, true);
-    SCR(8) = pin_sample(16, 5);
+    probe_pin_drive(4, true);
+    SCR(8) = probe_pin_sample(16, 5);
     if (!(SCR(10) < 3000U && SCR(8) > 4400U
           && (uint16_t)(SCR(6) + 150U) > SCR(12))) {
         goto fallback_block;
@@ -1047,27 +1032,27 @@ ratio8_block:
     set_roles_path_a(g_measure.roles754);
 
     probe_configure(0x1000U);
-    pin_drive(14, true);
+    probe_pin_drive(14, true);
     lcr_delay_ms(5);
-    pin_drive(4, false);
-    if (pin_sample(16, 5) > 244U) {
+    probe_pin_drive(4, false);
+    if (probe_pin_sample(16, 5) > 244U) {
         goto state6;
     }
-    pin_drive(0, false);
-    if (pin_sample(12, 5) < 977U) {
+    probe_pin_drive(0, false);
+    if (probe_pin_sample(12, 5) < 977U) {
         goto state6;
     }
-    if (pin_sample(16, 0) < 733U) {
+    if (probe_pin_sample(16, 0) < 733U) {
         goto state6;
     }
-    pin_configure_role(0);
-    if (pin_sample(16, 5) < 733U) {
+    probe_pin_configure(0);
+    if (probe_pin_sample(16, 5) < 733U) {
         goto state6;
     }
-    pin_drive(4, true);
+    probe_pin_drive(4, true);
     lcr_delay_ms(5);
-    pin_drive(4, false);
-    if (pin_sample(16, 5) > 244U) {
+    probe_pin_drive(4, false);
+    if (probe_pin_sample(16, 5) > 244U) {
         goto state6;
     }
     g_measure.class_id = (uint8_t)CLS_TRIAC;
@@ -1078,17 +1063,17 @@ state6:
 
 fallback_block:
     probe_configure(0x1000U);
-    pin_drive(14, false);
-    pin_drive(0, true);
+    probe_pin_drive(14, false);
+    probe_pin_drive(0, true);
     lcr_delay_ms(5);
-    pin_configure_role(0);
-    pin_drive(4, true);
-    pin_drive(6, true);
-    SCR(8) = pin_sample(16, 5);
+    probe_pin_configure(0);
+    probe_pin_drive(4, true);
+    probe_pin_drive(6, true);
+    SCR(8) = probe_pin_sample(16, 5);
     SCR(30) = scale_sub(SCR(8));
-    SCR(22) = pin_sample(12, 0);
+    SCR(22) = probe_pin_sample(12, 0);
     SCR(32) = scale_sub(SCR(22));
-    SCR(16) = pin_sample(14, 0);
+    SCR(16) = probe_pin_sample(14, 0);
     if (SCR(32) > 2557U) {
         g_measure.class_id = (uint8_t)CLS_BJT;
         g_measure.flags = 13U;
@@ -1217,8 +1202,8 @@ void rl_candidate_acquisition(void)
         return;
     }
 
-    pin_drive(4, true);
-    pin_drive(14, false);
+    probe_pin_drive(4, true);
+    probe_pin_drive(14, false);
 
     /* First stabilization loop. */
     uint8_t count1 = 0U;
@@ -1230,8 +1215,8 @@ void rl_candidate_acquisition(void)
             g_measure.scan_stage = 6U;
             return;
         }
-        first = pin_sample(14, 5);
-        second = pin_sample(16, 0);
+        first = probe_pin_sample(14, 5);
+        second = probe_pin_sample(16, 0);
         int16_t diff = (int16_t)(second - prev);
         if (diff < 0 || diff < 3) {
             break;
@@ -1249,21 +1234,21 @@ void rl_candidate_acquisition(void)
     uint16_t min_a = (first < second) ? first : second;
 
     probe_configure(0x0800U);
-    pin_drive(10, false);
-    pin_drive(14, false);
-    if (pin_sample(16, 10) > 55U) {
+    probe_pin_drive(10, false);
+    probe_pin_drive(14, false);
+    if (probe_pin_sample(16, 10) > 55U) {
         g_measure.scan_stage = 6U;
         return;
     }
 
     probe_configure(0x1000U);
-    pin_drive(10, true);
-    pin_drive(14, false);
-    uint16_t A = pin_sample(16, 25);
+    probe_pin_drive(10, true);
+    probe_pin_drive(14, false);
+    uint16_t A = probe_pin_sample(16, 25);
 
     probe_configure(0x1000U);
-    pin_drive(16, true);
-    pin_drive(2, false);
+    probe_pin_drive(16, true);
+    probe_pin_drive(2, false);
 
     /* Second stabilization loop. */
     uint8_t count2 = 0U;
@@ -1275,8 +1260,8 @@ void rl_candidate_acquisition(void)
             g_measure.scan_stage = 6U;
             return;
         }
-        p = pin_sample(16, 5);
-        q = pin_sample(14, 0);
+        p = probe_pin_sample(16, 5);
+        q = probe_pin_sample(14, 0);
         int16_t diff = (int16_t)(q - prev2);
         if (diff < 0 || diff < 3) {
             break;
@@ -1294,9 +1279,9 @@ void rl_candidate_acquisition(void)
     uint16_t max_pq = (p > q) ? p : q;
 
     probe_configure(0x1000U);
-    pin_drive(16, true);
-    pin_drive(8, false);
-    uint16_t B = pin_sample(14, 25);
+    probe_pin_drive(16, true);
+    probe_pin_drive(8, false);
+    uint16_t B = probe_pin_sample(14, 25);
 
     if (!(second >= 4000U || A <= 97U)) {
         g_measure.scan_stage = 6U;
@@ -1355,8 +1340,8 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
     /* Phase 1 preconditioning: driveA_r0 high, sense_r1 low.  Use the
      * stock settling/sampling selectors so manual readings match the
      * automatic resistance path instead of sampling an unsettled divider. */
-    pin_drive(4, true);
-    pin_drive(14, false);
+    probe_pin_drive(4, true);
+    probe_pin_drive(14, false);
     uint16_t prev = 0U;
     uint16_t first = 0U;
     uint16_t second = 0U;
@@ -1385,16 +1370,16 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
     uint16_t min_a = (first < second) ? first : second;
 
     probe_configure(0x0800U);
-    pin_drive(10, false);
-    pin_drive(14, false);
+    probe_pin_drive(10, false);
+    probe_pin_drive(14, false);
     if (sample_probe_adc(PROBE_PIN(16), 10U) > 55U) {
         probe_configure(0x1000U);
         return false;
     }
 
     probe_configure(0x1000U);
-    pin_drive(10, true);
-    pin_drive(14, false);
+    probe_pin_drive(10, true);
+    probe_pin_drive(14, false);
     uint16_t A = sample_probe_adc(PROBE_PIN(16), 25U);
     if (measure_cancel_poll()) {
         probe_configure(0x1000U);
@@ -1402,8 +1387,8 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
     }
 
     probe_configure(0x1000U);
-    pin_drive(16, true);
-    pin_drive(2, false);
+    probe_pin_drive(16, true);
+    probe_pin_drive(2, false);
     uint16_t prev2 = 0U;
     uint16_t p = 0U;
     uint16_t q = 0U;
@@ -1432,8 +1417,8 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
     uint16_t max_pq = (p > q) ? p : q;
 
     probe_configure(0x1000U);
-    pin_drive(16, true);
-    pin_drive(8, false);
+    probe_pin_drive(16, true);
+    probe_pin_drive(8, false);
     uint16_t B = sample_probe_adc(PROBE_PIN(14), 25U);
     if (measure_cancel_poll()) {
         probe_configure(0x1000U);

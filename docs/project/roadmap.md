@@ -1,13 +1,13 @@
 # Roadmap
 
-## Current state: OpenLCR v0.16.2
+## Current state: OpenLCR v0.17.0
 
-- **Single standard profile:** 58,845 B raw, reset `0x0800E2D5`, SHA-256
-  `f6cc1d4b26b95899fab699d701219c1096a5e5ad2c7caf5c4782f4fb85e220d9`
+- **Single standard profile:** 57,336 B raw, reset `0x0800DDB1`, SHA-256
+  `7c2d69f8fc2bf623b808dcb360b0e2f05c79737097035964069a3e936d178d7e`
   (reproducible with `OPENLCR_BUILD_DATE="Dec 21 2026"`); carrier 59,324 B
-  SHA-256 `a939a0745b631002e9c4f068d2cd656ec147704672dd78d519e0690106a27078`,
-  116 packets with the final persistence page erased. 35 B remain free
-  below the persistence page; `.bss` is 1,696 B.
+  SHA-256 `17928c5649eb5acf011cbc45a4545c235c2bb6acb24ae69cc7fdc9c7476962f2`,
+  116 packets with the final persistence page erased. 1,544 B remain free
+  below the persistence page; `.bss` is 1,680 B.
 - **Persistence:** calibration and settings share one 48-byte CRC-32 record
   on the final flash page `0x0800FE00–0x08010000`; the application occupies
   `0x08001800–0x0800FE00`.
@@ -18,28 +18,32 @@
   hash-pinned.
 - **Tests:** host logic, build reproducibility, updater framing, packaging and
   measurement-parser tests (`make test`).
-- **Highlights:** Extras → Battery now uses a safe high-impedance weak-pull
-  measurement: ready screen keeps probes floating/PB3 low, then TEST uses only
-  ~40 kOhm internal pull-downs/pull-up (no push-pull drive and no 500-sample
-  sink window), preventing sparks, sag and battery heating; automatic scans
-  keep fast probe discharge and calibration keeps the full probe check.
-  Original stock ZIF/pinout layout restored on initial/idle/unknown/measuring
-  screens (original warning/panel/key positions) with the shared header and
-  divider retained. Tools and Extras now share a common UI (left title,
-  divider, page badge, y=22/15 px rows, `TEST:OK ZENER:Next` hint) with
-  hold-ZENER continuous scrolling in both lists; selecting an Extras entry
-  while PC14 is in IR position returns directly to IR without flashing the
-  extra. Zener idle intentionally shows `Vz: --` + `TEST: Measure` until
-  TEST; result shows measured `Vz:`. Pot Info `OPEN`/prompt uses the same
-  y=84 position and shared helper as the main Pot screen with no identical
-  redraws. Probe, calibration, ADC and board modules now build `-Oz`.
-  Earlier features retained: DHT/Pot Info pages, automatic IR History TEST
-  reset, auto-off hold protection, cancellation beep, two-sample low-battery
-  filtering, calibration timing validation, Continuity/Live-R/Potentiometer
-  modes, locked pot mapping/WEAR/WIPER/OPEN diagnostics, shared headers,
-  press/menu-repeat beeps, hierarchical long-TEST back, manual-mode Zener
-  suppression, DHT strong-pull-up retry, Pot Info/main Pot partial-glyph
-  refresh and shifted `Mis:`/`Err:` fields.
+- **Highlights:** External battery voltage reading has been removed entirely
+  (Extras Battery entry, ready/status screens, battery result renderer,
+  class-9 fields/rendering and measurement helper), because even weak-pull
+  probing left cells heating/sagging and the usable range was poor. Internal
+  low-battery ADC supervision remains. Removed the unused `STR_OPEN_HINT`
+  string and switched the English font to a 75-glyph subset with an
+  ASCII index map (removed 20 unused glyphs). Removed the compile-time
+  `OPENLCR_FEATURE_TEST_BEEP` and `OPENLCR_FEATURE_MENU` switches; beeps are
+  controlled at runtime by Tools → Buzzer with `OPENLCR_DEFAULT_BUZZER_ON` as
+  the config factory default, and the menu is always built. Cleaned duplicate
+  code paths: shared ADC wait helper, hoisted probe selector tables, shared
+  pin-offset probe helpers across measure/measure_extra, shared header helper,
+  unified menu advance helper and pruned unused runtime memclr/memset helpers.
+  Retained from v0.16.2: original stock ZIF/pinout layout on non-Zener
+  identification screens, common Tools/Extras UI (left title, divider, page
+  badge, y=22/15 rows, `TEST:OK ZENER:Next` hint, hold-ZENER continuous scroll,
+  direct IR return when selecting an extra with PC14 high), Zener idle
+  `Vz: --` + `TEST: Measure` and measured result, aligned Pot Info/main `OPEN`
+  prompt via shared helper with no identical redraws, DHT/Pot Info pages,
+  IR History TEST reset, auto-off hold protection, cancellation beep,
+  two-sample low-battery filtering, calibration timing validation,
+  Continuity/Live-R/Potentiometer modes, locked pot mapping/WEAR/WIPER/OPEN
+  diagnostics, shared headers, press/menu-repeat beeps, hierarchical long-TEST
+  back, manual-mode Zener suppression, DHT strong-pull-up retry, Pot Info/main
+  Pot partial-glyph refresh and shifted `Mis:`/`Err:` fields. Probe,
+  calibration, ADC and board modules build with `-Oz`.
 
 ## Deferred standalone features
 
@@ -52,6 +56,7 @@
 - Further IR protocols/RC6 modes, 433 MHz support.
 - Auto-scan multi-pass averaging.
 - Bench verification of the current manual/potentiometer/DHT/display-cache changes.
+- External battery voltage reading is intentionally unsupported (removed after safety audit).
 
 ## Future: UART telemetry and Linux companion
 

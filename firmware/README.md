@@ -1,7 +1,7 @@
 # Firmware developer guide
 
 This directory contains the OpenLCR-P1 C11 firmware sources and linker script.
-The active firmware lives under [c/](c/) (OpenLCR v0.16.2). The
+The active firmware lives under [c/](c/) (OpenLCR v0.17.0). The
 builder, packager and flasher live in [../tools/](../tools/) and are documented
 in [tools/README.md](../tools/README.md).
 
@@ -9,7 +9,7 @@ in [tools/README.md](../tools/README.md).
 
 | Path | Purpose |
 | --- | --- |
-| `c/include/config.h` | Firmware version (`0.16.2`), `__DATE__`-based build date, language selection, feature switches and factory defaults. |
+| `c/include/config.h` | Firmware version (`0.17.0`), `__DATE__`-based build date, language selection, feature switches and factory defaults. |
 | `c/include/board/` | N32G032 register/board headers, ADC, inputs, LCD, probe and timing interfaces. |
 | `c/include/measure/` | Measurement, calibration, inductance tables, manual modes and DHT interfaces. |
 | `c/include/storage/` | Settings and flash persistence interfaces. |
@@ -53,12 +53,12 @@ asserts that `.data` is empty because the raw binary has no separate RAM load
 segment.
 
 Current release artifact (reproducible with `OPENLCR_BUILD_DATE="Dec 21 2026"`):
-raw `artifacts/openlcr.bin` is 58,845 bytes, reset `0x0800E2D5`, SHA-256
-`f6cc1d4b26b95899fab699d701219c1096a5e5ad2c7caf5c4782f4fb85e220d9`;
+raw `artifacts/openlcr.bin` is 57,336 bytes, reset `0x0800DDB1`, SHA-256
+`7c2d69f8fc2bf623b808dcb360b0e2f05c79737097035964069a3e936d178d7e`;
 carrier `artifacts/openlcr-usb.bin` is 59,324 bytes, SHA-256
-`a939a0745b631002e9c4f068d2cd656ec147704672dd78d519e0690106a27078`.
-Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 35
-bytes free before the persistence page; `.bss` is 1,696 bytes. Without a
+`17928c5649eb5acf011cbc45a4545c235c2bb6acb24ae69cc7fdc9c7476962f2`.
+Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 1,544
+bytes free before the persistence page; `.bss` is 1,680 bytes. Without a
 pinned build date the `__DATE__` string changes the hash but not the layout or
 size.
 
@@ -105,11 +105,14 @@ size.
 
 `c/include/config.h` centralizes `OPENLCR_VERSION`, `OPENLCR_BUILD_DATE`
 (defaults to `__DATE__`; About converts it to ISO `yyyy-mm-dd`), `OPENLCR_LANG`
-(one language per image, default English), feature switches (`SERIAL_DIAG`,
-`TEST_BEEP`, `MENU`), measurement compile-time parameters
-(`OPENLCR_ZENER_SAMPLES`, `OPENLCR_MANUAL_AVG_CYCLES`) and factory defaults.
-Every visible label
-uses a `text_id_t` ID and `LCR_TR(id)`.
+(one language per image, default English), the optional `SERIAL_DIAG`
+feature switch, measurement compile-time parameters
+(`OPENLCR_ZENER_SAMPLES`, `OPENLCR_MANUAL_AVG_CYCLES`) and factory defaults
+including `OPENLCR_DEFAULT_BUZZER_ON` for the Tools → Buzzer setting. Every
+visible label uses a `text_id_t` ID and `LCR_TR(id)`. The English build ships a
+compact 75-glyph UI subset (`g_ui_font_index` maps printable ASCII to the
+subset); languages that introduce additional ASCII characters must extend the
+glyph table/index or use `UI_EXTRA_FONT_COUNT` for non-ASCII glyphs.
 
 Each language is a single `c/lang/lang_xx.inc` file containing only designated
 initializer entries for the `kStrings[STR_COUNT]` table declared in
@@ -140,7 +143,7 @@ To add a language:
 
 - **Boot:** settings defaults, board/clock/timers, inputs, ADC, read-only
   calibration load, settings load from the persistence record, splash (FNIRSI
-  logo + centered `OpenLCR v0.16.2`), then open-socket calibration if no valid
+  logo + centered `OpenLCR v0.17.0`), then open-socket calibration if no valid
   record.
 - **Main loop:** TIM6-paced 5 ms ticks, 20 ms debounced button events, battery
   supervision (two consecutive low samples, then the 5 s low-battery
@@ -153,8 +156,8 @@ To add a language:
   high) short MODE cycles waveform -> IR Info -> IR History and never enables
   Zener (entering IR clears any active Zener/PF6). TEST short on IR History
   resets IR info/history memory and the cached last waveform (TEST is not a
-  calibration trigger). Long MODE in idle, during a manual function or in
-  Battery mode opens Tools. Tools and Extras share one menu style: the same
+  calibration trigger). Long MODE in idle or during a manual function opens
+  Tools. Tools and Extras share one menu style: the same
   left-aligned title + divider header, page badge, row start/spacing
   (y=22, step 15), selected-row inversion and bottom `TEST:OK ZENER:Next` hint.
   In both lists TEST short = OK/edit/open, ZENER short = next, long ZENER =
@@ -167,26 +170,25 @@ To add a language:
   straight to IR instead of briefly starting the extra. While a manual
   function is active, short MODE/ZENER never enters Zener mode: DHT and
   Potentiometer toggle their Info page, while Continuity/Live R ignore it
-  (their main screen already shows the same value/threshold/status). In
-  Battery mode short MODE returns home.
+  (their main screen already shows the same value/threshold/status).
 - **Buzzer:** PB8 uses AF5 (`TIM8_CH1`) via `GPIOB_AFRH`, with TIM8 `BDTR`
   MOE bit15 and `CR1` ARPE+CEN enabled. The Buzzer setting gates beeps on every
   debounced button press, each continuous menu-scroll repeat, confirm/result/
   IR-decode events, the continuous continuity tone, and a 20 ms cancellation
-  beep when TEST aborts an automatic, Zener or Extras battery measurement.
-  Starting a test uses the press beep instead of a separate TEST-start tone.
+  beep when TEST aborts an automatic or Zener measurement. Starting a test
+  uses the press beep instead of a separate TEST-start tone.
 - **Auto measurement:** six role permutations, classification paths, R/L and
   timing stages; pre-scan discharge/settle and a capacitor confirmation pass
   guard against residual-charge false classifications. Scans and timing use
   the fast probe discharge, which returns immediately once the sense nodes are
   already low and no longer runs the 500-sample external-voltage/battery
-  window, so normal automatic detection is faster. External battery detection
-  is not part of the automatic scan; calibration still runs the full probe
-  check, and Extras → Battery uses a separate high-impedance weak-pull
-  measurement (no push-pull drive). Pressing TEST during the scan, dispatch
-  acquisitions or Zener sample beeps and aborts safely (fast probe release,
-  wait for release, release PB3, return to idle; cancelling a Zener
-  measurement also turns off PF6/Zener mode).
+  window, so normal automatic detection is faster. Calibration still runs the
+  full 500-sample probe check to reject external voltage while sockets are
+  meant to be open; external battery voltage reading has been removed
+  entirely (no Extras measurement or class-9 result screen). Pressing TEST
+  during the scan, dispatch acquisitions or Zener sample beeps and aborts
+  safely (fast probe release, wait for release, release PB3, return to idle;
+  cancelling a Zener measurement also turns off PF6/Zener mode).
 - **Zener Diode mode:** PF6 on, ADC channel 2 sampled/scaled with saturation;
   `OPENLCR_ZENER_SAMPLES` sets the ADC sample count (stock default 10). The
   dedicated `Zener Diode` screens fully clear and redraw: idle intentionally
@@ -195,25 +197,10 @@ To add a language:
   active), measuring shows `Measuring...`, and result replaces the placeholder
   with the measured voltage under `Vz:` even outside the stock valid band plus
   the reverse-insertion warning when the range flag is clear.
-- **Battery test (Extras):** the fifth Extras entry opens a safe high-Z
-  `Battery` ready screen (`Connect battery`, `TEST: Measure`, `ZENER:Back`)
-  with all probes analog/floating, pull configs cleared and PB3 low;
-  connecting a battery or hot-plugging cannot spark or load it. Only TEST
-  starts `measure_external_battery()`, which uses the MCU's weak internal
-  pull-downs (~tens of uA) for voltage sensing and one weak pull-up on a
-  candidate pin to identify the negative terminal. No push-pull output is
-  ever driven into the battery and the stock 500-sample low-drive sink window
-  is not used, so cells cannot heat or sag. It shows `Measuring...`, then
-  renders the battery diagram/value result directly through the battery
-  renderer (`Bat:` ... mV); with no external source it shows `OPEN`. Battery
-  mode never enters generic component dispatch and cannot display
-  capacitor/diode/other component results; MODE short returns home, MODE long
-  opens Tools and TEST long powers off. It is never invoked by the automatic
-  component scan.
 - **Manual functions / Extras (component mode, PC14 low):** Tools → Extras
-  lists Continuity, Live R, DHT, Potentiometer and Battery. TEST opens the
-  selected function directly (Battery opens the safe ready screen) and exits
-  the menu; there is no On/Off state and no persisted test mode. ZENER short
+  lists Continuity, Live R, DHT and Potentiometer. TEST opens the selected
+  function directly and exits the menu; there is no On/Off state and no
+  persisted test mode. ZENER short
   steps through the choices and long ZENER scrolls continuously like Tools;
   long TEST returns to Tools. While a manual function is active, short ZENER
   never enables Zener mode: DHT and Potentiometer toggle
@@ -262,7 +249,7 @@ To add a language:
 - **IR mode:** PC14 high selects IR; TIM4/EXTI capture and multi-protocol
   decode (NEC, RC6 and others), waveform/Info screens, optional decode beep.
 - **Tools menu:** flat paged overlay with Extras (Continuity, Live R, DHT,
-  Potentiometer, Battery), Continuity threshold, Buzzer, Auto-off, Calibration,
+  Potentiometer), Continuity threshold, Buzzer, Auto-off, Calibration,
   Diagnostics, Restore defaults and About. Manual functions are opened
   directly, not toggled On/Off. Calibration shows `Calibrated` or `Using
   defaults` status plus the recalculate action; Diagnostics shows the battery

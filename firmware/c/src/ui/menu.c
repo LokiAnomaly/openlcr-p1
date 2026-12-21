@@ -1,7 +1,7 @@
 /* Flat Tools overlay: Extras, settings, diagnostics, calibration and about.
  * Extras opens the four transient manual functions (Continuity, Live R, DHT
- * and Potentiometer) directly plus the one-shot Battery measurement; none
- * have On/Off state and none are stored in settings.
+ * and Potentiometer) directly; they have no On/Off state and are never stored
+ * in settings.
  *
  * Layout is a single vertical list with six visible rows per page (8 items ->
  * two pages).  Moving within a page repaints only the two affected rows; a
@@ -243,13 +243,13 @@ static void advance_selection(void)
     }
 }
 
-static const text_id_t kModeChoices[5] = {
-    STR_CONTINUITY, STR_TEST_LIVER, STR_TEST_DHT, STR_POT_TITLE, STR_BATTERY
+static const text_id_t kModeChoices[4] = {
+    STR_CONTINUITY, STR_TEST_LIVER, STR_TEST_DHT, STR_POT_TITLE
 };
 static const uint8_t kModeValues[4] = {
     MANUAL_MODE_CONTINUITY, MANUAL_MODE_LIVE_R, MANUAL_MODE_DHT, MANUAL_MODE_POT
 };
-#define MENU_CHOICE_COUNT ((uint8_t)5)
+#define MENU_CHOICE_COUNT ((uint8_t)4)
 
 static void draw_choice_row(uint8_t slot)
 {
@@ -281,6 +281,15 @@ static void advance_choice(void)
     g_choice_sel = (uint8_t)((g_choice_sel + 1U) % MENU_CHOICE_COUNT);
     draw_choice_row(old_sel);
     draw_choice_row(g_choice_sel);
+}
+
+static void advance_current(void)
+{
+    if (g_screen == SCREEN_LIST) {
+        advance_selection();
+    } else {
+        advance_choice();
+    }
 }
 
 static void draw_calibration_detail(void)
@@ -457,11 +466,7 @@ void menu_tick_5ms(void)
     ++g_nav_repeat_ticks;
     if (g_nav_repeat_ticks >= MENU_REPEAT_TICKS) {
         g_nav_repeat_ticks = 0U;
-        if (g_screen == SCREEN_LIST) {
-            advance_selection();
-        } else {
-            advance_choice();
-        }
+        advance_current();
         if (settings_const()->buzzer_on != 0U) {
             lcr_beep_schedule(15U);
         }
@@ -539,11 +544,7 @@ menu_result_t menu_handle_event(uint8_t event)
         if (event == INPUT_EVENT_MODE_SHORT || event == INPUT_EVENT_MODE_LONG) {
             g_nav_repeat = (event == INPUT_EVENT_MODE_LONG);
             g_nav_repeat_ticks = 0U;
-            if (g_screen == SCREEN_LIST) {
-                advance_selection();
-            } else {
-                advance_choice();
-            }
+            advance_current();
             return MENU_RESULT_CONTINUE;
         }
         if (event == INPUT_EVENT_MODE_REL) {
@@ -560,9 +561,6 @@ menu_result_t menu_handle_event(uint8_t event)
         if (event == INPUT_EVENT_TEST_SHORT) {
             if (input_ir_switch_high()) {
                 return MENU_RESULT_EXIT;
-            }
-            if (g_choice_sel == 4U) {
-                return MENU_RESULT_BATTERY;
             }
             g_open_mode = kModeValues[g_choice_sel];
             return MENU_RESULT_OPEN;

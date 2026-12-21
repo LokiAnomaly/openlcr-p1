@@ -250,14 +250,13 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   stages follow the recovered stock order. Scan, timing and abort paths use
   the fast `discharge_probes()` release (stops immediately when all sense
   nodes are already low; no 500-sample external-voltage window), while
-  calibration uses `discharge_and_check_probes()`. External battery detection
-  is therefore no longer part of normal auto measurement. Extras → Battery
-  uses a separate high-Z ready screen and weak-pull measurement, not the stock
-  500-sample sink window. TEST during an automatic scan, post-scan dispatch
-  acquisition (ESR/Vloss, diode, inductance, FET timing), Zener sampling or
-  Extras Battery aborts cooperatively with a cancellation beep, safe probe
-  release, button-release wait, PB3 release and return to idle; cancelling a
-  Zener measurement also disables Zener/PF6.
+  calibration uses `discharge_and_check_probes()` to reject external voltage
+  on open sockets. External battery voltage reading is removed entirely;
+  there is no Extras battery test and class-9 rendering is not compiled.
+  TEST during an automatic scan, post-scan dispatch acquisition (ESR/Vloss,
+  diode, inductance, FET timing) or Zener sampling aborts cooperatively with a
+  cancellation beep, safe probe release, button-release wait, PB3 release and
+  return to idle; cancelling a Zener measurement also disables Zener/PF6.
 - **Calibration:** open-socket flow (socket pads 1/2/3, MODE skip), PB3
   bracketing, validation of ADC scale (`3000..7000`) and timing bytes (`0` for
   defaults or `1..200`) on save and record load, with defaults fallback on
@@ -266,22 +265,6 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   numeric calibration values. Standard builds persist calibration and settings
   together in one CRC-32 protected record on the final flash page
   `0x0800FE00–0x08010000`.
-- **Battery test (Extras):** the fifth Extras entry opens a safe high-Z
-  `Battery` ready screen with probes analog/floating, pull configs cleared and
-  PB3 low (`Connect battery`; `TEST: Measure`; `ZENER:Back`). Only TEST starts
-  `measure_external_battery()`, which never enables push-pull drive: weak
-  internal pull-downs (~40 kOhm, tens of uA) on both drive pins of all three
-  roles establish a gentle ground reference, the highest sense reading gives
-  source/value, and one weak pull-up on a candidate pin identifies the
-  battery-negative pin (floating pin rises, clamped negative stays low).
-  `probe_configure(0x1000U)` restores all pins to analog and clears PUPDR.
-  This replaces the stock 500-sample low-drive sink window so cells cannot
-  spark, heat or sag. It shows `Measuring...` and renders the battery result
-  directly via the battery renderer (`Bat:` value in mV, source/polarity
-  diagram). No external source shows `OPEN`. It never calls the generic
-  component dispatcher and cannot display capacitor/diode/other component
-  results; short MODE returns home. It is not triggered by the automatic
-  component scan.
 - **Manual functions (transient, opened from Tools → Extras; no persisted
   On/Off state):** Continuity, Live-R and Potentiometer use
   `measure_manual_resistance(r0, r1, r2)` with stock settling/sampling
@@ -319,7 +302,8 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   voltage (including readings outside the stock valid band) with the
   reverse-insertion warning driven by the range flag. Non-Zener idle/unknown/
   measuring screens retain the original stock ZIF/pinout layout under the
-  shared header/divider.
+  shared header/divider. The English font table is subsetted to the 75 glyphs
+  actually used by the UI with an ASCII-to-subset index map (`g_ui_font_index`).
 - **DHT11/DHT22:** six 3-pin permutations with strong-pull-up retry, 20 ms
   start and adaptive pulse thresholds; the screen uses a proportional sensor
   icon with static `%`/`C` units and number-only value refreshes. DHT Info

@@ -1,4 +1,5 @@
-/* Static 6x12 ASCII glyph table and stock bitmap resources. */
+/* Static 6x12 ASCII glyph table (current-UI subset with index map) and stock
+ * bitmap resources. */
 #ifndef OPENLCR_C_UI_ASSETS_H
 #define OPENLCR_C_UI_ASSETS_H
 
@@ -6,7 +7,7 @@
 
 #define UI_FONT_FIRST  32U
 #define UI_FONT_LAST   126U
-#define UI_FONT_GLYPHS 95U
+#define UI_FONT_GLYPHS 75U
 #define UI_FONT_WIDTH  6U
 #define UI_FONT_HEIGHT 12U
 

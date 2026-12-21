@@ -30,7 +30,10 @@ in stock and the persistent record.
 
 | Interval | Length | Use |
 | --- | ---: | --- |
-| `[0x08001800, 0x0800FE00)` | 58,880 B | Application image (current image uses 58,845 B, leaving 35 B). |
+| `[0x08001800, 0x0800FE00)` | 58,880 B | Application image (current image uses 57,336 B, leaving 1,544 B). |
 | `[0x0800FE00, 0x08010000)` | 512 B | OpenLCR persistence page: one 48-byte CRC-32 record at `+0x00`, rest erased (`0xFF`). |
+
+OpenLCR's English font is a 75-glyph subset of printable ASCII (with a
+95-byte index map), saving flash compared with the full 95-glyph table above.
 
 See [N32G032 part and memory options](https://nsing.com.sg/uploads/Microcontrollers/N32G032xx_V2.5.0/2-Datasheet/EN_DS_N32G032_Series_Datasheet_V2.4.1.pdf).

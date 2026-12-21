@@ -98,9 +98,8 @@ void adc_configure_channel(uint8_t channel, uint8_t rank, uint8_t sample_selecto
     }
 }
 
-static bool adc_start_wait_clear_internal(void)
+static bool adc_wait_endc_clear_internal(void)
 {
-    ADC_CTRL2 |= ADC_SWSTART;
     for (uint32_t n = 0; n < 0x20000UL; ++n) {
         if ((ADC_STS & ADC_STS_ENDC) != 0UL) {
             uint32_t status = ADC_STS;
@@ -118,19 +117,13 @@ void adc_start_conversion(void)
 
 void adc_wait_endc_clear(void)
 {
-    for (uint32_t n = 0; n < 0x20000UL; ++n) {
-        if ((ADC_STS & ADC_STS_ENDC) != 0UL) {
-            uint32_t status = ADC_STS;
-            ADC_STS = status & ~ADC_STS_ENDC;
-            return;
-        }
-    }
+    (void)adc_wait_endc_clear_internal();
 }
 
 void adc_start_wait_clear(void)
 {
     adc_start_conversion();
-    adc_wait_endc_clear();
+    (void)adc_wait_endc_clear_internal();
 }
 
 uint32_t adc_read_data_word(void)
@@ -140,10 +133,11 @@ uint32_t adc_read_data_word(void)
 
 uint16_t adc_convert_once(void)
 {
-    if (!adc_start_wait_clear_internal()) {
+    adc_start_conversion();
+    if (!adc_wait_endc_clear_internal()) {
         return 0;
     }
-    return (uint16_t)(ADC_DAT & 0xffffUL);
+    return (uint16_t)(adc_read_data_word() & 0xffffUL);
 }
 
 uint16_t adc_average_scaled(uint8_t channel, uint8_t sample_selector, uint8_t count)

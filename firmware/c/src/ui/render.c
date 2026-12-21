@@ -37,10 +37,15 @@ static void title_centered(uint8_t y, const char *s)
     text(ui_center_x_cells(i18n_text_cells(s)), y, s);
 }
 
+static void header_text(const char *title)
+{
+    title_centered(4U, title);
+    lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
+}
+
 static void screen_header(text_id_t title)
 {
-    title_centered(4U, LCR_TR(title));
-    lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
+    header_text(LCR_TR(title));
 }
 
 static void stock_glyph_color(uint8_t x, uint8_t y, char c,
@@ -537,23 +542,6 @@ static void diagram_dual_resistor(uint8_t label_left, uint8_t label_mid,
                       FG_WHITE, PAD_RIGHT_AMB);
 }
 
-/* Stock 0x080099C4 battery connection diagram (source/polarity role pads). */
-static void diagram_battery(void)
-{
-    line(60, 28, 60, 41);
-    line(61, 28, 61, 41);
-    line(65, 31, 65, 38);
-    line(66, 31, 66, 38);
-    text(40, 21, "+");
-    text(80, 21, "-");
-    line_color(15, 35, 59, 35, DIAGRAM_GRAY);
-    line_color(15, 35, 15, 55, DIAGRAM_GRAY);
-    line_color(66, 35, 111, 35, DIAGRAM_GRAY);
-    line_color(111, 35, 111, 55, DIAGRAM_GRAY);
-    draw_pin_pad(8U, 55U, PAD_LEFT_RED, g_measure.battery_source);
-    draw_pin_pad(104U, 55U, PAD_RIGHT_AMB, g_measure.battery_polarity);
-}
-
 /* Stock 0x0800A220 single-diode connection diagram.  The left pad shows
  * role+8 and the right pad role+9 from the selected candidate slot. */
 static void diagram_diode(uint8_t role_left, uint8_t role_right)
@@ -679,7 +667,7 @@ static char g_ir_history_lines[5][24];
 
 enum {
     RK_NPN = 1, RK_JFET, RK_MOSFET, RK_IGBT, RK_DIODE, RK_DUAL_DIODE,
-    RK_CAP, RK_INDUCTOR, RK_RES, RK_DUAL_RES, RK_THYRISTOR, RK_BATTERY
+    RK_CAP, RK_INDUCTOR, RK_RES, RK_DUAL_RES, RK_THYRISTOR
 };
 
 static uint32_t result_key(uint8_t type, uint32_t bits)
@@ -1270,22 +1258,6 @@ static void render_thyristor(bool bothway)
     draw_value_milli(24U, 87U, uf, "mV", "V", uf);
 }
 
-void render_battery_result(void)
-{
-    uint32_t bits = (uint32_t)(g_measure.battery_source & 3U)
-                  | ((uint32_t)(g_measure.battery_polarity & 3U) << 2);
-    bool full = result_begin(result_key(RK_BATTERY, bits), 87U);
-    if (full) {
-        screen_header(STR_BATTERY);
-        diagram_battery();
-    }
-    text(5U, 87U, LCR_TR(STR_BAT));
-    uint16_t value = (uint16_t)(g_measure.battery_value + 200U);
-    uint8_t digits = digit_count_u32(value);
-    stock_int_right(30U, 87U, value, digits);
-    text((uint8_t)(6U * digits + 30U), 87U, "mV");
-}
-
 /* Zener result screen: always fully redraw so a previous component diagram
  * or measurement text cannot remain behind the voltage result. */
 static void draw_zener_value(void)
@@ -1682,25 +1654,8 @@ void ui_draw_pot_backdrop(uint8_t mapped, uint8_t wiper,
 void ui_draw_manual_info_backdrop(const char *title, const char *hint)
 {
     clear_screen();
-    title_centered(4U, title);
-    lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
+    header_text(title);
     title_centered(114U, hint);
-}
-
-void ui_draw_battery_status(text_id_t status)
-{
-    clear_screen();
-    screen_header(STR_BATTERY);
-    lcr_lcd_draw_bitmap(53, 28, g_ui_battery_bits, 21, 36, DIAGRAM_GREEN,
-                        BG_BLACK, true);
-    title_centered(76U, LCR_TR(status));
-}
-
-void ui_draw_battery_ready(void)
-{
-    ui_draw_battery_status(STR_CONNECT_BATTERY);
-    title_centered(94U, LCR_TR(STR_TEST_MEASURE));
-    title_centered(114U, LCR_TR(STR_ZENER_BACK_HINT));
 }
 
 /* DHT sensor/pinout backdrop.  Drawn once per detection/type/pinout change;
@@ -2122,9 +2077,6 @@ void measure_dispatch_render(void)
             break;
         }
         render_capacitor();
-        break;
-    case CLS_BATTERY:
-        render_battery_result();
         break;
     case CLS_IDENT_1:
     case CLS_IDENT_2:

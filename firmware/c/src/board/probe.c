@@ -26,6 +26,9 @@ static const probe_map_t kProbeMap[] = {
     {1024U, 1U, 10U}, /* drive B role 0: PB10 */
 };
 
+static const uint16_t kAllProbes[] = {2, 8, 64, 16, 32, 128, 4, 256, 1024};
+static const uint16_t kDriveProbes[] = {16, 32, 128, 4, 256, 1024};
+
 /* GPIO register blocks in stock logical order (drive A/B/sense). */
 static volatile uint32_t *gpio_moder(uint8_t port)
 {
@@ -124,31 +127,27 @@ void probe_configure(uint16_t code)
 {
     /* Aggregate selectors used throughout the stock acquisition code. */
     if (code == 0x1000U) {
-        static const uint16_t all[] = {2, 8, 64, 16, 32, 128, 4, 256, 1024};
-        for (uint32_t i = 0; i < sizeof(all) / sizeof(all[0]); ++i) {
-            configure_pin_code(all[i], 3UL);
-            pin_set_pupd(probe_lookup(all[i]), 0UL);
+        for (uint32_t i = 0; i < sizeof(kAllProbes) / sizeof(kAllProbes[0]); ++i) {
+            configure_pin_code(kAllProbes[i], 3UL);
+            pin_set_pupd(probe_lookup(kAllProbes[i]), 0UL);
         }
         return;
     }
     if (code == 0x0800U) {
-        static const uint16_t drive[] = {16, 32, 128, 4, 256, 1024};
-        for (uint32_t i = 0; i < sizeof(drive) / sizeof(drive[0]); ++i) {
-            configure_pin_code(drive[i], 3UL);
+        for (uint32_t i = 0; i < sizeof(kDriveProbes) / sizeof(kDriveProbes[0]); ++i) {
+            configure_pin_code(kDriveProbes[i], 3UL);
         }
         return;
     }
     if (code == 0x0200U) {
-        static const uint16_t sense[] = {2, 8, 64};
-        for (uint32_t i = 0; i < sizeof(sense) / sizeof(sense[0]); ++i) {
-            configure_pin_code(sense[i], 3UL);
+        for (uint32_t i = 0; i < 3U; ++i) {
+            configure_pin_code(kProbeSense[i], 3UL);
         }
         return;
     }
     if (code == 100U) {
-        static const uint16_t drive[] = {16, 32, 128, 4, 256, 1024};
-        for (uint32_t i = 0; i < sizeof(drive) / sizeof(drive[0]); ++i) {
-            configure_pin_code(drive[i], 2UL);
+        for (uint32_t i = 0; i < sizeof(kDriveProbes) / sizeof(kDriveProbes[0]); ++i) {
+            configure_pin_code(kDriveProbes[i], 2UL);
         }
         return;
     }
@@ -184,9 +183,8 @@ void probe_configure_input_float(uint16_t code)
 void probe_drive(uint16_t code, bool high)
 {
     if (code == 0x0200U) {
-        static const uint16_t sense[] = {2, 8, 64};
-        for (uint32_t i = 0; i < sizeof(sense) / sizeof(sense[0]); ++i) {
-            const probe_map_t *p = probe_lookup(sense[i]);
+        for (uint32_t i = 0; i < 3U; ++i) {
+            const probe_map_t *p = probe_lookup(kProbeSense[i]);
             if (p != 0) {
                 pin_drive_level(p, high);
             }
@@ -194,9 +192,8 @@ void probe_drive(uint16_t code, bool high)
         return;
     }
     if (code == 0x0800U) {
-        static const uint16_t drive[] = {16, 32, 128, 4, 256, 1024};
-        for (uint32_t i = 0; i < sizeof(drive) / sizeof(drive[0]); ++i) {
-            const probe_map_t *p = probe_lookup(drive[i]);
+        for (uint32_t i = 0; i < sizeof(kDriveProbes) / sizeof(kDriveProbes[0]); ++i) {
+            const probe_map_t *p = probe_lookup(kDriveProbes[i]);
             if (p != 0) {
                 pin_drive_level(p, high);
             }
@@ -204,9 +201,8 @@ void probe_drive(uint16_t code, bool high)
         return;
     }
     if (code == 0x1000U) {
-        static const uint16_t all[] = {2, 8, 64, 16, 32, 128, 4, 256, 1024};
-        for (uint32_t i = 0; i < sizeof(all) / sizeof(all[0]); ++i) {
-            const probe_map_t *p = probe_lookup(all[i]);
+        for (uint32_t i = 0; i < sizeof(kAllProbes) / sizeof(kAllProbes[0]); ++i) {
+            const probe_map_t *p = probe_lookup(kAllProbes[i]);
             if (p != 0) {
                 pin_drive_level(p, high);
             }
@@ -217,6 +213,21 @@ void probe_drive(uint16_t code, bool high)
     if (p != 0) {
         pin_drive_level(p, high);
     }
+}
+
+uint16_t probe_pin_sample(uint16_t offset, uint8_t selector)
+{
+    return sample_probe_adc(PROBE_PIN(offset), selector);
+}
+
+void probe_pin_drive(uint16_t offset, bool high)
+{
+    probe_drive(PROBE_PIN(offset), high);
+}
+
+void probe_pin_configure(uint16_t offset)
+{
+    probe_configure(PROBE_PIN(offset));
 }
 
 void drive_probe_and_settle(uint16_t code, uint32_t delay_ms)
@@ -278,16 +289,12 @@ uint16_t sample_probe_adc(uint16_t code, uint8_t delay_selector)
     return (uint16_t)((product >> 12) & 0xffffUL);
 }
 
-/* Discharge the probes; when detect_battery is true also run the stock
- * 500-sample external-voltage check (calibration only).  Explicit Extras
- * Battery uses the separate weak-pull measurement below. */
-static void discharge_core(bool cancelable, bool detect_battery)
+/* Discharge the probes; when check_external is true also run the stock
+ * 500-sample external-voltage window for calibration.  Returns true when an
+ * external source prevents discharge; always leaves probes analog/high-Z. */
+static bool discharge_core(bool cancelable, bool check_external)
 {
-    uint16_t limit = detect_battery ? 500U : 64U;
-    if (detect_battery && g_measure.class_id == (uint8_t)CLS_BATTERY) {
-        return;
-    }
-
+    uint16_t limit = check_external ? 500U : 64U;
     uint16_t attempts = 0;
     for (;;) {
         if (cancelable && measure_cancel_poll()) {
@@ -344,14 +351,11 @@ static void discharge_core(bool cancelable, bool detect_battery)
 
         if (count == 0U) {
             probe_configure(0x1000U);
-            return;
+            return false;
         }
         if (count >= limit) {
-            if (detect_battery) {
-                break;
-            }
             probe_configure(0x1000U);
-            return;
+            return check_external;
         }
 
         /* Stock waits count milliseconds before retrying the discharge. */
@@ -364,116 +368,20 @@ static void discharge_core(bool cancelable, bool detect_battery)
         ++attempts;
         if (attempts >= 10U) {
             probe_configure(0x1000U);
-            return;
+            return false;
         }
     }
-
-    if (cancelable && measure_cancelled()) {
-        goto cancelled;
-    }
-
-    /* External voltage/battery detection path. */
-    uint16_t v1 = sample_probe_adc(2U, 20U);
-    uint16_t v2 = sample_probe_adc(8U, 0U);
-    uint16_t v3 = sample_probe_adc(64U, 0U);
-
-    uint8_t source = 0U;
-    uint16_t best = v1;
-    if (v2 > best) {
-        best = v2;
-        source = 1U;
-    }
-    if (v3 > best) {
-        best = v3;
-        source = 2U;
-    }
-    g_measure.battery_source = source;
-    g_measure.battery_value = best;
-
-    probe_drive(0x0800U, true);
-    uint16_t v1b = sample_probe_adc(2U, 20U);
-    uint16_t v2b = sample_probe_adc(8U, 0U);
-    uint16_t v3b = sample_probe_adc(64U, 0U);
-    probe_configure(0x1000U);
-
-    switch (source) {
-    case 0U:
-        g_measure.battery_polarity = (v2b > v3b) ? 1U : 2U;
-        break;
-    case 1U:
-        g_measure.battery_polarity = (v1b > v3b) ? 0U : 2U;
-        break;
-    case 2U:
-        g_measure.battery_polarity = (v1b > v2b) ? 0U : 1U;
-        break;
-    default:
-        break;
-    }
-    g_measure.class_id = (uint8_t)CLS_BATTERY;
-    return;
 cancelled:
     probe_configure(0x1000U);
+    return false;
 }
 
 void discharge_probes(bool cancelable)
 {
-    discharge_core(cancelable, false);
+    (void)discharge_core(cancelable, false);
 }
 
-void discharge_and_check_probes(bool cancelable)
+bool discharge_and_check_probes(bool cancelable)
 {
-    discharge_core(cancelable, true);
-}
-
-static void configure_role_pulls(uint8_t role, uint32_t pupd)
-{
-    configure_input_pull(kProbeDriveA[role], pupd);
-    configure_input_pull(kProbeDriveB[role], pupd);
-}
-
-bool measure_external_battery(bool cancelable)
-{
-    /* No push-pull drive is ever enabled here: internal ~40k pull-downs
-     * provide a gentle ground reference (tens of uA), so connecting or
-     * measuring a battery cannot spark, heat it or pull its voltage down. */
-    probe_configure(0x1000U);
-    for (uint8_t role = 0U; role < 3U; ++role) {
-        configure_role_pulls(role, 2UL); /* pull-down */
-    }
-    if ((cancelable && measure_cancel_poll())) {
-        probe_configure(0x1000U);
-        return false;
-    }
-    uint16_t v1 = sample_probe_adc(2U, 20U);
-    uint16_t v2 = sample_probe_adc(8U, 0U);
-    uint16_t v3 = sample_probe_adc(64U, 0U);
-    uint8_t source = 0U;
-    uint16_t best = v1;
-    if (v2 > best) {
-        best = v2;
-        source = 1U;
-    }
-    if (v3 > best) {
-        best = v3;
-        source = 2U;
-    }
-    if (best < 100U) {
-        probe_configure(0x1000U);
-        return false;
-    }
-    g_measure.battery_source = source;
-    g_measure.battery_value = best;
-
-    /* Identify the negative terminal: weakly pull up one of the other two
-     * pins.  A floating pin rises high; the battery-negative pin stays low. */
-    uint8_t test_role = (source == 0U) ? 1U : 0U;
-    uint8_t other_role = (source == 2U) ? 1U : 2U;
-    configure_role_pulls(test_role, 1UL);
-    if (sample_probe_adc(kProbeSense[test_role], 20U) > 500U) {
-        test_role = other_role;
-    }
-    g_measure.battery_polarity = test_role;
-    g_measure.class_id = (uint8_t)CLS_BATTERY;
-    probe_configure(0x1000U);
-    return true;
+    return discharge_core(cancelable, true);
 }

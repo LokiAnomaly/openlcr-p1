@@ -15,7 +15,6 @@ typedef enum {
     CLS_SCR = 6,
     CLS_TRIAC = 7,
     CLS_CAP = 8,
-    CLS_BATTERY = 9,
     CLS_IDENT_2 = 10,
     CLS_FALLBACK = 11,
     CLS_ZENER = 15,
@@ -25,9 +24,6 @@ typedef enum {
 typedef struct {
     /* 0x20000010.. */
     uint8_t acq_state;       /* 0x20000010 */
-    uint8_t battery_source;  /* 0x20000011 */
-    uint8_t battery_polarity;/* 0x20000012 */
-    uint16_t battery_value;  /* 0x20000014 */
 
     /* 0x200006D8 Zener mode state (kept separate from result structs) */
     uint8_t zener_flags;     /* bit0 enabled, bit1 range flag */

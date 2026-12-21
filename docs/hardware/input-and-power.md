@@ -189,10 +189,9 @@ v10 fixes this in clean C:
 - **Relay/boot click:** a bootloader click before the application may still
   occur; the firmware releases PB3 as early as possible.
 - **Cancellation:** TEST during an automatic scan, post-scan dispatch
-  acquisition, Zener sample or Extras Battery test stops the measurement,
-  plays a short cancellation beep (when the Buzzer setting is on) and returns
-  safely to idle using the fast probe release (cancelling Zener also turns off
-  PF6). Every debounced button press beeps when the Buzzer setting is on, as
+  acquisition or Zener sample stops the measurement, plays a short
+  cancellation beep (when the Buzzer setting is on) and returns safely to idle
+  using the fast probe release (cancelling Zener also turns off PF6). Every debounced button press beeps when the Buzzer setting is on, as
   does each continuous menu-scroll repeat. In manual modes TEST toggles
   Hold/Resume; short ZENER never activates Zener mode (DHT and Potentiometer
   use it to toggle their Info page; Continuity/Live R ignore it), and leaving
@@ -208,16 +207,6 @@ v10 fixes this in clean C:
   continuously in both lists (short advances one, long TEST backs to Tools).
   Opening an Extras entry while the PC14 switch is in IR position exits
   straight back to IR instead of briefly starting the extra first.
-- **Extras battery test:** Tools → Extras → Battery first opens a high-Z
-  ready screen (`Connect battery`, `TEST: Measure`, `ZENER:Back`) with all
-  probes analog/floating, pull configs cleared and PB3 low, so connecting or
-  hot-plugging a battery cannot spark or load it. Pressing TEST then uses only
-  weak internal pull-downs (~40 kOhm, tens of uA) for voltage sensing and one
-  weak pull-up to identify the negative terminal; no push-pull drive or stock
-  500-sample sink window is used, so cells do not heat or sag. Missing source
-  shows `OPEN`; results render directly through the battery renderer. Short
-  MODE returns home, long MODE opens Tools. Normal automatic scans use the
-  fast probe discharge and no longer perform battery detection.
 - **Zener Diode UI:** short MODE toggles Zener mode; the dedicated
   `Zener Diode`/`Vz:` screens fully clear and redraw, idle intentionally
   shows the `Vz: --` placeholder + `TEST: Measure` until TEST so active

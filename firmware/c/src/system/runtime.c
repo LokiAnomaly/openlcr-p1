@@ -34,34 +34,6 @@ void *__aeabi_memcpy4(void *dest, const void *src, uint32_t count)
     return __aeabi_memcpy(dest, src, count);
 }
 
-void *__aeabi_memclr(void *dest, uint32_t count)
-{
-    uint8_t *d = (uint8_t *)dest;
-    while (count-- != 0U) {
-        *d++ = 0U;
-    }
-    return dest;
-}
-
-void *__aeabi_memclr8(void *dest, uint32_t count)
-{
-    return __aeabi_memclr(dest, count);
-}
-
-void *__aeabi_memset(void *dest, uint32_t count, int value)
-{
-    uint8_t *d = (uint8_t *)dest;
-    while (count-- != 0U) {
-        *d++ = (uint8_t)value;
-    }
-    return dest;
-}
-
-void *__aeabi_memset8(void *dest, uint32_t count, int value)
-{
-    return __aeabi_memset(dest, count, value);
-}
-
 uint64_t __aeabi_lmul(uint64_t a, uint64_t b)
 {
     return lmul64(a, b);

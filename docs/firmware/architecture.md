@@ -48,15 +48,12 @@ recursively sorted by basename to keep link order deterministic. See
    countdown), configurable auto-off (30s / 60s / 120s / 300s / Off, applied
    in every mode and reset while TEST or MODE is held) and a state machine
    for idle, measurement, Zener measurement and dispatch.
-4. Manual modes, the Extras battery ready/measurement flow and the
-   Tools/Extras menu are serviced cooperatively so TEST and MODE remain
-   responsive; scan, dispatch acquisitions, Zener sampling and the battery
-   test poll TEST cancellation (measurement aborts play a cancellation beep).
+4. Manual modes and the Tools/Extras menu are serviced cooperatively so TEST
+   and MODE remain responsive; scan, dispatch acquisitions and Zener sampling
+   poll TEST cancellation (measurement aborts play a cancellation beep).
    Automatic scans use the fast probe discharge; calibration keeps the full
-   500-sample external-voltage probe check, while Extras → Battery uses a
-   safe high-Z connect-first screen followed by weak internal pull-down/
-   pull-up sensing (no push-pull drive and never the 500-sample sink
-   window).
+   500-sample external-voltage probe check to reject voltage on open sockets.
+   External battery voltage reading is not implemented.
 
 ## Persistence
 
@@ -87,16 +84,14 @@ each reflash and calibration runs once on first boot.
 - Long MODE in idle or during a manual function opens Tools. Tools and Extras
   lists share one UI: TEST short = OK/edit/open, ZENER short = next, long
   ZENER = continuous next while held; long TEST backs to the Tools list from
-  details/Extras and exits to home only from the list. Extras opens the four transient manual functions (Continuity, Live R,
-  DHT, Potentiometer) plus Battery mode. Short MODE/ZENER toggles the Info
-  page only for DHT and Potentiometer; Continuity/Live R ignore it. Battery
-  enters on a high-Z ready screen, measures only on TEST with weak pulls,
-  renders only battery results, returns home on short MODE and opens Tools on
-  long MODE. Short MODE/ZENER never enters Zener mode while a manual or
-  Battery mode is active. Tools and Extras share the same left-aligned header,
-  row spacing, page badge, hint and hold-ZENER scrolling; selecting an Extras
-  entry while PC14 is high exits straight to IR rather than flashing the
-  extra. Leaving Tools returns to normal Auto measurement without any
+  details/Extras and exits to home only from the list. Extras opens the four
+  transient manual functions (Continuity, Live R, DHT, Potentiometer). Short
+  MODE/ZENER toggles the Info page only for DHT and Potentiometer;
+  Continuity/Live R ignore it. Short MODE/ZENER never enters Zener mode while
+  a manual function is active. Tools and Extras share the same left-aligned
+  header, row spacing, page badge, hint and hold-ZENER scrolling; selecting
+  an Extras entry while PC14 is high exits straight to IR rather than flashing
+  the extra. Leaving Tools returns to normal Auto measurement without any
   persisted On/Off state.
 - Result screens use the shared title + divider header. Result titles use
   component nouns (`Capacitor`, `Resistor`, `Dual Resistors`, `N-channel
@@ -106,10 +101,11 @@ each reflash and calibration runs once on first boot.
 
 `firmware/c/include/config.h` centralizes `OPENLCR_VERSION`,
 `OPENLCR_BUILD_DATE`, `OPENLCR_LANG` (one language per image), feature
-switches (`SERIAL_DIAG`, `TEST_BEEP`, `MENU`), measurement compile-time
-parameters (`OPENLCR_ZENER_SAMPLES`, `OPENLCR_MANUAL_AVG_CYCLES`) and defaults.
-Translations live in data-only files under `firmware/c/lang/`; visible strings
-use `text_id_t` IDs and `LCR_TR(id)`.
+switch (`SERIAL_DIAG`), measurement compile-time parameters
+(`OPENLCR_ZENER_SAMPLES`, `OPENLCR_MANUAL_AVG_CYCLES`) and factory defaults
+including `OPENLCR_DEFAULT_BUZZER_ON`. Translations live in data-only files
+under `firmware/c/lang/`; visible strings use `text_id_t` IDs and `LCR_TR(id)`.
+The English build uses a compact 75-glyph font subset with an ASCII index map.
 
 See [firmware/README.md](../../firmware/README.md) for build commands, runtime
 details and safety boundaries, and [roadmap.md](../project/roadmap.md) for deferred work.

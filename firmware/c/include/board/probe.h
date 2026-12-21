@@ -50,17 +50,17 @@ void probe_configure_input_float(uint16_t code);
 void probe_drive(uint16_t code, bool high);
 void drive_probe_and_settle(uint16_t code, uint32_t delay_ms);
 uint16_t sample_probe_adc(uint16_t code, uint8_t delay_selector);
+/* Helpers addressing a role selector through its stock u16 byte offset. */
+uint16_t probe_pin_sample(uint16_t offset, uint8_t selector);
+void probe_pin_drive(uint16_t offset, bool high);
+void probe_pin_configure(uint16_t offset);
 /* Release/discharge probes to a safe analog state.  The fast variant stops
- * once the sense nodes are already low (used by scan/timing/abort).  The full
- * variant also runs the stock 500-sample external-voltage detection window
- * (used by calibration).  When cancelable is true, TEST aborts and leaves
+ * once the sense nodes are already low (used by scan/timing/abort).  The
+ * checking variant also runs the stock 500-sample external-voltage window
+ * used by calibration and returns true when probes cannot be discharged
+ * (external source present).  With cancelable=true, TEST aborts and leaves
  * probes analog. */
 void discharge_probes(bool cancelable);
-void discharge_and_check_probes(bool cancelable);
-/* Explicit Extras -> Battery measurement.  Uses only weak internal pull-down/
- * pull-up references after TEST (no push-pull drive, no 500-sample sink
- * window), fills battery_source/value/polarity and returns true when an
- * external source is detected.  Always leaves probes analog/high-Z. */
-bool measure_external_battery(bool cancelable);
+bool discharge_and_check_probes(bool cancelable);
 
 #endif /* OPENLCR_C_PROBE_H */

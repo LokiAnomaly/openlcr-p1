@@ -2,28 +2,32 @@
 
 > **Current direction (2026-12-21):** standalone functionality first;
 > UART/companion features are deferred for a future Linux Python/GUI
-> companion. **OpenLCR v0.16.2** is built and tested as a single standard
-> profile. The current build includes fast automatic-scan probe discharge
-> with a safe fifth Extras `Battery` entry (high-Z connect-first ready screen,
-> weak internal pull-down/pull-up measurement with no push-pull drive or
-> 500-sample sink window, dedicated battery rendering, no generic component
-> dispatch), the original stock ZIF/pinout layout restored on non-Zener
-> identification screens under the shared header, `Zener Diode`/`Vz:` UI with
-> intentional idle `Vz: --` + `TEST: Measure` placeholder and measured result
-> voltage, DHT/Potentiometer Info pages (redundant Continuity/Live-R pages
-> removed), common Tools/Extras UI (left title, divider, page badge, same row
-> spacing, shared `TEST:OK ZENER:Next` hint, hold-ZENER continuous scrolling,
-> and direct IR return when selecting an extra with PC14 high), aligned Pot
-> Info/main `OPEN` prompt without identical redraws, IR History TEST reset,
-> auto-off hold protection, cancellation beep, two-sample low-battery
-> filtering, calibration timing validation on load, consolidated Extras
-> entries (Continuity/Live R/DHT/Potentiometer/Battery), shared
-> result/manual/menu headers, press/menu-repeat beeps, hierarchical long-TEST
-> back, manual-mode Zener suppression, Pot Info analyzer (wiper/legs/position/
-> span/faults/WEAR/OPEN with partial-glyph value refresh preserving unchanged
-> OHM/`%` glyphs and shifted `Mis:`/`Err:` fields), DHT Info diagnostics and
-> strong-pull-up retry, and Capacitor/Resistor titles; UI, probe, calibration,
-> ADC and board modules use `-Oz`. Curve tracer/capacitor
+> companion. **OpenLCR v0.17.0** is built and tested as a single standard
+> profile. The current build includes fast automatic-scan probe discharge,
+> calibration-only external-voltage rejection, and **no external battery
+> voltage reading** (removed entirely after safety/benefit audit; internal
+> low-battery ADC supervision remains), the original stock ZIF/pinout layout
+> restored on non-Zener identification screens under the shared header,
+> `Zener Diode`/`Vz:` UI with intentional idle `Vz: --` + `TEST: Measure`
+> placeholder and measured result voltage, DHT/Potentiometer Info pages
+> (redundant Continuity/Live-R pages removed), common Tools/Extras UI (left
+> title, divider, page badge, same row spacing, shared `TEST:OK ZENER:Next`
+> hint, hold-ZENER continuous scrolling, and direct IR return when selecting
+> an extra with PC14 high), aligned Pot Info/main `OPEN` prompt without
+> identical redraws, IR History TEST reset, auto-off hold protection,
+> cancellation beep, two-sample low-battery filtering, calibration timing
+> validation on load, consolidated Extras entries (Continuity/Live R/DHT/
+> Potentiometer), shared result/manual/menu headers, press/menu-repeat beeps,
+> hierarchical long-TEST back, manual-mode Zener suppression, Pot Info
+> analyzer (wiper/legs/position/span/faults/WEAR/OPEN with partial-glyph value
+> refresh preserving unchanged OHM/`%` glyphs and shifted `Mis:`/`Err:` fields),
+> DHT Info diagnostics and strong-pull-up retry, and Capacitor/Resistor
+> titles. Removed unused `STR_OPEN_HINT`, subset the English font to 75 glyphs
+> with an index map, removed `OPENLCR_FEATURE_TEST_BEEP` and
+> `OPENLCR_FEATURE_MENU` compile switches (runtime Tools → Buzzer setting plus
+> `OPENLCR_DEFAULT_BUZZER_ON` config default), and cleaned duplicate
+> ADC/probe/measure/render/menu/runtime helpers. UI, probe, calibration, ADC
+> and board modules use `-Oz`. Curve tracer/capacitor
 > discharge graphs, pot linear/log taper recognition (needs a mechanical angle
 > reference) and forced component-class Test modes are deferred as
 > measurement-path/hardware work. DHT11/DHT22 support remains in Extras with
@@ -51,7 +55,7 @@ boot/calibration constraints.
 | High · Power-off timeout | Promising. Stock `TIM6` (~5 ms tick) compares `u32[0x200006F0]` against `0x2EE0` (12,000 ticks ≈ 60 s) at `0x0800613A`; the early bring-up image verified `PA8` latch & `PB9` backlight off. | Persistent setting UI & low-battery coordination. | 120–500 / 8–32 | Confirm timeout, long/short presses, low battery and discharge before off. | Bench sessions and battery life. |
 | High · Result formatting | Promising. Patch reviewed format/digit handlers after offline field mapping. | Display font and stock scales. | 80–450 / 0–32 | Golden values at all unit thresholds and clipping limits. | Fewer ambiguous readings. |
 | High · English localization | Feasible offline for bounded strings. Preserve allocation, glyphs and full reference map. | 128×128 layout and original font. | 0–250 / 0–16 | Visual check every affected screen and rollback. | Clearer labels. |
-| High · Battery indication | Promising. Filter ADC8 readings for indication using verified discharge thresholds. | True divider/reference and battery load profile. | 100–400 / 8–24 | Compare with independent meter under charge/load. | Earlier indication of low charge. |
+| High · Battery indication | Internal ADC8 low-battery supervision is implemented with two-sample filtering. External battery voltage reading was removed as unsafe/low-value. | True divider/reference for internal pack only. | 0 (done) / 0 | Hardware-verify internal divider thresholds only. | Low-battery warning. |
 | Medium · Measurement averaging | Promising for repeats of a stable class. Average fixed-point values post-acquisition. | Repeat mode/timing, correct units and overflow bounds. | 120–350 / 16–64 | Compare noise and bias, reset on class/range changes. | More stable numbers. |
 | Medium · Min/max/avg | Promising. Maintain bounded per-session aggregates. | Reliable sample completion and units. | 140–400 / 16–64 | Saturation, count wrap and session reset tests. | Quick component stability view. |
 | Medium · Tolerance evaluation | Promising. Compare nominal value and integer limits in common units. | User entry or host-supplied reference, input/UI semantics. | 180–700 / 16–64 | Validate boundary rounding and unit mismatches. | Fast component sorting. |

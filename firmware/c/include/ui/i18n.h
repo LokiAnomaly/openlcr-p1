@@ -56,8 +56,6 @@ typedef enum {
     STR_CAPACITANCE,         /* Capacitance */
     STR_RESISTANCE,          /* Resistance */
     STR_INDUCTOR,            /* Inductor */
-    STR_BATTERY,             /* Battery */
-    STR_CONNECT_BATTERY,     /* Connect battery */
     STR_TEST_MEASURE,        /* TEST: Measure */
 
     STR_HFE,                 /* hFE: */
@@ -157,7 +155,6 @@ typedef enum {
     STR_DHT_RECHECK_HINT,    /* TEST: Recheck */
     STR_POT_TITLE,           /* Potentiometer */
     STR_POT_INFO,            /* Pot Info */
-    STR_OPEN_HINT,           /* TEST:Open ZENER:Next */
     STR_POT_TRACK_LABEL,     /* Track: */
     STR_POT_SPAN_LABEL,      /* Span: */
     STR_POT_WEAR,            /* WEAR */
