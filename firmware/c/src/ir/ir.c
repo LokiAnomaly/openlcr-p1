@@ -3,10 +3,30 @@
  * Captures up to IR_MAX_INTERVALS edge intervals (1 us TIM4 ticks); TIM4
  * timeout (15 ms without an edge) ends a frame.  ir_poll() decodes NEC,
  * NEC repeat, Samsung, Sony SIRC, RC5 and RC6 through ir_decode.c and keeps
- * a short newest-first history of decoded non-repeat frames.
+ * a short newest-first history of decoded non-repeat frames.  An identical
+ * non-repeat frame repeating within a short window is treated as one button
+ * press (duplicate suppression), so it is not counted, beeped or pushed into
+ * history twice.
  */
 #include "ir.h"
+#include "board.h"
 #include "ir_decode.h"
+
+/* Remotes often transmit the same full frame twice per press; NEC start-to-
+ * start repeat period is about 108 ms, so use 30 * 5 ms = 150 ms.  Updating
+ * the saved timestamp on duplicates also suppresses held-key full frames. */
+#define IR_DUPLICATE_WINDOW_TICKS 30U
+
+typedef struct {
+    uint8_t valid;
+    uint8_t protocol;
+    uint8_t bits;
+    uint8_t toggle;
+    uint8_t data[4];
+    uint16_t address;
+    uint16_t command;
+    uint32_t tick;
+} ir_last_frame_t;
 
 typedef struct {
     volatile uint8_t flags; /* bit0: capture active */
@@ -17,6 +37,35 @@ typedef struct {
 static ir_capture_t g_ir;
 static ir_info_t g_info;
 static ir_history_t g_history;
+static ir_last_frame_t g_last_frame;
+
+static bool same_frame(const ir_decoded_t *decoded)
+{
+    return g_last_frame.valid != 0U
+        && decoded->protocol == g_last_frame.protocol
+        && decoded->bits == g_last_frame.bits
+        && decoded->toggle == g_last_frame.toggle
+        && decoded->address == g_last_frame.address
+        && decoded->command == g_last_frame.command
+        && decoded->data[0] == g_last_frame.data[0]
+        && decoded->data[1] == g_last_frame.data[1]
+        && decoded->data[2] == g_last_frame.data[2]
+        && decoded->data[3] == g_last_frame.data[3];
+}
+
+static void remember_frame(const ir_decoded_t *decoded, uint32_t tick)
+{
+    g_last_frame.valid = 1U;
+    g_last_frame.protocol = decoded->protocol;
+    g_last_frame.bits = decoded->bits;
+    g_last_frame.toggle = decoded->toggle;
+    g_last_frame.address = decoded->address;
+    g_last_frame.command = decoded->command;
+    for (uint32_t i = 0U; i < 4U; ++i) {
+        g_last_frame.data[i] = decoded->data[i];
+    }
+    g_last_frame.tick = tick;
+}
 
 void ir_init_hw(void)
 {
@@ -59,23 +108,18 @@ void ir_init_hw(void)
 void ir_reset_info(void)
 {
     g_info.have = 0U;
-    g_info.valid = 0U;
     g_info.protocol = 0U;
     g_info.bits = 0U;
-    g_info.pulses = 0U;
-    g_info.repeat = 0U;
     g_info.lead_mark = 0U;
     g_info.lead_space = 0U;
     g_info.bit_mark = 0U;
     g_info.bit_space = 0U;
-    g_info.address = 0U;
-    g_info.command = 0U;
     g_info.frames = 0UL;
     g_info.errors = 0UL;
+    g_last_frame.valid = 0U;
     g_history.count = 0U;
     for (uint32_t i = 0U; i < IR_HISTORY_DEPTH; ++i) {
         g_history.entries[i].protocol = 0U;
-        g_history.entries[i].bits = 0U;
         g_history.entries[i].address = 0U;
         g_history.entries[i].command = 0U;
     }
@@ -99,6 +143,7 @@ void ir_disable(void)
 {
     g_ir.flags = 0;
     g_ir.count = 0;
+    g_last_frame.valid = 0U;
 
     TIM4_CR1 &= ~1UL;
     uint32_t sr = TIM4_SR;
@@ -138,36 +183,38 @@ ir_poll_result_t ir_poll(ir_decoded_t *out)
     if (g_ir.count >= 4U) {
         uint16_t intervals[IR_MAX_INTERVALS];
         uint8_t count = g_ir.count;
-        if (count > IR_MAX_INTERVALS) {
-            count = (uint8_t)IR_MAX_INTERVALS;
-        }
         for (uint32_t i = 0U; i < (uint32_t)count; ++i) {
             intervals[i] = g_ir.intervals[i];
         }
         ir_decoded_t decoded;
         bool ok = ir_decode_frame(intervals, count, &decoded);
+        bool duplicate = false;
         if (ok) {
+            if (decoded.repeat == 0U) {
+                uint32_t now = board_tick_5ms();
+                duplicate = same_frame(&decoded)
+                    && (uint32_t)(now - g_last_frame.tick)
+                       <= IR_DUPLICATE_WINDOW_TICKS;
+                remember_frame(&decoded, now);
+            }
+            if (duplicate) {
+                return IR_POLL_DUPLICATE;
+            }
             /* Keep the last valid protocol/timings/fields; a later rejected
-             * capture only updates the error counter and valid flag. */
+             * capture only updates the error counter and have state. */
             g_info.have = 1U;
-            g_info.valid = 1U;
             g_info.protocol = decoded.protocol;
             g_info.bits = decoded.bits;
-            g_info.repeat = decoded.repeat;
-            g_info.pulses = count;
             g_info.lead_mark = decoded.lead_mark;
             g_info.lead_space = decoded.lead_space;
             g_info.bit_mark = decoded.bit_mark;
             g_info.bit_space = decoded.bit_space;
-            g_info.address = decoded.address;
-            g_info.command = decoded.command;
             g_info.frames++;
             if (decoded.repeat == 0U) {
                 for (uint8_t i = (uint8_t)(IR_HISTORY_DEPTH - 1U); i > 0U; --i) {
                     g_history.entries[i] = g_history.entries[i - 1U];
                 }
                 g_history.entries[0].protocol = decoded.protocol;
-                g_history.entries[0].bits = decoded.bits;
                 g_history.entries[0].address = decoded.address;
                 g_history.entries[0].command = decoded.command;
                 if (g_history.count < IR_HISTORY_DEPTH) {
@@ -178,7 +225,6 @@ ir_poll_result_t ir_poll(ir_decoded_t *out)
                 *out = decoded;
             }
         } else {
-            g_info.valid = 0U;
             g_info.errors++;
         }
         result = ok ? IR_POLL_OK : IR_POLL_BAD;

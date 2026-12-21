@@ -128,12 +128,8 @@ static bool decode_nec_full(const uint16_t *intervals, uint8_t count, ir_decoded
     if (count < NEC_INTERVAL_COUNT) {
         return false;
     }
-    uint16_t iv[NEC_INTERVAL_COUNT];
-    for (uint32_t i = 0U; i < NEC_INTERVAL_COUNT; ++i) {
-        iv[i] = intervals[i];
-    }
     uint8_t bytes[4];
-    if (!nec_decode_frame(iv, bytes)) {
+    if (!nec_decode_frame(intervals, bytes)) {
         return false;
     }
     out->protocol = (uint8_t)IR_PROTO_NEC;
@@ -143,10 +139,10 @@ static bool decode_nec_full(const uint16_t *intervals, uint8_t count, ir_decoded
     }
     out->address = (uint16_t)(((uint16_t)bytes[0] << 8) | bytes[1]);
     out->command = (uint16_t)(((uint16_t)bytes[2] << 8) | bytes[3]);
-    out->lead_mark = iv[1];
-    out->lead_space = iv[2];
-    out->bit_mark = iv[3];
-    out->bit_space = iv[4];
+    out->lead_mark = intervals[1];
+    out->lead_space = intervals[2];
+    out->bit_mark = intervals[3];
+    out->bit_space = intervals[4];
     return true;
 }
 

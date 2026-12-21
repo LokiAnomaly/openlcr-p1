@@ -221,7 +221,7 @@ static void ir_handle_poll(void)
             draw_ir_current_page(false);
         }
         ir_arm();
-    } else if (poll == IR_POLL_REARM) {
+    } else if (poll == IR_POLL_DUPLICATE || poll == IR_POLL_REARM) {
         ir_arm();
     }
 }
