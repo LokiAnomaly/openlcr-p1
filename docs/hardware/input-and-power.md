@@ -269,8 +269,9 @@ v10 fixes this in clean C:
   therefore ignored with no output.
 - **Current firmware:** `OPENLCR_FEATURE_PC_LINK` is default-on for explicit PC
   Mode; `OPENLCR_FEATURE_SERIAL_DIAG` remains off, so standalone serial is
-  silent and boot does not touch PA9/PA10. The current 57,378-byte v1.0.0
-  image was flashed and passed the full v1 protocol (216 checks) including
-  SESSION_END using
-  [`tools/pc_mode_hw_test.py`](../../tools/pc_mode_hw_test.py); long-TEST exit
-  was also verified on hardware in the v0.17.0 series.
+  silent and boot does not touch PA9/PA10. The 57,378-byte v1.0.0 image passed
+  the full v1 protocol (216 checks) including SESSION_END using
+  [`tools/pc_mode_hw_test.py`](../../tools/pc_mode_hw_test.py); the v1.1.0
+  timing candidate added hardware checks with a 100 kOhm resistor (Live R
+  100.6–100.7 kOhm at ~6.8 Hz). Long-TEST exit was verified in the v0.17.0
+  series.

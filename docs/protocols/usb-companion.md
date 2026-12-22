@@ -1,8 +1,10 @@
 # PC-link companion protocol
 
 > **Status 2026-12-22:** PC-link v1 is implemented, host-tested and
-> hardware-verified. The v1.0.0 image (57,378 bytes) was flashed and passed
-> the tracked 216-check hardware regression.
+> hardware-verified. The v1.0.0 image (57,378 bytes) passed the tracked
+> 216-check hardware regression; v1.1.0 keeps the wire contract unchanged and
+> was hardware-verified for its manual timing update (Live R with 100 kOhm:
+> 100.6–100.7 kOhm, ~6.8 Hz).
 > USART1 PA9 TX and PA10 RX work at 115200 8N1 through the CH341 USB bridge,
 > including sustained full-duplex traffic. This document defines the compact
 > binary protocol for the explicit **PC Mode**, implemented behind
@@ -29,7 +31,8 @@ a generic bridge, port selection must be explicit and the device must
 identify itself through the protocol.
 
 Full PC Mode protocol hardware verification (2026-12-22): the 57,378-byte
-v1.0.0 image was flashed and passed the 216-check regression. `PING`, `HELLO`,
+v1.0.0 image passed the 216-check regression; the v1.1.0 candidate repeated
+the manual-mode hardware check with a 100 kOhm resistor. `PING`, `HELLO`,
 `STATUS_GET`, `DIAG_GET`, `CAL_GET`, settings write/restore, raw
 `READ_CHUNK` snapshots, open-socket component/Zener acquisitions and latched
 result packets, manual/DHT/Pot getters and hold, IR get/history/reset,
@@ -215,11 +218,11 @@ offset  type        field
 0       u8          status = 0x00
 1..4    u8[4]       magic = "OLCR" (4F 4C 43 52)
 5       u8          protocol_major = 1
-6..8    u8[3]       firmware version major, minor, patch (currently 1, 0, 0)
+6..8    u8[3]       firmware version major, minor, patch (currently 1, 1, 0)
 9       u8          max_payload = 64
 10..13  u32         capability bitmap
 14..15  u16         engine_layout (1 for the current g_measure schema)
-16..17  u16         engine_size = sizeof(measure_state_t) (236 bytes at v1.0.0)
+16..17  u16         engine_size = sizeof(measure_state_t) (236 bytes at v1.1.0)
 ```
 
 Capability bits (firmware sets only implemented features; hosts must ignore
@@ -391,7 +394,14 @@ the raw engine snapshot below. Compact packets are the stable host contract.
 Manual functions are started with `FUNCTION_START` (`3..7`) and serviced
 cooperatively by the PC-mode main loop with LCD output suppressed. The host
 polls the relevant getter; the device returns `BAD_STATE` if that function is
-not active.
+not active. Firmware v1.1.0 uses an active-pair fast path for Continuity/Live R
+(after a full three-pair scan it samples the active pair and rescans all pairs
+every ~2 s or on failure), with a 10 ms post-scan pace. Measured hardware
+cadence is ~150 ms (~6.8 Hz) for Live R and ~400 ms (~2.5 Hz) for the
+three-pair Potentiometer update; host polling intervals do not create new
+device samples. Because manual acquisition blocks the main loop, a
+`MANUAL_GET` round trip can itself take ~145–150 ms while a manual function is
+active.
 
 | Opcode | Command | Request payload | Successful response payload |
 | ---: | --- | --- | --- |
@@ -606,7 +616,7 @@ compact result packet. It is on-demand and not a streaming/waveform API.
 - Budget target is the low end of the existing PC-link feasibility estimate
   (roughly 1.3–2.5 KiB flash and 32–160 B static RAM including the frame
   buffer), while keeping a healthy flash reserve; verify with the map file
-  after each protocol slice. The current v1.0.0 build has 1,502 B free
+  after each protocol slice. The current v1.1.0 build has 1,354 B free
   below `0x0800FE00` and `g_measure` occupies 236 B of `.bss`.
 
 ## Future-proofing rules

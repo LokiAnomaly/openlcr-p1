@@ -9,15 +9,16 @@ manual Continuity/Live-R/Potentiometer/DHT modes, Zener Diode mode,
 multi-protocol IR decoding, and an explicit **PC Mode** with a compact binary
 USB serial protocol.
 
-> **Current build (v1.0.0, 2026-12-22):** raw firmware **57,378 bytes**,
-> reset `0x0800DF61`, SHA-256
-> `175abc3ebba436d9616a490cdd1d96cd2d004181d9ad99ecd36f05c2d2a2f465`,
-> **1,502 bytes free** below the persistence page. USB carrier: 59,324 bytes,
-> SHA-256 `157ac06807dbd55c2ac72f5d65ca7d3d1eee1df19678453053af72c16c7674f0`
-> (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`). This image was
-> flashed on 2026-12-22 and passed the 216-check PC-link hardware regression
-> (`tools/pc_mode_hw_test.py`). Flashing is always explicit, port-selected and
-> confirmed.
+> **Current build (v1.1.0, 2026-12-22):** raw firmware **57,526 bytes**,
+> reset `0x0800DFF5`, SHA-256
+> `6bc24589c867b4bc0d84bd2f655faefcf5e7966e72127f494e06302013fe57b0`,
+> **1,354 bytes free** below the persistence page. USB carrier: 59,324 bytes,
+> SHA-256 `f3538e720f2231cba00f67e863287fc14742594363765f973ba92bd806eb4ae0`
+> (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`). The v1.1.0 manual
+> timing changes were hardware-verified on the flashed candidate (100 kOhm
+> resistor read as 100.6–100.7 kOhm; Live R ~6.8 Hz), with the full 216-check
+> PC-link regression passing on the unchanged protocol path. Flashing is
+> always explicit, port-selected and confirmed.
 
 ## Read this before flashing
 

@@ -1,13 +1,13 @@
 # Roadmap
 
-## Current state: OpenLCR v1.0.0
+## Current state: OpenLCR v1.1.0
 
-- **Single standard profile:** 57,378 B raw, reset `0x0800DF61`, SHA-256
-  `175abc3ebba436d9616a490cdd1d96cd2d004181d9ad99ecd36f05c2d2a2f465`
+- **Single standard profile:** 57,526 B raw, reset `0x0800DFF5`, SHA-256
+  `6bc24589c867b4bc0d84bd2f655faefcf5e7966e72127f494e06302013fe57b0`
   (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`); carrier 59,324 B,
-  SHA-256 `157ac06807dbd55c2ac72f5d65ca7d3d1eee1df19678453053af72c16c7674f0`,
-  116 packets with the final persistence page erased. 1,502 B remain free below
-  the persistence page; `.bss` is 1,944 B.
+  SHA-256 `f3538e720f2231cba00f67e863287fc14742594363765f973ba92bd806eb4ae0`,
+  116 packets with the final persistence page erased. 1,354 B remain free below
+  the persistence page; `.bss` is 1,952 B.
 - **Persistence:** calibration and settings share one 48-byte CRC-32 record
   on the final flash page `0x0800FE00–0x08010000`; the application occupies
   `0x08001800–0x0800FE00`. Every reflash erases the persistence page, so
@@ -23,7 +23,9 @@
   flashed on hardware and passed the 216-check PC-link v1 regression including
   SESSION_END, with relay/socket scans running on open sockets; long-TEST exit
   was also verified on hardware in the v0.17.0 series. The v1.0.0 image was
-  flashed and also passed all 216 checks via `tools/pc_mode_hw_test.py`.
+  flashed and passed all 216 checks via `tools/pc_mode_hw_test.py`; the
+  v1.1.0 timing candidate was verified on hardware with a 100 kOhm resistor
+  (Live R 100.6–100.7 kOhm at ~6.8 Hz).
 - **PC Mode (implemented):** explicit **Tools -> PC Mode** screen and dedicated
   main-loop branch. It suppresses LCD and result/IR/manual beeps, ignores
   buttons except long TEST while normal press feedback still follows the
@@ -47,6 +49,9 @@
   voltage reading intentionally removed), and shared result/manual/menu UI.
   Removed unused strings/glyphs and compile-time test/menu switches; shared
   ADC/probe/render/menu helpers and split measurement acquire/render paths.
+  v1.1.0 removes the extra Live R/Continuity 200 ms wait, adds an active-pair
+  fast path with periodic full-pair rescans, and skips the unused B probe
+  sample on the low-resistance branch.
   UI, logic, board, ADC and LCD modules use `-Oz`; timing-sensitive capture
   drivers stay `-Os`.
 

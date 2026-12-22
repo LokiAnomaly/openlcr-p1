@@ -14,7 +14,7 @@
  * Firmware versioning
  * -------------------------------------------------------------------------- */
 #define OPENLCR_VERSION_MAJOR    1
-#define OPENLCR_VERSION_MINOR    0
+#define OPENLCR_VERSION_MINOR    1
 #define OPENLCR_VERSION_PATCH    0
 #define OPENLCR_VERSION_STR_(x)  #x
 #define OPENLCR_VERSION_STR(x)   OPENLCR_VERSION_STR_(x)

@@ -182,7 +182,7 @@ def main():
         r = link.request(C['HELLO'], b'\x01')
         ok(len(r) == 18 and r[0] == ST['OK'], 'HELLO OK length=18')
         ok(r[1:5] == b'OLCR', 'HELLO magic OLCR')
-        ok(r[5] == 1 and r[6:9] == bytes([1,0,0]), 'HELLO protocol major=1 firmware=1.0.0')
+        ok(r[5] == 1 and r[6:9] == bytes([1,1,0]), 'HELLO protocol major=1 firmware=1.1.0')
         ok(r[9] == 64, 'HELLO max_payload=64')
         caps = struct.unpack_from('<I', r, 10)[0]
         ok(caps == 0x00000FFF, f'HELLO capabilities={caps:#010x}')

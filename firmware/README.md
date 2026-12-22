@@ -1,7 +1,7 @@
 # Firmware developer guide
 
 This directory contains the OpenLCR-P1 C11 firmware sources and linker script.
-The active firmware lives under [c/](c/) (OpenLCR v1.0.0). The
+The active firmware lives under [c/](c/) (OpenLCR v1.1.0). The
 builder, packager and flasher live in [../tools/](../tools/) and are documented
 in [tools/README.md](../tools/README.md).
 
@@ -9,7 +9,7 @@ in [tools/README.md](../tools/README.md).
 
 | Path | Purpose |
 | --- | --- |
-| `c/include/config.h` | Firmware version components (`1.0.0`), `__DATE__`-based build date, compile-time feature switches (`PC_LINK`, `SERIAL_DIAG`) and factory defaults. |
+| `c/include/config.h` | Firmware version components (`1.1.0`), `__DATE__`-based build date, compile-time feature switches (`PC_LINK`, `SERIAL_DIAG`) and factory defaults. |
 | `c/include/board/` | N32G032 register/board headers, ADC, inputs, LCD, probe and timing interfaces. |
 | `c/include/measure/` | Measurement, calibration, inductance tables, manual modes and DHT interfaces. |
 | `c/include/storage/` | Settings and flash persistence interfaces. |
@@ -54,12 +54,12 @@ asserts that `.data` is empty because the raw binary has no separate RAM load
 segment.
 
 Current release artifact (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`):
-raw `artifacts/openlcr.bin` is 57,378 bytes, reset `0x0800DF61`, SHA-256
-`175abc3ebba436d9616a490cdd1d96cd2d004181d9ad99ecd36f05c2d2a2f465`;
+raw `artifacts/openlcr.bin` is 57,526 bytes, reset `0x0800DFF5`, SHA-256
+`6bc24589c867b4bc0d84bd2f655faefcf5e7966e72127f494e06302013fe57b0`;
 carrier `artifacts/openlcr-usb.bin` is 59,324 bytes, SHA-256
-`157ac06807dbd55c2ac72f5d65ca7d3d1eee1df19678453053af72c16c7674f0`.
-Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 1,502
-bytes free before the persistence page; `.bss` is 1,944 bytes. Without a
+`f3538e720f2231cba00f67e863287fc14742594363765f973ba92bd806eb4ae0`.
+Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 1,354
+bytes free before the persistence page; `.bss` is 1,952 bytes. Without a
 pinned build date the `__DATE__` string changes the hash but not the layout or
 size. Build options include `-fomit-frame-pointer`; timing-critical
 acquisition/capture drivers stay at `-Os` while UI/logic and the
@@ -99,10 +99,12 @@ SysTick-delayed LCD use `-Oz`.
   valid OpenLCR image, writes the final persistence page erased (`0xFF`),
   requires `--port` and `--confirm-test-device` and validates the CH341 bridge
   (`1a86:7523`). Never transfer firmware without fresh explicit confirmation
-  and port selection. The current 57,378-byte v1.0.0 image was flashed and
-  passed all 216 PC-link v1 hardware checks via `tools/pc_mode_hw_test.py`,
-  including SESSION_END; long-TEST exit was also verified on hardware in the
-  earlier v0.17.0 series. Updater acknowledgement remains only the stock
+  and port selection. The v1.0.0 release and v1.1.0 timing candidate were
+  flashed and exercised through the 216-check PC-link v1 hardware regression
+  via `tools/pc_mode_hw_test.py`, including SESSION_END; v1.1.0 hardware
+  validation additionally measured a 100 kOhm resistor at 100.6–100.7 kOhm
+  with Live R updating at ~6.8 Hz. Long-TEST exit was verified on hardware in
+  the earlier v0.17.0 series. Updater acknowledgement remains only the stock
   vendor rule.
 - **USART1 / PC Mode:** `OPENLCR_FEATURE_PC_LINK` is default-on but USART1,
   the PA9/PA10 AF4/pull mux, the IRQ28 RX ring and interrupts are initialized
@@ -143,7 +145,7 @@ supported.
 
 - **Boot:** settings defaults, board/clock/timers, inputs, ADC, read-only
   calibration load, settings load from the persistence record, splash (FNIRSI
-  logo + centered `OpenLCR v1.0.0`), then open-socket calibration if no valid
+  logo + centered `OpenLCR v1.1.0`), then open-socket calibration if no valid
   record.
 - **Main loop:** TIM6-paced 5 ms ticks, 20 ms debounced button events, battery
   supervision (two consecutive low samples, then the 5 s low-battery
@@ -219,7 +221,12 @@ supported.
   Continuity/Live R/Potentiometer use the bounded per-pair
   `measure_manual_resistance()` primitive with stock settling/sampling
   selectors (one pair per main loop tick, no full-scan timing) so readings
-  match the automatic resistance path. Backdrops
+  match the automatic resistance path. Continuity/Live R use an active-pair
+  fast path: after the initial three-pair scan they sample the active pair,
+  rescan all pairs every 2 s, and rescan immediately if the active pair becomes
+  invalid. All manual modes use a 10 ms post-scan pace; measured hardware
+  Live R cadence is ~150 ms (~6.5–7 Hz) and three-pair Potentiometer cadence
+  is ~400 ms (~2.5 Hz), bounded by the shared settling primitive. Backdrops
   use stock-style green diagrams + colored numbered pads and value-only
   updates; static labels are drawn once per backdrop. Continuity displays
   resistance/threshold/`Continuity`/`OPEN` and sounds a continuous tone in

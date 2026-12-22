@@ -110,7 +110,7 @@ class CFirmwareBuildTests(unittest.TestCase):
                                        build_date="Dec 21 2026")
             self.assertEqual(raw, raw_again)
             self.assertGreater(len(raw), 48 * 4)
-            self.assertIn(b"OpenLCR v1.0.0", raw)
+            self.assertIn(b"OpenLCR v1.1.0", raw)
             self.assertNotIn(b"Stock UI", raw)
             self.assertIn(b"Created by", raw)
             self.assertIn(b"Lefteris Garyfalakis", raw)
@@ -203,7 +203,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         settings = src("settings.c").read_text()
         storage = src("storage.c").read_text()
         self.assertIn("#define OPENLCR_VERSION_MAJOR    1", config)
-        self.assertIn("#define OPENLCR_VERSION_MINOR    0", config)
+        self.assertIn("#define OPENLCR_VERSION_MINOR    1", config)
         self.assertIn("#define OPENLCR_VERSION_PATCH    0", config)
         self.assertIn("#define OPENLCR_VERSION          OPENLCR_VERSION_STR", config)
         self.assertIn("#define OPENLCR_BUILD_DATE       __DATE__", config)
@@ -583,6 +583,10 @@ class CFirmwareBuildTests(unittest.TestCase):
         # stock-style backdrops/partial values; Pot/DHT info pages; -Oz
         # selective build; terminology titles.
         self.assertIn("measure_manual_resistance", measure)
+        self.assertIn("MANUAL_SCAN_PERIOD_TICKS 2U", manual)
+        self.assertIn("LIVE_RESCAN_TICKS 400U", manual)
+        self.assertIn("g_live_pair", manual)
+        self.assertIn("if (q < 169U)", measure)
         self.assertNotIn("measure_component_scan();", manual)
         probe_c = src("probe.c").read_text()
         self.assertIn("sample_probe_adc", probe_c)

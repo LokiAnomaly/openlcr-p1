@@ -274,7 +274,11 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
 - **Manual functions (transient, opened from Tools → Measurements; no
   persisted On/Off state):** Continuity, Live-R and Potentiometer use
   `measure_manual_resistance(r0, r1, r2)` with stock settling/sampling
-  selectors, direct scaled ADC averages, one pair per main-loop tick. Short
+  selectors, direct scaled ADC averages, one pair per main-loop tick.
+  Continuity/Live R use an active-pair fast path after their initial
+  three-pair scan (full rescan every ~2 s or on active-pair failure), and the
+  low-resistance branch skips the unused B probe sample; measured hardware
+  cadence is ~150 ms (~6.8 Hz) for Live R and ~400 ms for three-pair pot. Short
   MODE/ZENER toggles the Info page for DHT
   and Potentiometer only; Continuity/Live-R ignore it because their main
   screen already shows value, threshold (Continuity) and status. Potentiometer Info/main value patches clear and redraw only
