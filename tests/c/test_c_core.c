@@ -9,6 +9,7 @@
 #include "ir_decode.h"
 #include "math.h"
 #include "nec_decode.h"
+#include "pc_codec.h"
 #include "settings.h"
 
 typedef struct {
@@ -424,6 +425,77 @@ int main(void)
     bad_settings[3] = 0U; bad_settings[7] = 1U;
     check(!settings_deserialize(bad_settings), "settings reject trailing reserved byte");
     settings_reset_defaults();
+
+    /* PC-link frame codec: CRC-8/ATM check vector, example frames, parser. */
+    {
+        const uint8_t vector[9] = {'1','2','3','4','5','6','7','8','9'};
+        check(pc_crc8(vector, 9U) == 0xF4U, "PC CRC check vector");
+        uint8_t frame[PC_MAX_FRAME];
+        uint8_t n = pc_frame_encode(frame, 0U, 0x00U, NULL, 0U);
+        check(n == 6U && frame[0] == 0xA5U && frame[1] == 0x5AU
+              && frame[2] == 0U && frame[3] == 0U && frame[4] == 0U
+              && frame[5] == 0x00U, "PC PING request frame");
+        const uint8_t ping_ok_payload[1] = {0x00U};
+        n = pc_frame_encode(frame, 0U, 0x80U, ping_ok_payload, 1U);
+        check(n == 7U && frame[0] == 0xA5U && frame[1] == 0x5AU
+              && frame[2] == 1U && frame[3] == 0U && frame[4] == 0x80U
+              && frame[5] == 0x00U && frame[6] == 0xA0U, "PC PING OK frame");
+        const uint8_t hello_req[1] = {1U};
+        n = pc_frame_encode(frame, 0U, 0x01U, hello_req, 1U);
+        check(n == 7U && frame[3] == 0U && frame[4] == 1U
+              && frame[5] == 1U && frame[6] == 0x04U, "PC HELLO request frame");
+        const uint8_t bad_payload[2] = {0x02U, 0x00U};
+        n = pc_frame_encode(frame, 0x12U, 0xB0U, bad_payload, 1U);
+        check(n == 7U && frame[6] == 0x23U, "PC UNSUPPORTED response frame");
+        check(pc_frame_encode(frame, 0U, 0U, NULL, 65U) == 0U,
+              "PC frame rejects oversize payload");
+
+        pc_parser_t parser;
+        pc_parser_reset(&parser);
+        uint8_t seq = 0U, cmd = 0U, plen = 0U;
+        const uint8_t *payload = NULL;
+        uint8_t got = 0U;
+        /* Noise plus incomplete frame stays silent. */
+        const uint8_t noise[4] = {0x00U, 0xA5U, 0x11U, 0x5AU};
+        for (int i = 0; i < 4; ++i) {
+            got |= pc_parser_feed(&parser, noise[i], &seq, &cmd, &payload, &plen);
+        }
+        check(got == 0U, "PC parser ignores noise/incomplete frame");
+        n = pc_frame_encode(frame, 0x12U, 0x30U, NULL, 0U);
+        for (uint8_t i = 0U; i < n; ++i) {
+            got = pc_parser_feed(&parser, frame[i], &seq, &cmd, &payload, &plen);
+        }
+        check(got == 1U && seq == 0x12U && cmd == 0x30U && plen == 0U,
+              "PC parser accepts valid frame after noise");
+
+        /* Bad CRC is dropped, then the following valid frame is decoded. */
+        n = pc_frame_encode(frame, 1U, 0U, NULL, 0U);
+        frame[n - 1U] ^= 0xFFU;
+        got = 0U;
+        for (uint8_t i = 0U; i < n; ++i) {
+            got |= pc_parser_feed(&parser, frame[i], &seq, &cmd, &payload, &plen);
+        }
+        check(got == 0U, "PC parser rejects bad CRC");
+        n = pc_frame_encode(frame, 2U, 0U, NULL, 0U);
+        got = 0U;
+        for (uint8_t i = 0U; i < n; ++i) {
+            got = pc_parser_feed(&parser, frame[i], &seq, &cmd, &payload, &plen);
+        }
+        check(got == 1U && seq == 2U && cmd == 0U, "PC parser resyncs after CRC error");
+
+        /* Oversize LEN is discarded and a valid frame embedded in payload bytes
+         * is still found by rescanning. */
+        const uint8_t oversize[3] = {0xA5U, 0x5AU, 65U};
+        for (int i = 0; i < 3; ++i) {
+            got |= pc_parser_feed(&parser, oversize[i], &seq, &cmd, &payload, &plen);
+        }
+        n = pc_frame_encode(frame, 7U, 0U, NULL, 0U);
+        got = 0U;
+        for (uint8_t i = 0U; i < n; ++i) {
+            got = pc_parser_feed(&parser, frame[i], &seq, &cmd, &payload, &plen);
+        }
+        check(got == 1U && seq == 7U && cmd == 0U, "PC parser recovers from oversize LEN");
+    }
 
     if (failures != 0) {
         printf("%d failures\n", failures);

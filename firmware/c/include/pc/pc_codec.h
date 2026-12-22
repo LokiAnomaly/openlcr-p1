@@ -1,0 +1,33 @@
+/* Bounded PC-link v1 frame codec shared by firmware and host tests. */
+#ifndef OPENLCR_C_PC_CODEC_H
+#define OPENLCR_C_PC_CODEC_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#define PC_MAX_PAYLOAD 64U
+#define PC_MAX_FRAME   70U /* 5 header bytes + 64-byte payload + CRC */
+
+/* CRC-8/ATM: polynomial 0x07, init 0x00, no reflection or xor-out. */
+uint8_t pc_crc8(const uint8_t *data, uint8_t len);
+
+/* Encode a complete request/response frame into out (capacity >= 70).
+ * Returns the frame length (6 + payload_len), or 0 if payload_len > 64. */
+uint8_t pc_frame_encode(uint8_t *out, uint8_t seq, uint8_t cmd,
+                        const uint8_t *payload, uint8_t payload_len);
+
+/* Incremental sync/length/CRC scanner.  Feed one byte at a time.  Returns 1
+ * when a valid frame has been received; seq/cmd/payload then point into the
+ * parser's buffer and stay valid until the next feed.  Malformed length or
+ * bad CRC frames are silently discarded and the scanner resyncs on A5 5A. */
+typedef struct {
+    uint8_t buf[PC_MAX_FRAME];
+    uint8_t count;
+} pc_parser_t;
+
+void pc_parser_reset(pc_parser_t *parser);
+uint8_t pc_parser_feed(pc_parser_t *parser, uint8_t byte,
+                       uint8_t *seq, uint8_t *cmd,
+                       const uint8_t **payload, uint8_t *payload_len);
+
+#endif /* OPENLCR_C_PC_CODEC_H */

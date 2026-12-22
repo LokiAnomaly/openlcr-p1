@@ -59,6 +59,7 @@ class CLogicHostTests(unittest.TestCase):
                 str(src("math.c")),
                 str(src("settings.c")),
                 str(src("dht_decode.c")),
+                str(src("pc_codec.c")),
                 "-o", str(exe),
             ]
             subprocess.run(cmd, check=True, capture_output=True, text=True)

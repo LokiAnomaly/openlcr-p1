@@ -140,7 +140,7 @@ def build(directory, verbose=False, build_date=None):
                     "dht_decode.c", "settings.c", "storage.c", "math.c",
                     "inputs.c", "runtime.c", "ui_assets.c", "ui_text.c",
                     "inductance_tables.c", "probe.c", "calibration.c",
-                    "adc.c", "board.c"}
+                    "adc.c", "board.c", "pc_codec.c", "pc_link.c"}
         for source in src_files():
             obj = tmpdir / (source.stem + ".o")
             opt = "-Oz" if source.name in oz_files else "-Os"
