@@ -9,14 +9,15 @@ manual Continuity/Live-R/Potentiometer/DHT modes, Zener Diode mode,
 multi-protocol IR decoding, and an explicit **PC Mode** with a compact binary
 USB serial protocol.
 
-> **Current build (v0.17.0, 2026-12-22):** raw firmware **57,726 bytes**,
-> reset `0x0800E08D`, SHA-256
-> `19f245ac04c8d80d73684a59682f6260ce77b039557c5ecef609fc1550dc298e`,
-> **1,154 bytes free** below the persistence page. USB carrier: 59,324 bytes,
-> SHA-256 `fcba25dd6c86128f38743c990e6a86210b9c1119d8e2b2b36ade777cfe0beb76`
-> (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`). This image was
-> flashed and passed the 216-check PC-link hardware regression on 2026-12-22.
-> Flashing is always explicit, port-selected and confirmed.
+> **Current build (v1.0.0, 2026-12-22):** raw firmware **57,378 bytes**,
+> reset `0x0800DF61`, SHA-256
+> `175abc3ebba436d9616a490cdd1d96cd2d004181d9ad99ecd36f05c2d2a2f465`,
+> **1,502 bytes free** below the persistence page. USB carrier: 59,324 bytes,
+> SHA-256 `157ac06807dbd55c2ac72f5d65ca7d3d1eee1df19678453053af72c16c7674f0`
+> (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`). The preceding
+> 57,726-byte v0.17.0 image passed the 216-check PC-link hardware regression
+> on 2026-12-22; flash v1.0.0 and run `tools/pc_mode_hw_test.py` to repeat that
+> check. Flashing is always explicit, port-selected and confirmed.
 
 ## Read this before flashing
 

@@ -1,6 +1,8 @@
 # PC-link companion protocol
 
-> **Status 2026-12-22:** PC-link v1 is implemented and hardware-verified.
+> **Status 2026-12-22:** PC-link v1 is implemented, host-tested and
+> hardware-verified (v0.17.0 baseline; v1.0.0 is build/host-tested and ready
+> for the tracked hardware re-run).
 > USART1 PA9 TX and PA10 RX work at 115200 8N1 through the CH341 USB bridge,
 > including sustained full-duplex traffic. This document defines the compact
 > binary protocol for the explicit **PC Mode**, implemented behind
@@ -26,13 +28,15 @@ port and re-handshake rather than assume one open lasts. Because the CH341 is
 a generic bridge, port selection must be explicit and the device must
 identify itself through the protocol.
 
-Full PC Mode protocol hardware verification (2026-12-22): `PING`, `HELLO`,
+Full PC Mode protocol hardware verification (2026-12-22) on the v0.17.0
+57,726-byte baseline: `PING`, `HELLO`,
 `STATUS_GET`, `DIAG_GET`, `CAL_GET`, settings write/restore, raw
 `READ_CHUNK` snapshots, open-socket component/Zener acquisitions and latched
 result packets, manual/DHT/Pot getters and hold, IR get/history/reset,
-error/CRC cases and `SESSION_END` all passed on the tester (216 checks) with
-the 57,726-byte build flashed on 2026-12-22; long-TEST exit was verified on
-the same v0.17.0 series. The reusable hardware script is
+error/CRC cases and `SESSION_END` all passed on the tester (216 checks);
+long-TEST exit was also verified on the same v0.17.0 series. The v1.0.0 image
+retains this wire contract and passes the host/build suite; run the reusable
+hardware script after flashing. The tracked script is
 [`tools/pc_mode_hw_test.py`](../../tools/pc_mode_hw_test.py). RX uses USART1
 IRQ28 with a 128-byte ring so frames are not lost during the 5 ms main-loop
 work. Entering PC Mode re-applies the PA9/PA10 pin mux and initializes
@@ -212,11 +216,11 @@ offset  type        field
 0       u8          status = 0x00
 1..4    u8[4]       magic = "OLCR" (4F 4C 43 52)
 5       u8          protocol_major = 1
-6..8    u8[3]       firmware version major, minor, patch (currently 0, 17, 0)
+6..8    u8[3]       firmware version major, minor, patch (currently 1, 0, 0)
 9       u8          max_payload = 64
 10..13  u32         capability bitmap
 14..15  u16         engine_layout (1 for the current g_measure schema)
-16..17  u16         engine_size = sizeof(measure_state_t) (236 bytes at v0.17.0)
+16..17  u16         engine_size = sizeof(measure_state_t) (236 bytes at v1.0.0)
 ```
 
 Capability bits (firmware sets only implemented features; hosts must ignore
@@ -498,8 +502,11 @@ frames u32            successful decoded frames since reset/start (including
 errors u32            rejected complete captures since reset/start
 ```
 
-Suppressed duplicates increment neither `frames` nor `errors`; they only
-refresh the duplicate-suppression timestamp. `IR_HISTORY_GET` requires active
+`have_attempt` is set for any complete capture, including one that fails CRC
+or decoding; `have_decoded` (bit 0) is true only when a decoded frame exists,
+and decoded-frame fields remain zero until then. Suppressed duplicates
+increment neither `frames` nor `errors`; they only refresh the
+duplicate-suppression timestamp. `IR_HISTORY_GET` requires active
 function `7`. Response payload is 27 bytes: `status`, `count` (`0..5`), then
 five fixed entries newest-first, each `{protocol u8, address u16, command u16}`;
 only non-repeat decoded frames enter history, and entries beyond `count` are
@@ -600,7 +607,7 @@ compact result packet. It is on-demand and not a streaming/waveform API.
 - Budget target is the low end of the existing PC-link feasibility estimate
   (roughly 1.3–2.5 KiB flash and 32–160 B static RAM including the frame
   buffer), while keeping a healthy flash reserve; verify with the map file
-  after each protocol slice. The current v0.17.0 build has 1,154 B free
+  after each protocol slice. The current v1.0.0 build has 1,502 B free
   below `0x0800FE00` and `g_measure` occupies 236 B of `.bss`.
 
 ## Future-proofing rules

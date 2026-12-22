@@ -1,7 +1,7 @@
 # Firmware developer guide
 
 This directory contains the OpenLCR-P1 C11 firmware sources and linker script.
-The active firmware lives under [c/](c/) (OpenLCR v0.17.0). The
+The active firmware lives under [c/](c/) (OpenLCR v1.0.0). The
 builder, packager and flasher live in [../tools/](../tools/) and are documented
 in [tools/README.md](../tools/README.md).
 
@@ -9,7 +9,7 @@ in [tools/README.md](../tools/README.md).
 
 | Path | Purpose |
 | --- | --- |
-| `c/include/config.h` | Firmware version (`0.17.0`), `__DATE__`-based build date, compile-time feature switches (`PC_LINK`, `SERIAL_DIAG`) and factory defaults. |
+| `c/include/config.h` | Firmware version components (`1.0.0`), `__DATE__`-based build date, compile-time feature switches (`PC_LINK`, `SERIAL_DIAG`) and factory defaults. |
 | `c/include/board/` | N32G032 register/board headers, ADC, inputs, LCD, probe and timing interfaces. |
 | `c/include/measure/` | Measurement, calibration, inductance tables, manual modes and DHT interfaces. |
 | `c/include/storage/` | Settings and flash persistence interfaces. |
@@ -36,7 +36,7 @@ See the [development workflow](../docs/development.md) for the day-to-day
 change loop, build constraints and release checklist.
 
 ```bash
-make test                 # host logic + build + updater + parser tests
+make test                 # host logic + PC-link + build + updater + docs tests
 make build                # builds artifacts/openlcr.bin (standard build)
 make package              # builds artifacts/openlcr-usb.bin
 
@@ -54,11 +54,11 @@ asserts that `.data` is empty because the raw binary has no separate RAM load
 segment.
 
 Current release artifact (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`):
-raw `artifacts/openlcr.bin` is 57,726 bytes, reset `0x0800E08D`, SHA-256
-`19f245ac04c8d80d73684a59682f6260ce77b039557c5ecef609fc1550dc298e`;
+raw `artifacts/openlcr.bin` is 57,378 bytes, reset `0x0800DF61`, SHA-256
+`175abc3ebba436d9616a490cdd1d96cd2d004181d9ad99ecd36f05c2d2a2f465`;
 carrier `artifacts/openlcr-usb.bin` is 59,324 bytes, SHA-256
-`fcba25dd6c86128f38743c990e6a86210b9c1119d8e2b2b36ade777cfe0beb76`.
-Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 1,154
+`157ac06807dbd55c2ac72f5d65ca7d3d1eee1df19678453053af72c16c7674f0`.
+Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 1,502
 bytes free before the persistence page; `.bss` is 1,944 bytes. Without a
 pinned build date the `__DATE__` string changes the hash but not the layout or
 size. Build options include `-fomit-frame-pointer`; timing-critical
@@ -99,10 +99,12 @@ SysTick-delayed LCD use `-Oz`.
   valid OpenLCR image, writes the final persistence page erased (`0xFF`),
   requires `--port` and `--confirm-test-device` and validates the CH341 bridge
   (`1a86:7523`). Never transfer firmware without fresh explicit confirmation
-  and port selection. The current 57,726-byte v0.17.0 image was flashed and
-  passed all 216 PC-link v1 hardware checks including SESSION_END; long-TEST
-  exit was also verified on hardware in the same v0.17.0 series. Updater
-  acknowledgement remains only the stock vendor rule.
+  and port selection. The preceding 57,726-byte v0.17.0 image was flashed
+  and passed all 216 PC-link v1 hardware checks including SESSION_END;
+  long-TEST exit was also verified on hardware in the same v0.17.0 series.
+  The current v1.0.0 image is host/build-verified and passes the same check
+  via `tools/pc_mode_hw_test.py` after flashing. Updater acknowledgement
+  remains only the stock vendor rule.
 - **USART1 / PC Mode:** `OPENLCR_FEATURE_PC_LINK` is default-on but USART1,
   the PA9/PA10 AF4/pull mux, the IRQ28 RX ring and interrupts are initialized
   only when entering **Tools -> PC Mode** and shut down (waiting for TX
@@ -114,7 +116,8 @@ SysTick-delayed LCD use `-Oz`.
 
 ## Configuration and UI strings
 
-`c/include/config.h` centralizes `OPENLCR_VERSION`, `OPENLCR_BUILD_DATE`
+`c/include/config.h` centralizes `OPENLCR_VERSION_MAJOR/MINOR/PATCH` (from
+which the splash/HELLO/About version string is derived), `OPENLCR_BUILD_DATE`
 (defaults to `__DATE__`; About converts it to ISO `yyyy-mm-dd`),
 `OPENLCR_FEATURE_PC_LINK` (default-on explicit PC Mode), the optional
 `OPENLCR_FEATURE_SERIAL_DIAG` stock diagnostic chatter switch (off),
@@ -141,7 +144,7 @@ supported.
 
 - **Boot:** settings defaults, board/clock/timers, inputs, ADC, read-only
   calibration load, settings load from the persistence record, splash (FNIRSI
-  logo + centered `OpenLCR v0.17.0`), then open-socket calibration if no valid
+  logo + centered `OpenLCR v1.0.0`), then open-socket calibration if no valid
   record.
 - **Main loop:** TIM6-paced 5 ms ticks, 20 ms debounced button events, battery
   supervision (two consecutive low samples, then the 5 s low-battery
@@ -267,14 +270,15 @@ supported.
 - **PC Mode:** Tools -> PC Mode draws the framed `PC Mode` screen, releases
   manual/IR/Zener activity and frontend pins, resets transient state, opens
   USART1 at 115200 8N1 (IRQ28 RX ring), and replaces the Tools list with the
-  PC-link main-loop branch. Component/Zener start callbacks run synchronous
-  acquisition and latch compact results; manual/DHT/Pot and IR continue to be
+  PC-link main-loop branch. Direct PC-link application hooks run synchronous
+  Component/Zener acquisition and latch compact results; manual/DHT/Pot and IR continue to be
   serviced without LCD or result/IR/manual beep output, while button-press
   feedback still follows the Buzzer setting. `SESSION_END` sends OK first, then
   exits; long TEST also exits to standalone idle. The compact v1 protocol covers
   handshake/status, diagnostics, calibration read, settings read/write,
   function control/results, manual/DHT/Pot getters and hold, IR
-  get/history/reset, and bounded raw `g_measure` chunks.
+  get/history/reset, and bounded raw `g_measure` chunks. `tools/pc_mode_hw_test.py`
+  provides the optional 216-check hardware regression script.
 - **Display refresh:** result screens use the shared title + divider header
   and reuse their title/diagram, clearing only value rows when the
   component/role layout is unchanged; non-Zener identification/idle/unknown/

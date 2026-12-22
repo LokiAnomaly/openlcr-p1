@@ -1,12 +1,12 @@
 # Roadmap
 
-## Current state: OpenLCR v0.17.0
+## Current state: OpenLCR v1.0.0
 
-- **Single standard profile:** 57,726 B raw, reset `0x0800E08D`, SHA-256
-  `19f245ac04c8d80d73684a59682f6260ce77b039557c5ecef609fc1550dc298e`
+- **Single standard profile:** 57,378 B raw, reset `0x0800DF61`, SHA-256
+  `175abc3ebba436d9616a490cdd1d96cd2d004181d9ad99ecd36f05c2d2a2f465`
   (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`); carrier 59,324 B,
-  SHA-256 `fcba25dd6c86128f38743c990e6a86210b9c1119d8e2b2b36ade777cfe0beb76`,
-  116 packets with the final persistence page erased. 1,154 B remain free below
+  SHA-256 `157ac06807dbd55c2ac72f5d65ca7d3d1eee1df19678453053af72c16c7674f0`,
+  116 packets with the final persistence page erased. 1,502 B remain free below
   the persistence page; `.bss` is 1,944 B.
 - **Persistence:** calibration and settings share one 48-byte CRC-32 record
   on the final flash page `0x0800FE00–0x08010000`; the application occupies
@@ -17,12 +17,13 @@
   validates OpenLCR image layout/vectors, writes the final persistence page as
   `0xFF` and does not pin OpenLCR firmware hashes; the stock baseline remains
   hash-pinned.
-- **Tests:** host logic, build reproducibility, updater framing, packaging,
-  frame codec/parser tests, documentation checks and measurement-parser tests
-  (`make test`). The current 57,726-byte image was flashed on hardware and
-  passed the 216-check PC-link v1 regression including SESSION_END, with
-  relay/socket scans running on open sockets; long-TEST exit was also verified
-  on hardware in the v0.17.0 series.
+- **Tests:** host logic, PC-link handler/compact-result serialization tests,
+  build reproducibility, updater framing, packaging, frame codec/parser tests
+  and documentation checks (`make test`). The 57,726-byte v0.17.0 image was
+  flashed on hardware and passed the 216-check PC-link v1 regression including
+  SESSION_END, with relay/socket scans running on open sockets; long-TEST exit
+  was also verified on hardware in the v0.17.0 series. The tracked
+  `tools/pc_mode_hw_test.py` repeats that pass after flashing v1.0.0.
 - **PC Mode (implemented):** explicit **Tools -> PC Mode** screen and dedicated
   main-loop branch. It suppresses LCD and result/IR/manual beeps, ignores
   buttons except long TEST while normal press feedback still follows the
@@ -68,7 +69,8 @@
 The firmware side of the v1 protocol is complete and hardware-tested. A
 separate Linux CLI/GUI companion application is not included in this
 repository; it can be developed against
-[usb-companion.md](../protocols/usb-companion.md) and the host codec fixtures.
+[usb-companion.md](../protocols/usb-companion.md), the host PC-link tests and
+`tools/pc_mode_hw_test.py`.
 Reserved protocol growth points stay opt-in/append-only: `RAW_IR`/
 `RAW_CAPTURE` chunk regions, device event subscriptions (`0xF0..0xFF`) and
 any new capabilities/result kinds. Normal standalone serial carries no

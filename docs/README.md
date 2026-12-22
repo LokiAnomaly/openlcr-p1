@@ -27,7 +27,7 @@ live with their code:
 ## Protocols
 
 - [Bootloader protocol](protocols/bootloader.md) — stock updater framing, reply rule and Linux implementation.
-- [PC-link companion protocol](protocols/usb-companion.md) — compact binary v1 contract for PC Mode measurements, control, diagnostics, settings and bounded raw snapshots; firmware implemented and hardware-verified.
+- [PC-link companion protocol](protocols/usb-companion.md) — compact binary v1 contract for PC Mode measurements, control, diagnostics, settings and bounded raw snapshots; implemented, host-tested and hardware-verified on the v0.17.0 baseline.
 
 ## Project
 

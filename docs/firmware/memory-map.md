@@ -30,15 +30,15 @@ in stock and the persistent record.
 
 | Interval | Length | Use |
 | --- | ---: | --- |
-| `[0x08001800, 0x0800FE00)` | 58,880 B | Application image (current 57,726 B build, leaving 1,154 B). |
+| `[0x08001800, 0x0800FE00)` | 58,880 B | Application image (current 57,378 B build, leaving 1,502 B). |
 | `[0x0800FE00, 0x08010000)` | 512 B | OpenLCR persistence page: one 48-byte CRC-32 record at `+0x00`, rest erased (`0xFF`). |
 | `[0x20000000, 0x20000798)` | 1,944 B | OpenLCR `.bss` (including the 128-byte USART1 RX ring). |
 | `[0x20000798, 0x200018C8)` | ~4,400 B | Remaining verified SRAM window for stack. |
 
 OpenLCR's English font is a 75-glyph subset of printable ASCII (with a
 95-byte index map), saving flash compared with the full 95-glyph table above.
-The current artifact (v0.17.0, build date `Dec 22 2026`) is 57,726 B with
-reset vector `0x0800E08D`; see [firmware/README.md](../../firmware/README.md)
+The current artifact (v1.0.0, build date `Dec 22 2026`) is 57,378 B with
+reset vector `0x0800DF61`; see [firmware/README.md](../../firmware/README.md)
 for artifact hashes.
 
 See [N32G032 part and memory options](https://nsing.com.sg/uploads/Microcontrollers/N32G032xx_V2.5.0/2-Datasheet/EN_DS_N32G032_Series_Datasheet_V2.4.1.pdf).

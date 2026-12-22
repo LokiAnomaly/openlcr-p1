@@ -22,7 +22,7 @@ that `.data` is empty because the raw binary has no separate RAM load segment.
 
 | Path | Responsibility |
 | --- | --- |
-| `include/config.h` | Version, `__DATE__`-based build date, compile-time feature switches (`PC_LINK`, `SERIAL_DIAG`) and factory defaults. |
+| `include/config.h` | Version components and derived version string, `__DATE__`-based build date, compile-time feature switches (`PC_LINK`, `SERIAL_DIAG`) and factory defaults. |
 | `include/board/`, `src/board/` | N32G032 register map/board clocks, power, inputs, ADC, probe, timing and ST7735 LCD. |
 | `include/measure/`, `src/measure/` | Stock-order measurement/classification, calibration, inductance tables, manual modes and DHT11/DHT22. |
 | `include/storage/`, `src/storage/` | Settings validation and final-page flash persistence. |
@@ -77,7 +77,9 @@ Classification and result presentation are separate steps:
   matching LCD screen. It performs no acquisition and can be skipped entirely.
 - `state_dispatch()` calls acquire then render for standalone operation. PC
   Mode calls only `measure_dispatch_acquire()` and latches the same state into
-  a compact wire packet, so PC and LCD results cannot diverge. The PC-link
+  a compact wire packet, so PC and LCD results cannot diverge. PC-link calls
+  direct application hooks (`pc_link_app_function_start/stop/get_function`)
+  with synchronous acquisition rather than a callback table. The PC-link
   contract is in [usb-companion.md](../protocols/usb-companion.md).
 
 The split keeps the shared acquisition decision in one place for both the
@@ -131,9 +133,11 @@ each reflash and calibration runs once on first boot.
 
 ## Build-time configuration
 
-`firmware/c/include/config.h` centralizes `OPENLCR_VERSION`,
-`OPENLCR_BUILD_DATE`, compile-time switches (`OPENLCR_FEATURE_PC_LINK`
-default-on and `OPENLCR_FEATURE_SERIAL_DIAG` off), measurement compile-time
+`firmware/c/include/config.h` centralizes `OPENLCR_VERSION_MAJOR`,
+`OPENLCR_VERSION_MINOR`, `OPENLCR_VERSION_PATCH` (the version string and
+`HELLO` bytes derive from them), `OPENLCR_BUILD_DATE`, compile-time switches
+(`OPENLCR_FEATURE_PC_LINK` default-on and
+`OPENLCR_FEATURE_SERIAL_DIAG` off), measurement compile-time
 parameters (`OPENLCR_ZENER_SAMPLES`, `OPENLCR_MANUAL_AVG_CYCLES`) and factory
 defaults including `OPENLCR_DEFAULT_BUZZER_ON`. The UI is English-only:
 translatable UI labels are `STR_*` literal macros centralized in

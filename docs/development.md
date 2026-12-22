@@ -20,8 +20,8 @@ make test
 make build
 ```
 
-`make test` runs the host C logic test when `gcc` is available and the
-firmware build/packaging tests when Clang/LLD are available.
+`make test` runs the host C logic and PC-link handler tests when `gcc` is
+available, and the firmware build/packaging tests when Clang/LLD are available.
 
 ## Change loop
 
@@ -49,7 +49,15 @@ firmware build/packaging tests when Clang/LLD are available.
    under `docs/` is listed in [docs/README.md](README.md).
 7. Validate on a confirmed test unit using the
    [recovery instructions](recovery.md) before describing a hardware-dependent
-   change as verified.
+   change as verified. For PC Mode changes, flash the candidate image, enter
+   **Tools -> PC Mode** with all sockets open, and run:
+
+   ```bash
+   python3 tools/pc_mode_hw_test.py --port /dev/ttyUSB0
+   ```
+
+   The script restores settings, exits PC Mode at `SESSION_END`, and reports
+   the 216-check regression result. It is separate from `make test`.
 
 Flashing is never automatic and never part of `make`; it always requires an
 explicit `--port` and `--confirm-test-device`.
@@ -90,14 +98,19 @@ explicit `--port` and `--confirm-test-device`.
 
 ## Version and release updates
 
-`OPENLCR_VERSION` lives in `firmware/c/include/config.h`. Build outputs use the
-fixed `artifacts/` directory and are overwritten on each build; there is no
-separate build-label directory to bump.
+`OPENLCR_VERSION_MAJOR`, `OPENLCR_VERSION_MINOR` and `OPENLCR_VERSION_PATCH`
+live in `firmware/c/include/config.h`; the firmware version string, About
+display and PC-link `HELLO` version bytes derive from them. Firmware releases
+use semantic versioning (`MAJOR.MINOR.PATCH`); 1.x is the stable series, while
+the separate PC-link wire protocol keeps its own `HELLO` protocol major (`1`).
+Tooling has its own `tools/__init__.py` version and may be aligned on a
+project release. Build outputs use the fixed `artifacts/` directory and are
+overwritten on each build; there is no separate build-label directory to bump.
 
 When cutting a new release:
 
-1. Update `OPENLCR_VERSION`, the `HELLO` protocol firmware-version bytes in
-   `firmware/c/src/pc/pc_link.c`, and version/feature assertions in
+1. Update `OPENLCR_VERSION_MAJOR/MINOR/PATCH`, `tools/__init__.py` if tooling is
+   part of the release, and version/feature assertions in
    `tests/test_firmware.py`.
 2. Reproduce with a pinned date, for example:
    `python3 tools/openlcr.py build artifacts --build-date "Dec 22 2026"`.
@@ -107,6 +120,8 @@ When cutting a new release:
 4. Run `make test`, then
    `python3 tools/openlcr.py flash artifacts/openlcr.bin --dry-run`.
 5. Update `docs/project/roadmap.md` deferred and verified items as appropriate.
+6. Flash and run `tools/pc_mode_hw_test.py --port /dev/ttyUSB0` on a confirmed
+   test unit before claiming the new firmware image is hardware-verified.
 
 ## Commit naming and scope
 
@@ -128,8 +143,9 @@ When cutting a new release:
 - A version commit uses exactly the subject `OpenLCR vX.Y.Z`, for example
   `OpenLCR v0.15.0`.
 - A version commit contains **only** release metadata and version bumps:
-  `OPENLCR_VERSION`, version assertions, current artifact size/reset/SHA-256/
-  free-space/`.bss`/carrier values and current-state documentation. It must not
+  `OPENLCR_VERSION_MAJOR/MINOR/PATCH`, tooling version when aligned, version
+  assertions, current artifact size/reset/SHA-256/free-space/`.bss`/carrier
+  values and current-state documentation. It must not
   contain feature work, bug fixes, refactors or unrelated docs/tests.
 - If a release needs follow-up fixes or documentation polish, make those as
   separate normal commits with descriptive imperative subjects; do not hide
