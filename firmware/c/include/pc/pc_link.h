@@ -31,7 +31,8 @@ typedef struct {
     uint32_t uptime_ms;
 } pc_link_status_t;
 
-/* Application callbacks into the standalone state machine. */
+/* Application callbacks into the standalone state machine.  pc_link_begin()
+ * must receive a complete table; callbacks are assumed non-null. */
 typedef struct {
     /* Stop prior activity, start the requested function, and for
      * COMPONENT/ZENER run the one-shot acquisition and latch its result.

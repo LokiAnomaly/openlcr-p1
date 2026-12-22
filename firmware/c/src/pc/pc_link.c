@@ -77,13 +77,12 @@ __attribute__((noinline)) static uint8_t *put32(uint8_t *p, uint32_t v)
 
 static uint8_t get_function(void)
 {
-    return (g_ops != 0 && g_ops->get_function != 0)
-        ? g_ops->get_function() : (uint8_t)PC_FUNCTION_NONE;
+    return g_ops->get_function();
 }
 
 static uint8_t get_busy(void)
 {
-    return (g_ops != 0 && g_ops->get_busy != 0) ? g_ops->get_busy() : 0U;
+    return g_ops->get_busy();
 }
 
 static uint8_t handle_ping(uint8_t *out)
@@ -116,9 +115,6 @@ static uint8_t handle_hello(const uint8_t *req, uint8_t *out)
 static uint8_t handle_status_get(uint8_t *out)
 {
     pc_link_status_t st;
-    if (g_ops == 0 || g_ops->get_status == 0) {
-        return fail(out, PC_STATUS_INTERNAL);
-    }
     g_ops->get_status(&st);
     uint8_t flags = 0x01U; /* pc_mode */
     if (st.busy != 0U) {
@@ -152,8 +148,7 @@ static uint8_t handle_diag_get(uint8_t *out)
     if (g_cal_valid) {
         flags |= 0x01U;
     }
-    if (g_cal_payload[6] != 0U || g_cal_payload[7] != 0U
-        || g_cal_payload[8] != 0U) {
+    if (calibration_timing_nonzero()) {
         flags |= 0x02U;
     }
     /* Low-battery supervision is disabled while connected in PC Mode. */
@@ -178,8 +173,7 @@ static uint8_t handle_cal_get(uint8_t *out)
     if (g_cal_valid) {
         flags |= 0x01U;
     }
-    if (g_cal_payload[6] != 0U || g_cal_payload[7] != 0U
-        || g_cal_payload[8] != 0U) {
+    if (calibration_timing_nonzero()) {
         flags |= 0x02U;
     }
     out[0] = PC_STATUS_OK;
@@ -220,9 +214,6 @@ static uint8_t handle_function_start(const uint8_t *req, uint8_t *out)
     if (fn < PC_FUNCTION_COMPONENT || fn > PC_FUNCTION_IR) {
         return fail(out, PC_STATUS_BAD_ARG);
     }
-    if (g_ops == 0 || g_ops->function_start == 0) {
-        return fail(out, PC_STATUS_INTERNAL);
-    }
     if (fn == PC_FUNCTION_COMPONENT || fn == PC_FUNCTION_ZENER) {
         g_result_len = 0U;
     }
@@ -234,9 +225,6 @@ static uint8_t handle_function_stop(uint8_t *out)
 {
     if (get_busy() != 0U) {
         return fail(out, PC_STATUS_BUSY);
-    }
-    if (g_ops == 0 || g_ops->function_stop == 0) {
-        return fail(out, PC_STATUS_INTERNAL);
     }
     out[0] = g_ops->function_stop();
     return 1U;
@@ -421,9 +409,6 @@ void pc_link_end(void)
 
 uint8_t pc_link_service(void)
 {
-    if (g_ops == 0) {
-        return 0U;
-    }
     for (uint16_t i = 0U; i < 128U; ++i) {
         int16_t c = lcr_uart_getc();
         if (c < 0) {
