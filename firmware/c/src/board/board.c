@@ -11,6 +11,12 @@ static volatile uint32_t g_tick5ms;
 static volatile uint16_t g_beep_on_ms;
 static volatile uint16_t g_beep_elapsed_ms;
 static volatile uint8_t g_beep_active;
+#if OPENLCR_FEATURE_PC_LINK
+#define UART_RX_RING_SIZE 128U
+static volatile uint8_t g_uart_rx_ring[UART_RX_RING_SIZE];
+static volatile uint8_t g_uart_rx_head;
+static volatile uint8_t g_uart_rx_tail;
+#endif
 
 /* Stock 0x08002634/0x080027b0/0x08006178 timer bring-up. */
 void board_timers_init(void)
@@ -206,21 +212,11 @@ void lcr_init(void)
     RCC_APB2ENR |= RCC_APB2_MASK;
     board_timers_init();
 
-    /* Latch power (PA8 high).  Configure PA9 as USART1 TX whenever a UART
-     * feature is compiled in; otherwise leave the pin untouched. */
+    /* Latch power (PA8 high).  USART1 pin muxing is (re)applied by
+     * lcr_uart_init so entering PC Mode restores the serial pins. */
     GPIOA_BSRR = LCR_PWR_LATCH_PIN;
-#if OPENLCR_FEATURE_SERIAL_DIAG || OPENLCR_FEATURE_PC_LINK
-    GPIOA_AFRH = (GPIOA_AFRH & ~0xf0UL) | 0x40UL;
-    GPIOA_MODER = (GPIOA_MODER & ~LCR_PA8_PA9_MODES) | LCR_PA8_OUT_PA9_AF;
-#else
+#if !OPENLCR_FEATURE_SERIAL_DIAG && !OPENLCR_FEATURE_PC_LINK
     GPIOA_MODER = (GPIOA_MODER & ~0x000f0000UL) | 0x00010000UL;
-#endif
-#if OPENLCR_FEATURE_PC_LINK
-    /* PA10 is USART1 RX (AF4) with a pull-up, matching the verified echo
-     * build.  RX is only drained while PC Mode is active. */
-    GPIOA_AFRH = (GPIOA_AFRH & ~0x00000f00UL) | 0x00000400UL;
-    GPIOA_MODER = (GPIOA_MODER & ~LCR_PA10_MODE_MASK) | LCR_PA10_AF;
-    GPIOA_PUPDR = (GPIOA_PUPDR & ~LCR_PA10_PULL_MASK) | LCR_PA10_PULLUP;
 #endif
 
     /* Keep Zener boost enable (PF6) explicitly driven LOW and output. */
@@ -288,9 +284,25 @@ void lcr_delay_ms(uint32_t ms)
 #if OPENLCR_FEATURE_SERIAL_DIAG || OPENLCR_FEATURE_PC_LINK
 void lcr_uart_init(uint32_t baud)
 {
+    RCC_APB2ENR |= RCC_APB2_GPIOA;
+    /* PA9 is USART1 TX (AF4). */
+    GPIOA_AFRH = (GPIOA_AFRH & ~0xf0UL) | 0x40UL;
+    GPIOA_MODER = (GPIOA_MODER & ~LCR_PA8_PA9_MODES) | LCR_PA8_OUT_PA9_AF;
+#if OPENLCR_FEATURE_PC_LINK
+    /* PA10 is USART1 RX (AF4) with a pull-up, matching the verified echo
+     * build.  Re-applying the pin mux on every init makes PC Mode robust
+     * after probe/manual activity. */
+    GPIOA_AFRH = (GPIOA_AFRH & ~0x00000f00UL) | 0x00000400UL;
+    GPIOA_MODER = (GPIOA_MODER & ~LCR_PA10_MODE_MASK) | LCR_PA10_AF;
+    GPIOA_PUPDR = (GPIOA_PUPDR & ~LCR_PA10_PULL_MASK) | LCR_PA10_PULLUP;
+#endif
     if (baud == 0UL) {
         baud = LCR_UART_BAUD;
     }
+#if OPENLCR_FEATURE_PC_LINK
+    g_uart_rx_head = 0U;
+    g_uart_rx_tail = 0U;
+#endif
     /* Stock configure_uart (0x08008e98): USARTDIV = fck/(16*baud), scaled
      * by 100, split into 12-bit mantissa and 4-bit rounded fraction.  At
      * the stock 48 MHz APB2 clock and 115200 baud this yields BRR = 417. */
@@ -305,7 +317,11 @@ void lcr_uart_init(uint32_t baud)
     REG16(LCR_USART1_BASE + 0x14UL) = 0;
     REG16(LCR_USART1_BASE + 0x08UL) = brr;
 #if OPENLCR_FEATURE_PC_LINK
-    REG16(LCR_USART1_BASE + 0x0CUL) = 0x200c; /* UE | TE | RE */
+    REG16(LCR_USART1_BASE + 0x0CUL) = 0x202c; /* UE | TE | RE | RXNEIE */
+    /* IRQ28 (USART1/2): priority 2, enabled so a 115200-baud burst is
+     * captured into the RX ring even while the 5 ms main loop is busy. */
+    REG32(NVIC_IPR_BASE + 28UL) = 0x00000080UL;
+    REG32(NVIC_ISER_BASE) = (1UL << 28);
 #else
     REG16(LCR_USART1_BASE + 0x0CUL) = 0x2008; /* UE | TE */
 #endif
@@ -331,17 +347,34 @@ void lcr_uart_puts(const char *s)
 }
 
 #if OPENLCR_FEATURE_PC_LINK
-int16_t lcr_uart_getc(void)
+void irq28_usart1_handler(void)
 {
     uint32_t sts = USART1_STS;
     if ((sts & USART_RXNE) != 0UL) {
-        return (int16_t)(REG16(LCR_USART1_BASE + 0x04UL) & 0xffUL);
+        uint8_t c = (uint8_t)(REG16(LCR_USART1_BASE + 0x04UL) & 0xffUL);
+        uint8_t next = (uint8_t)((g_uart_rx_head + 1U)
+                                 & (UART_RX_RING_SIZE - 1U));
+        if (next != g_uart_rx_tail) {
+            g_uart_rx_ring[g_uart_rx_head] = c;
+            g_uart_rx_head = next;
+        }
+        return;
     }
     if ((sts & USART_RX_ERRORS) != 0UL) {
         /* Reading SR then DR clears overrun/framing/noise flags. */
         (void)REG16(LCR_USART1_BASE + 0x04UL);
     }
-    return -1;
+}
+
+int16_t lcr_uart_getc(void)
+{
+    if (g_uart_rx_tail == g_uart_rx_head) {
+        return -1;
+    }
+    uint8_t c = g_uart_rx_ring[g_uart_rx_tail];
+    g_uart_rx_tail = (uint8_t)((g_uart_rx_tail + 1U)
+                               & (UART_RX_RING_SIZE - 1U));
+    return (int16_t)c;
 }
 #endif
 #endif

@@ -425,17 +425,13 @@ uint8_t pc_link_service(void)
         return 0U;
     }
     for (uint16_t i = 0U; i < 128U; ++i) {
-        uint32_t sts = USART1_STS;
-        if ((sts & USART_RXNE) == 0UL) {
-            if ((sts & USART_RX_ERRORS) != 0UL) {
-                (void)REG16(LCR_USART1_BASE + 0x04UL);
-            }
+        int16_t c = lcr_uart_getc();
+        if (c < 0) {
             return 0U;
         }
-        uint8_t rx = (uint8_t)(REG16(LCR_USART1_BASE + 0x04UL) & 0xffUL);
         uint8_t seq = 0U, cmd = 0U, plen = 0U;
         const uint8_t *payload = 0;
-        if (!pc_parser_feed(&g_parser, rx, &seq, &cmd,
+        if (!pc_parser_feed(&g_parser, (uint8_t)c, &seq, &cmd,
                             &payload, &plen)) {
             continue;
         }
@@ -457,9 +453,7 @@ uint8_t pc_link_service(void)
         g_tx[5U + rlen] = pc_crc8(&g_tx[2], (uint8_t)(3U + rlen));
         uint8_t n = (uint8_t)(6U + rlen);
         for (uint8_t j = 0U; j < n; ++j) {
-            while ((USART1_STS & USART_TXDE) == 0UL) {
-            }
-            REG16(LCR_USART1_BASE + 0x04UL) = g_tx[j];
+            lcr_uart_putc((char)g_tx[j]);
         }
         if (g_session_end != 0U) {
             return 1U;
@@ -555,7 +549,7 @@ static const uint8_t kSpecOffsets[19] = {
 
 static uint8_t *put_measure_fields(uint8_t *p, const uint8_t *spec)
 {
-    while (spec[1] != 0U) {
+    while (spec[0] != 0U) {
         p = put_bytes(p, &((const uint8_t *)&g_measure)[spec[0]], spec[1]);
         spec += 2;
     }

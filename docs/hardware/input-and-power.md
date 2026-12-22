@@ -250,7 +250,14 @@ v10 fixes this in clean C:
 - **Observed:** the CH341 port occasionally re-enumerated between host runs,
   but no bytes were lost during transfers. A companion should reopen the port
   and re-handshake after a disconnect instead of assuming the first open lasts.
-- **Current firmware:** the default standalone build still compiles USART1
-  bring-up out (`OPENLCR_FEATURE_SERIAL_DIAG=0`). RX support and the echo test
-  live only on the `playground/uart-link` branch until the PC-mode shell and
-  binary protocol land.
+- **PC Mode transport (hardware-verified 2026-12-22):** USART1 is brought up
+  on demand by `lcr_uart_init()` (including re-applying the PA9/PA10 AF4/pull
+  mux) when leaving Tools -> PC Mode. RX is interrupt-driven on **IRQ28**
+  (`USART1/2`) into a 128-byte ring buffer: the 5 ms main loop is much slower
+  than a 115200-baud byte, and a polling loop lost multi-byte frames while
+  manual scans held the loop. Outside PC Mode incoming bytes are buffered/
+  ignored with no output.
+- **Current firmware:** `OPENLCR_FEATURE_PC_LINK` is default-on for the explicit
+  PC Mode; `OPENLCR_FEATURE_SERIAL_DIAG` remains off, so standalone serial is
+  silent. The full v1 protocol and long-TEST/SESSION_END exit paths were
+  exercised on hardware.

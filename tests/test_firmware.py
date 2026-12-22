@@ -257,6 +257,17 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("(input_ir_switch_high() ? 1U : 0U) != g_menu_switch_state", main)
         self.assertNotIn("suspend_auto_off", main)
         # Settings payload (8 bytes) with compact v3 layout.
+        # PC-link hardware regressions: IRQ28 RX ring, pin-mux re-init, and
+        # result descriptor terminator must not regress.
+        board = src("board.c").read_text()
+        startup = src("startup.c").read_text()
+        pc_link = src("pc_link.c").read_text()
+        self.assertIn("irq28_usart1_handler", board + startup)
+        self.assertIn("REG32(NVIC_ISER_BASE) = (1UL << 28);", board)
+        self.assertIn("0x202c", board)  # UE|TE|RE|RXNEIE
+        self.assertIn("UART_RX_RING_SIZE 128U", board)
+        self.assertIn("LCR_PA10_AF", board)
+        self.assertIn("while (spec[0] != 0U)", pc_link)
         self.assertIn("SETTINGS_PAYLOAD_SIZE 8U", header("settings.h").read_text())
         self.assertNotIn("settings_deserialize_v1", settings)
         self.assertIn("OPENLCR_ZENER_SAMPLES", main)

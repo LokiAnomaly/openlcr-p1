@@ -5,8 +5,9 @@
 > USB bridge, including sustained full-duplex traffic. This document defines
 > the compact binary protocol for the explicit **PC Mode**, implemented behind
 > `OPENLCR_FEATURE_PC_LINK` (default-on) and inactive in normal standalone
-> operation. The old `OpenLCR/1` JSON-lines proposal is superseded and kept
-> only as historical context at the end of this file.
+> operation; the v1 baseline commands were exercised on hardware in PC Mode.
+> The old `OpenLCR/1` JSON-lines proposal is superseded and kept only as
+> historical context at the end of this file.
 
 ## Verified link (2026-12-22)
 
@@ -24,6 +25,14 @@ occasionally re-enumerated between host runs; the companion must reopen the
 port and re-handshake rather than assume one open lasts. Because the CH341 is
 a generic bridge, port selection must be explicit and the device must
 identify itself through the protocol.
+
+Full PC Mode protocol hardware verification (2026-12-22): `PING`, `HELLO`,
+`STATUS_GET`, `DIAG_GET`, `CAL_GET`, settings write/restore, raw
+`READ_CHUNK` snapshots, component/Zener acquisitions and latched results,
+manual/DHT/Pot getters and hold, IR get/history/reset, error/CRC cases,
+`SESSION_END`, and long-TEST exit all passed on the tester. RX uses USART1
+IRQ28 with a 128-byte ring so frames are not lost during the 5 ms main-loop
+work; entering PC Mode re-applies the PA9/PA10 pin mux before enabling UART.
 
 Normal-mode serial carries **no** upgrade protocol. Firmware update remains on
 the separate stock bootloader path documented in

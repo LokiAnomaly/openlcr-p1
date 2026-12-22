@@ -111,6 +111,7 @@
 #define USART1_CR3            REG32(LCR_USART1_BASE + 0x14UL)
 #define USART_TXDE            0x0080UL
 #define USART_RXNE            0x0020UL
+#define USART_RXNEIE          0x0020UL
 #define USART_RX_ERRORS       0x000fUL /* PE | FE | NF | ORE */
 
 #define SYSTICK_CTRL          REG32(LCR_SYSTICK_BASE + 0x00UL)

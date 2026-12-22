@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "board.h"
+#include "config.h"
 #include "ir.h"
 #include "timing.h"
 
@@ -40,7 +41,13 @@ const uintptr_t vector_table[48] __attribute__((section(".vectors"), used)) = {
     [33] = (uintptr_t)irq17_tim4_handler, /* IRQ17: TIM4 */
     [34] = TRAP, [35] = TRAP, [36] = (uintptr_t)irq20_tim6_handler, /* IRQ20: TIM6 */
     [37] = TRAP, [38] = TRAP, [39] = TRAP,
-    [40] = TRAP, [41] = TRAP, [42] = TRAP, [43] = TRAP, [44] = TRAP, [45] = TRAP,
+    [40] = TRAP, [41] = TRAP, [42] = TRAP, [43] = TRAP,
+#if OPENLCR_FEATURE_PC_LINK
+    [44] = (uintptr_t)irq28_usart1_handler, /* IRQ28: USART1/USART2 */
+#else
+    [44] = TRAP,
+#endif
+    [45] = TRAP,
     [46] = TRAP, [47] = (uintptr_t)irq31_comparator_handler, /* IRQ31: COMP/EXTI18 */
 };
 
