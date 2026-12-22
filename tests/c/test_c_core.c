@@ -5,12 +5,12 @@
 #include <string.h>
 
 #include "dht_decode.h"
-#include "i18n.h"
 #include "ir_decode.h"
 #include "math.h"
 #include "nec_decode.h"
 #include "pc_codec.h"
 #include "settings.h"
+#include "ui_text.h"
 
 typedef struct {
     uint16_t lead0;
@@ -360,24 +360,10 @@ int main(void)
     check(udiv64_32(0x123456789abcULL, 1000000UL) == (uint32_t)(0x123456789abcULL / 1000000ULL),
           "udiv64_32");
 
-    /* i18n table completeness, width budget and UTF-8 decoding. */
-    for (uint32_t id = 0U; id < (uint32_t)STR_COUNT; ++id) {
-        const char *str = i18n_text((text_id_t)id);
-        check(str != NULL && str[0] != '\0', "i18n entry present");
-        check(i18n_text_cells(str) <= 21U, "i18n entry fits 21 cells");
-    }
-    check(i18n_text(STR_COUNT) != NULL, "out-of-range i18n id is safe");
-    check(i18n_text_cells("OpenLCR") == 7U, "i18n cells ASCII");
-    const char *greek = "\xce\xa9"; /* U+03A9 */
-    const char *p = greek;
-    check(i18n_utf8_next(&p) == 0x03a9U && *p == '\0', "utf8 2-byte decode");
-    const char *euro = "\xe2\x82\xac";
-    p = euro;
-    check(i18n_utf8_next(&p) == 0x20acU && *p == '\0', "utf8 3-byte decode");
-    check(i18n_text_cells(greek) == 1U, "utf8 cell count");
-    const char *bad = "\xff" "A";
-    p = bad;
-    check(i18n_utf8_next(&p) == 0xfffdU && *p == 'A', "utf8 invalid fallback");
+    /* ASCII text-cell helpers for the English-only UI. */
+    check(ui_text_cells("OpenLCR") == 7U, "ASCII text cells");
+    check(ui_text_cells("") == 0U, "empty text cells");
+    check(ui_text_cells("TEST:OK ZENER:Next") == 18U, "max hint cells");
 
     /* Runtime settings validation and serialization. */
     settings_reset_defaults();

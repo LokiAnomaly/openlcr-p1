@@ -136,7 +136,7 @@ def build(directory, verbose=False, build_date=None):
         objects = []
         # Keep cycle/timing-sensitive acquisition/capture drivers at -Os;
         # compress UI/logic modules and SysTick-delayed LCD with -Oz.
-        oz_files = {"render.c", "menu.c", "manual.c", "main.c", "i18n.c",
+        oz_files = {"render.c", "menu.c", "manual.c", "main.c",
                     "ir.c", "ir_decode.c", "nec_decode.c", "dht.c",
                     "dht_decode.c", "settings.c", "storage.c", "math.c",
                     "inputs.c", "runtime.c", "ui_assets.c", "ui_text.c",

@@ -1,4 +1,4 @@
-/* ST7735-compatible 128x128 bit-banged LCD driver and 6x12 UTF-8 text.
+/* ST7735-compatible 128x128 bit-banged LCD driver and 6x12 ASCII text.
  *
  * Hardware mapping, reset timing, initialization table and orientation follow
  * the verified early bring-up / stock init sequences.  Rendering is deliberately
@@ -10,7 +10,6 @@
 
 #include "board.h"
 #include "config.h"
-#include "i18n.h"
 #include "ui_assets.h"
 
 #define LCD_RST_PIN   LCR_LCD_RST_PIN
@@ -240,10 +239,10 @@ void lcr_lcd_draw_char12(uint8_t x, uint8_t y, char c, uint16_t fg, uint16_t bg)
     if (x + UI_FONT_WIDTH > LCR_LCD_WIDTH || y + UI_FONT_HEIGHT > LCR_LCD_HEIGHT) {
         return;
     }
-    lcd_draw_glyph(x, y, ui_font_lookup((uint32_t)(uint8_t)c), fg, bg);
+    lcd_draw_glyph(x, y, ui_font_lookup((uint8_t)c), fg, bg);
 }
 
-/* Draw a UTF-8 string in 6x12 cells.  All glyphs of the string are streamed
+/* Draw an ASCII string in 6x12 cells.  All glyphs of the string are streamed
  * through one LCD window (12 rows, row-major) instead of issuing one window
  * command per character.  Text is clipped to the right/bottom screen edge. */
 void lcr_lcd_draw_text12(uint8_t x, uint8_t y, const char *text, uint16_t fg, uint16_t bg)
@@ -254,13 +253,9 @@ void lcr_lcd_draw_text12(uint8_t x, uint8_t y, const char *text, uint16_t fg, ui
     uint8_t max_cells = (uint8_t)((LCR_LCD_WIDTH - x) / UI_FONT_WIDTH);
     const uint8_t *glyphs[21];
     uint8_t cells = 0U;
-    const char *p = text;
-    while (*p != '\0' && cells < max_cells && cells < 21U) {
-        uint32_t cp = i18n_utf8_next(&p);
-        if (cp == 0U) {
-            break;
-        }
-        glyphs[cells++] = ui_font_lookup(cp);
+    uint8_t i = 0U;
+    while (text[i] != '\0' && cells < max_cells && cells < 21U) {
+        glyphs[cells++] = ui_font_lookup((uint8_t)text[i++]);
     }
     if (cells == 0U) {
         return;

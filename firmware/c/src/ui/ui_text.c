@@ -1,5 +1,14 @@
 #include "ui_text.h"
 
+uint8_t ui_text_cells(const char *text)
+{
+    uint8_t cells = 0U;
+    while (text[cells] != '\0' && cells < 255U) {
+        ++cells;
+    }
+    return cells;
+}
+
 uint8_t ui_center_x_cells(uint8_t cells)
 {
     if (cells > 21U) {

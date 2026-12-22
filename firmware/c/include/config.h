@@ -1,7 +1,7 @@
 /* OpenLCR-P1 compile-time configuration.
  *
  * Everything that selects a build profile lives here: firmware version,
- * build date, localization, optional features and factory defaults.  Runtime
+ * build date, optional features and factory defaults.  Runtime
  * user settings (buzzer, auto-off, continuity threshold) are stored in the
  * final-page persistence record; defaults apply on a fresh/restored device.
  *
@@ -20,17 +20,6 @@
  * reproduce a reviewed artifact byte-for-byte. */
 #ifndef OPENLCR_BUILD_DATE
 #define OPENLCR_BUILD_DATE       __DATE__
-#endif
-
-/* --------------------------------------------------------------------------
- * Localization (one language per firmware image)
- * Select with -DOPENLCR_LANG=OPENLCR_LANG_xx or by editing the default.
- * Each language provides its own string table in firmware/c/src/ui/i18n.c.
- * -------------------------------------------------------------------------- */
-#define OPENLCR_LANG_EN 1
-
-#ifndef OPENLCR_LANG
-#define OPENLCR_LANG OPENLCR_LANG_EN
 #endif
 
 /* --------------------------------------------------------------------------

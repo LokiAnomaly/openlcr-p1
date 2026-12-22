@@ -5,10 +5,6 @@
 
 #include "ui_assets.h"
 
-#if UI_EXTRA_FONT_COUNT > 0U
-extern const ui_extra_glyph_t g_ui_extra_font[UI_EXTRA_FONT_COUNT];
-#endif
-
 const uint8_t g_ui_font6x12[UI_FONT_GLYPHS][UI_FONT_HEIGHT] = {
     {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
     {0x00, 0x00, 0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x00, 0x04, 0x00, 0x00},
@@ -132,7 +128,7 @@ const uint8_t g_ui_battery_bits[108] = {
     0xc7, 0x00, 0x00, 0x07, 0x80, 0x00, 0x0f, 0xc0, 0x00, 0x1f,
 };
 
-const uint8_t *ui_font_lookup(uint32_t codepoint)
+const uint8_t *ui_font_lookup(uint8_t codepoint)
 {
     if (codepoint >= UI_FONT_FIRST && codepoint <= UI_FONT_LAST) {
         uint8_t index = g_ui_font_index[codepoint - UI_FONT_FIRST];
@@ -140,12 +136,5 @@ const uint8_t *ui_font_lookup(uint32_t codepoint)
             return g_ui_font6x12[index - 1U];
         }
     }
-#if UI_EXTRA_FONT_COUNT > 0U
-    for (uint32_t i = 0U; i < UI_EXTRA_FONT_COUNT; ++i) {
-        if (g_ui_extra_font[i].codepoint == codepoint) {
-            return g_ui_extra_font[i].rows;
-        }
-    }
-#endif
-    return g_ui_font6x12[0]; /* blank cell for unsupported codepoints */
+    return g_ui_font6x12[0]; /* blank cell for unsupported characters */
 }

@@ -31,7 +31,7 @@
 #include "config.h"
 #include "dht.h"
 #include "dht_decode.h"
-#include "i18n.h"
+#include "ui_strings.h"
 #include "inputs.h"
 #include "lcd.h"
 #include "math.h"
@@ -192,7 +192,7 @@ static void text_at(uint8_t x, uint8_t y, const char *s, uint16_t fg)
 
 static void text_centered(uint8_t y, const char *s, uint16_t fg)
 {
-    text_at(ui_center_x_cells(i18n_text_cells(s)), y, s, fg);
+    text_at(ui_center_x_cells(ui_text_cells(s)), y, s, fg);
 }
 
 static bool mode_is_dht(uint8_t mode)
@@ -264,7 +264,7 @@ static void draw_badge(void)
     }
     lcr_lcd_fill_rect(0U, 2U, 24U, 14U, MANUAL_BG);
     if (g_hold != 0U) {
-        text_at(0U, 4U, LCR_TR(STR_MANUAL_HOLD), MANUAL_DIM);
+        text_at(0U, 4U, STR_MANUAL_HOLD, MANUAL_DIM);
     }
 }
 
@@ -285,8 +285,8 @@ static void patch_field_fg(char *drawn, uint8_t cap, const char *value,
     if (ui_text_same(drawn, value)) {
         return;
     }
-    uint8_t old_cells = (uint8_t)i18n_text_cells(drawn);
-    uint8_t new_cells = (uint8_t)i18n_text_cells(value);
+    uint8_t old_cells = (uint8_t)ui_text_cells(drawn);
+    uint8_t new_cells = (uint8_t)ui_text_cells(value);
     uint8_t cells = (old_cells > new_cells) ? old_cells : new_cells;
     uint8_t keep = 0U;
     if (old_cells == new_cells) {
@@ -777,14 +777,14 @@ static bool accumulate_sample(const manual_sample_t *sample, bool *cleared)
 
 static const char *threshold_text(void)
 {
-    static const text_id_t ids[4] = {
+    static const char *const ids[4] = {
         STR_CONT_5, STR_CONT_10, STR_CONT_50, STR_CONT_100
     };
     uint8_t code = settings_const()->continuity_code;
     if (code >= (uint8_t)SETTINGS_CONT_COUNT) {
         code = (uint8_t)SETTINGS_CONT_10OHM;
     }
-    return LCR_TR(ids[code]);
+    return ids[code];
 }
 
 static uint16_t resistance_status(char *status, uint8_t cap)
@@ -792,14 +792,14 @@ static uint16_t resistance_status(char *status, uint8_t cap)
     if (g_mode == (uint8_t)MANUAL_MODE_CONTINUITY) {
         if (g_res_valid != 0U
             && g_res_deci <= (uint64_t)settings_continuity_ohms() * 10ULL) {
-            ui_text_copy(status, LCR_TR(STR_CONTINUITY), cap);
+            ui_text_copy(status, STR_CONTINUITY, cap);
             return MANUAL_ACCENT;
         }
     } else if (g_res_valid != 0U) {
-        ui_text_copy(status, LCR_TR(g_hold ? STR_MANUAL_HOLD : STR_MANUAL_LIVE), cap);
+        ui_text_copy(status, g_hold ? STR_MANUAL_HOLD : STR_MANUAL_LIVE, cap);
         return g_hold ? MANUAL_DIM : MANUAL_ACCENT;
     }
-    ui_text_copy(status, LCR_TR(STR_MANUAL_OPEN), cap);
+    ui_text_copy(status, STR_MANUAL_OPEN, cap);
     return MANUAL_DIM;
 }
 
@@ -817,11 +817,11 @@ static void resistance_screen_update(void)
         draw_badge();
         if (g_mode == (uint8_t)MANUAL_MODE_CONTINUITY) {
             char line[24];
-            build_labeled(line, LCR_TR(STR_MANUAL_THRESH), threshold_text());
+            build_labeled(line, STR_MANUAL_THRESH, threshold_text());
             text_centered(70U, line, MANUAL_DIM);
         }
-        text_at(5U, 86U, LCR_TR(STR_VALUE), MANUAL_FG);
-        text_centered(114U, LCR_TR(STR_MANUAL_HINT), MANUAL_FG);
+        text_at(5U, 86U, STR_VALUE, MANUAL_FG);
+        text_centered(114U, STR_MANUAL_HINT, MANUAL_FG);
         g_res_bg_valid = 1U;
         g_res_drawn_mode = g_mode;
         g_res_drawn_valid = valid;
@@ -843,7 +843,7 @@ static void resistance_screen_update(void)
                        status, 100U, fg);
 }
 
-static text_id_t pot_status_id(void)
+static const char *pot_status_text(void)
 {
     if (g_pot_track_status == POT_STATUS_OK) {
         return STR_STATUS_OK;
@@ -859,8 +859,8 @@ static text_id_t pot_status_id(void)
 
 static const char *pot_prompt(void)
 {
-    return LCR_TR((g_pot_signal_miss >= POT_MISS_LIMIT)
-                  ? STR_MANUAL_OPEN : STR_POT_TURN);
+    return (g_pot_signal_miss >= POT_MISS_LIMIT)
+                  ? STR_MANUAL_OPEN : STR_POT_TURN;
 }
 
 static uint16_t pot_status_color(void)
@@ -878,7 +878,7 @@ static void pot_info_screen_update(void)
 {
     bool mapped = (g_pot_mapped != 0U && g_pot_valid != 0U);
     if (g_info_bg_valid == 0U || g_info_pot_mapped != (mapped ? 1U : 0U)) {
-        ui_draw_manual_info_backdrop(LCR_TR(STR_POT_INFO), LCR_TR(STR_ZENER_BACK_HINT));
+        ui_draw_manual_info_backdrop(STR_POT_INFO, STR_ZENER_BACK_HINT);
         draw_badge();
         g_info_bg_valid = 1U;
         g_info_pot_mapped = mapped ? 1U : 0U;
@@ -886,9 +886,9 @@ static void pot_info_screen_update(void)
             g_info_lines[i][0] = '\0';
         }
         if (mapped) {
-            text_at(4U, 28U, LCR_TR(STR_MANUAL_TOTAL), MANUAL_FG);
-            text_at(4U, 42U, LCR_TR(STR_L), MANUAL_FG);
-            text_at(4U, 56U, LCR_TR(STR_MANUAL_R), MANUAL_FG);
+            text_at(4U, 28U, STR_MANUAL_TOTAL, MANUAL_FG);
+            text_at(4U, 42U, STR_L, MANUAL_FG);
+            text_at(4U, 56U, STR_MANUAL_R, MANUAL_FG);
             char prefix[24];
             uint8_t n = 0U;
             prefix[0] = '\0';
@@ -898,11 +898,11 @@ static void pot_info_screen_update(void)
             pin[1] = '\0';
             ui_text_append(prefix, &n, pin, 21U);
             ui_text_append(prefix, &n, " ", 21U);
-            ui_text_append(prefix, &n, LCR_TR(STR_MANUAL_POS), 21U);
+            ui_text_append(prefix, &n, STR_MANUAL_POS, 21U);
             text_at(4U, 70U, prefix, MANUAL_FG);
-            text_at(4U, 84U, LCR_TR(STR_POT_SPAN_LABEL), MANUAL_FG);
-            text_at(4U, 98U, LCR_TR(STR_POT_TRACK_LABEL), MANUAL_FG);
-            text_at(76U, 98U, LCR_TR(STR_POT_MIS), MANUAL_FG);
+            text_at(4U, 84U, STR_POT_SPAN_LABEL, MANUAL_FG);
+            text_at(4U, 98U, STR_POT_TRACK_LABEL, MANUAL_FG);
+            text_at(76U, 98U, STR_POT_MIS, MANUAL_FG);
         }
     }
     if (!mapped) {
@@ -939,7 +939,7 @@ static void pot_info_screen_update(void)
     patch_field_fg(g_info_lines[4], sizeof(g_info_lines[4]), val,
                    40U, 84U, MANUAL_FG);
     patch_field_fg(g_info_lines[5], sizeof(g_info_lines[5]),
-                   LCR_TR(pot_status_id()), 46U, 98U, pot_status_color());
+                   pot_status_text(), 46U, 98U, pot_status_color());
     n = 0U;
     val[0] = '\0';
     ui_format_u32(g_pot_mismatch, num);
@@ -964,7 +964,7 @@ static void pot_screen_update(void)
     if (bg_changed) {
         ui_draw_pot_backdrop(mapped ? 1U : 0U, g_pot_wiper, g_pot_end_a, g_pot_end_b);
         draw_badge();
-        text_centered(114U, LCR_TR(STR_HOLD_INFO_HINT), MANUAL_FG);
+        text_centered(114U, STR_HOLD_INFO_HINT, MANUAL_FG);
         g_pot_bg_valid = 1U;
         g_pot_drawn_mapped = mapped ? 1U : 0U;
         g_pot_drawn_wiper = g_pot_wiper;
@@ -975,7 +975,7 @@ static void pot_screen_update(void)
             g_pot_lines[i][0] = '\0';
         }
         if (mapped) {
-            text_at(4U, 70U, LCR_TR(STR_MANUAL_TOTAL), MANUAL_FG);
+            text_at(4U, 70U, STR_MANUAL_TOTAL, MANUAL_FG);
             char prefix[24];
             uint8_t n = 0U;
             prefix[0] = '\0';
@@ -985,10 +985,10 @@ static void pot_screen_update(void)
             pin[1] = '\0';
             ui_text_append(prefix, &n, pin, 21U);
             ui_text_append(prefix, &n, " ", 21U);
-            ui_text_append(prefix, &n, LCR_TR(STR_MANUAL_POS), 21U);
+            ui_text_append(prefix, &n, STR_MANUAL_POS, 21U);
             text_at(4U, 84U, prefix, MANUAL_FG);
-            text_at(4U, 98U, LCR_TR(STR_POT_TRACK_LABEL), MANUAL_FG);
-            text_at(76U, 98U, LCR_TR(STR_POT_ERR), MANUAL_FG);
+            text_at(4U, 98U, STR_POT_TRACK_LABEL, MANUAL_FG);
+            text_at(76U, 98U, STR_POT_ERR, MANUAL_FG);
         }
     }
     if (!mapped || g_pot_valid == 0U) {
@@ -1022,7 +1022,7 @@ static void pot_screen_update(void)
     patch_field_fg(g_pot_lines[1], sizeof(g_pot_lines[1]), val,
                    52U, 84U, MANUAL_FG);
     patch_field_fg(g_pot_lines[2], sizeof(g_pot_lines[2]),
-                   LCR_TR(pot_status_id()), 46U, 98U, pot_status_color());
+                   pot_status_text(), 46U, 98U, pot_status_color());
     ui_format_u32((uint32_t)g_pot_faults, num);
     patch_field_fg(g_pot_lines[3], sizeof(g_pot_lines[3]), num,
                    106U, 98U, MANUAL_FG);
@@ -1030,27 +1030,27 @@ static void pot_screen_update(void)
 
 /* -------------------- DHT screen updates -------------------- */
 
-static uint8_t label_value_x(text_id_t label)
+static uint8_t label_value_x(const char *label)
 {
-    return (uint8_t)(4U + i18n_text_cells(LCR_TR(label)) * 6U + 6U);
+    return (uint8_t)(4U + ui_text_cells(label) * 6U + 6U);
 }
 
 static void dht_info_screen_update(void)
 {
     if (g_info_bg_valid == 0U) {
-        ui_draw_manual_info_backdrop(LCR_TR(STR_DHT_INFO_TITLE),
-                                     LCR_TR(STR_ZENER_BACK_HINT));
+        ui_draw_manual_info_backdrop(STR_DHT_INFO_TITLE,
+                                     STR_ZENER_BACK_HINT);
         draw_badge();
         g_info_bg_valid = 1U;
         for (uint8_t i = 0U; i < 6U; ++i) {
             g_info_lines[i][0] = '\0';
         }
-        text_at(4U, 28U, LCR_TR(STR_DHT_TYPE_LABEL), MANUAL_FG);
-        text_at(4U, 42U, LCR_TR(STR_DHT_PINS_LABEL), MANUAL_FG);
-        text_at(4U, 56U, LCR_TR(STR_DHT_RAW_LABEL), MANUAL_FG);
-        text_at(4U, 70U, LCR_TR(STR_DHT_CHECK_LABEL), MANUAL_FG);
-        text_at(4U, 84U, LCR_TR(STR_DHT_FRAMES_ERR), MANUAL_FG);
-        text_at(4U, 98U, LCR_TR(STR_DHT_LAST_LABEL), MANUAL_FG);
+        text_at(4U, 28U, STR_DHT_TYPE_LABEL, MANUAL_FG);
+        text_at(4U, 42U, STR_DHT_PINS_LABEL, MANUAL_FG);
+        text_at(4U, 56U, STR_DHT_RAW_LABEL, MANUAL_FG);
+        text_at(4U, 70U, STR_DHT_CHECK_LABEL, MANUAL_FG);
+        text_at(4U, 84U, STR_DHT_FRAMES_ERR, MANUAL_FG);
+        text_at(4U, 98U, STR_DHT_LAST_LABEL, MANUAL_FG);
     }
     char line[24];
     char val[24];
@@ -1058,9 +1058,9 @@ static void dht_info_screen_update(void)
 
     const char *type_s = "--";
     if (g_dht_type == DHT_TYPE_DHT11) {
-        type_s = LCR_TR(STR_TEST_DHT11);
+        type_s = STR_TEST_DHT11;
     } else if (g_dht_type == DHT_TYPE_DHT22) {
-        type_s = LCR_TR(STR_TEST_DHT22);
+        type_s = STR_TEST_DHT22;
     }
     patch_field(g_info_lines[0], sizeof(g_info_lines[0]), type_s,
                 label_value_x(STR_DHT_TYPE_LABEL), 28U);
@@ -1104,7 +1104,7 @@ static void dht_info_screen_update(void)
     if (g_dht_have_raw == 0U) {
         ui_text_append(line, &n, "--", 21U);
     } else {
-        ui_text_append(line, &n, LCR_TR(g_dht_checksum_ok ? STR_STATUS_OK : STR_STATUS_ERR), 21U);
+        ui_text_append(line, &n, g_dht_checksum_ok ? STR_STATUS_OK : STR_STATUS_ERR, 21U);
     }
     patch_field(g_info_lines[3], sizeof(g_info_lines[3]), line,
                 label_value_x(STR_DHT_CHECK_LABEL), 70U);
@@ -1123,13 +1123,13 @@ static void dht_info_screen_update(void)
     n = 0U;
     const char *last_s = "--";
     if (g_dht_last_status == 0U) {
-        last_s = LCR_TR(STR_STATUS_OK);
+        last_s = STR_STATUS_OK;
     } else if (g_dht_last_status == 1U) {
-        last_s = LCR_TR(STR_DHT_NO_RESP);
+        last_s = STR_DHT_NO_RESP;
     } else if (g_dht_last_status == 2U) {
-        last_s = LCR_TR(STR_DHT_CHECKSUM);
+        last_s = STR_DHT_CHECKSUM;
     } else if (g_dht_last_status == 3U) {
-        last_s = LCR_TR(STR_DHT_BAD_DATA);
+        last_s = STR_DHT_BAD_DATA;
     }
     ui_text_append(line, &n, last_s, 21U);
     patch_field(g_info_lines[5], sizeof(g_info_lines[5]), line,
@@ -1174,13 +1174,13 @@ static void dht_screen_update(void)
         g_dht_drawn_hum[0] = '\0';
         g_dht_drawn_temp[0] = '\0';
         if (state == 1U) {
-            text_centered(86U, LCR_TR(STR_DHT_DETECTING), MANUAL_DIM);
+            text_centered(86U, STR_DHT_DETECTING, MANUAL_DIM);
         } else if (state == 2U) {
-            text_id_t err = (g_dht_status == 2U) ? STR_DHT_CHECKSUM : STR_DHT_NO_RESP;
-            text_centered(86U, LCR_TR(err), MANUAL_FG);
+            const char *err = (g_dht_status == 2U) ? STR_DHT_CHECKSUM : STR_DHT_NO_RESP;
+            text_centered(86U, err, MANUAL_FG);
         } else {
-            text_at(4U, 80U, LCR_TR(STR_DHT_HUMIDITY), MANUAL_DIM);
-            text_at(4U, 95U, LCR_TR(STR_DHT_TEMP), MANUAL_DIM);
+            text_at(4U, 80U, STR_DHT_HUMIDITY, MANUAL_DIM);
+            text_at(4U, 95U, STR_DHT_TEMP, MANUAL_DIM);
             text_at(112U, 80U, "%", MANUAL_DIM);
             text_at(112U, 95U, "C", MANUAL_DIM);
         }
@@ -1189,7 +1189,7 @@ static void dht_screen_update(void)
     uint8_t recheck_code = (uint8_t)(recheck ? 1U : 0U);
     if (g_dht_drawn_recheck != recheck_code) {
         lcr_lcd_fill_rect(0U, 112U, 128U, 15U, MANUAL_BG);
-        text_centered(114U, LCR_TR(recheck ? STR_DHT_RECHECK_HINT : STR_HOLD_INFO_HINT),
+        text_centered(114U, recheck ? STR_DHT_RECHECK_HINT : STR_HOLD_INFO_HINT,
                       MANUAL_FG);
         g_dht_drawn_recheck = recheck_code;
     }

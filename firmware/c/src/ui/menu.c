@@ -21,7 +21,7 @@
 #include "board.h"
 #include "calibration.h"
 #include "config.h"
-#include "i18n.h"
+#include "ui_strings.h"
 #include "inputs.h"
 #include "lcd.h"
 #include "manual.h"
@@ -63,7 +63,7 @@ typedef enum {
     SCREEN_ABOUT
 } menu_screen_t;
 
-static const text_id_t kMenuItems[ITEM_COUNT] = {
+static const char *const kMenuItems[ITEM_COUNT] = {
     STR_MENU_MEASUREMENTS,
     STR_MANUAL_THRESH,
     STR_MENU_BUZZER,
@@ -75,7 +75,7 @@ static const text_id_t kMenuItems[ITEM_COUNT] = {
     STR_MENU_ABOUT,
 };
 
-static const text_id_t kMeasurementItems[4] = {
+static const char *const kMeasurementItems[4] = {
     STR_CONTINUITY, STR_TEST_LIVER, STR_TEST_DHT, STR_POT_TITLE
 };
 static const uint8_t kManualModes[4] = {
@@ -103,7 +103,7 @@ static void text_at(uint8_t x, uint8_t y, const char *s, uint16_t fg, uint16_t b
 
 static void text_centered(uint8_t y, const char *s, uint16_t fg)
 {
-    text_at(ui_center_x_cells(i18n_text_cells(s)), y, s, fg, MENU_BG);
+    text_at(ui_center_x_cells(ui_text_cells(s)), y, s, fg, MENU_BG);
 }
 
 static void screen_begin(void)
@@ -112,26 +112,25 @@ static void screen_begin(void)
     lcr_lcd_clear(MENU_BG);
 }
 
-static void draw_title_divider(text_id_t title)
+static void draw_title_divider(const char *title)
 {
-    text_at(4U, 4U, LCR_TR(title), MENU_FG, MENU_BG);
+    text_at(4U, 4U, title, MENU_FG, MENU_BG);
     lcr_lcd_fill_rect(0U, 18U, 128U, 1U, MENU_DIM);
 }
 
 /* Replace only the title/badge row, keeping the divider and footer intact. */
-static void draw_title_only(text_id_t title)
+static void draw_title_only(const char *title)
 {
     lcr_lcd_fill_rect(0U, 2U, 128U, 16U, MENU_BG);
-    text_at(4U, 4U, LCR_TR(title), MENU_FG, MENU_BG);
+    text_at(4U, 4U, title, MENU_FG, MENU_BG);
 }
 
-static void draw_label_value(uint8_t y, text_id_t label, uint32_t value)
+static void draw_label_value(uint8_t y, const char *label, uint32_t value)
 {
-    const char *lbl = LCR_TR(label);
     char num[11];
     ui_format_u32(value, num);
-    text_at(4U, y, lbl, MENU_FG, MENU_BG);
-    uint8_t x = (uint8_t)(4U + i18n_text_cells(lbl) * 6U + 6U);
+    text_at(4U, y, label, MENU_FG, MENU_BG);
+    uint8_t x = (uint8_t)(4U + ui_text_cells(label) * 6U + 6U);
     text_at(x, y, num, MENU_FG, MENU_BG);
 }
 
@@ -146,27 +145,27 @@ static const char *item_value_text(uint8_t item)
     switch (item) {
     case ITEM_CONT_THRESH:
         switch ((settings_continuity_t)s->continuity_code) {
-        case SETTINGS_CONT_5OHM: return LCR_TR(STR_CONT_5);
-        case SETTINGS_CONT_50OHM: return LCR_TR(STR_CONT_50);
-        case SETTINGS_CONT_100OHM: return LCR_TR(STR_CONT_100);
+        case SETTINGS_CONT_5OHM: return STR_CONT_5;
+        case SETTINGS_CONT_50OHM: return STR_CONT_50;
+        case SETTINGS_CONT_100OHM: return STR_CONT_100;
         case SETTINGS_CONT_10OHM:
-        default: return LCR_TR(STR_CONT_10);
+        default: return STR_CONT_10;
         }
     case ITEM_BUZZER:
         return settings_buzzer_text();
     case ITEM_AUTO_OFF:
         switch ((settings_auto_off_t)s->auto_off_code) {
         case SETTINGS_AUTO_OFF_30S:
-            return LCR_TR(STR_AUTO_30S);
+            return STR_AUTO_30S;
         case SETTINGS_AUTO_OFF_60S:
-            return LCR_TR(STR_AUTO_60S);
+            return STR_AUTO_60S;
         case SETTINGS_AUTO_OFF_120S:
-            return LCR_TR(STR_AUTO_120S);
+            return STR_AUTO_120S;
         case SETTINGS_AUTO_OFF_300S:
-            return LCR_TR(STR_AUTO_300S);
+            return STR_AUTO_300S;
         case SETTINGS_AUTO_OFF_OFF:
         default:
-            return LCR_TR(STR_OFF);
+            return STR_OFF;
         }
     default:
         return 0;
@@ -183,7 +182,7 @@ static void draw_menu_row(uint8_t y, const char *label, const char *value,
     }
     text_at(4U, y, label, fg, bg);
     if (value != 0) {
-        uint8_t cells = i18n_text_cells(value);
+        uint8_t cells = ui_text_cells(value);
         uint8_t x = (uint8_t)(128U - 4U - cells * 6U);
         text_at(x, y, value, fg, bg);
     }
@@ -198,7 +197,7 @@ static void draw_row_ex(uint8_t item, bool selected, bool bg_cleared)
     if (slot >= MENU_VISIBLE_ROWS) {
         return;
     }
-    draw_menu_row(row_y(slot), LCR_TR(kMenuItems[item]), item_value_text(item),
+    draw_menu_row(row_y(slot), kMenuItems[item], item_value_text(item),
                   selected, bg_cleared);
 }
 
@@ -235,11 +234,11 @@ static void draw_page_rows(void)
     }
 }
 
-static void draw_list_chrome(text_id_t title)
+static void draw_list_chrome(const char *title)
 {
     screen_begin();
     draw_title_divider(title);
-    text_centered(114U, LCR_TR(STR_MENU_HINT), MENU_FG);
+    text_centered(114U, STR_MENU_HINT, MENU_FG);
 }
 
 static void draw_list_full(void)
@@ -264,7 +263,7 @@ static void advance_selection(void)
 
 static void draw_measure_row(uint8_t slot, bool bg_cleared)
 {
-    draw_menu_row(row_y(slot), LCR_TR(kMeasurementItems[slot]), 0,
+    draw_menu_row(row_y(slot), kMeasurementItems[slot], 0,
                   g_sub_sel == slot, bg_cleared);
 }
 
@@ -317,11 +316,10 @@ static void draw_calibration_detail(void)
 {
     screen_begin();
     draw_title_divider(STR_MENU_CALIBRATION);
-    bool calibrated = (g_cal_payload[6] != 0U || g_cal_payload[7] != 0U
-                       || g_cal_payload[8] != 0U);
-    text_centered(50U, LCR_TR(calibrated ? STR_CALIBRATED : STR_USING_DEFAULTS),
+    bool calibrated = calibration_timing_nonzero();
+    text_centered(50U, calibrated ? STR_CALIBRATED : STR_USING_DEFAULTS,
                   calibrated ? MENU_FG : MENU_DIM);
-    text_centered(114U, LCR_TR(STR_CAL_HINT), MENU_FG);
+    text_centered(114U, STR_CAL_HINT, MENU_FG);
 }
 
 /* Approximate 4-segment battery gauge drawn from the stock battery ADC
@@ -358,28 +356,28 @@ static void draw_diagnostics_detail(void)
 
     uint16_t scaled = adc_average_scaled(LCR_ADC_CH_BATTERY, 12U, 10U);
     uint32_t battery_mv = (uint32_t)scaled * 2UL;
-    const char *bat_lbl = LCR_TR(STR_BAT);
+    const char *bat_lbl = STR_BAT;
     char num[11];
     ui_format_u32(battery_mv, num);
     text_at(4U, 34U, bat_lbl, MENU_FG, MENU_BG);
-    uint8_t x = (uint8_t)(4U + i18n_text_cells(bat_lbl) * 6U + 6U);
+    uint8_t x = (uint8_t)(4U + ui_text_cells(bat_lbl) * 6U + 6U);
     text_at(x, 34U, num, MENU_FG, MENU_BG);
-    text_at((uint8_t)(x + i18n_text_cells(num) * 6U + 2U), 34U, "mV", MENU_FG, MENU_BG);
+    text_at((uint8_t)(x + ui_text_cells(num) * 6U + 2U), 34U, "mV", MENU_FG, MENU_BG);
     draw_battery_icon(96U, 32U, battery_mv);
 
     draw_label_value(52U, STR_DIAG_SCALE, (uint32_t)adc_get_scale());
     draw_label_value(66U, STR_DIAG_T21, (uint32_t)g_cal_payload[8]);
     draw_label_value(80U, STR_DIAG_T20, (uint32_t)g_cal_payload[7]);
     draw_label_value(94U, STR_DIAG_T10, (uint32_t)g_cal_payload[6]);
-    text_centered(114U, LCR_TR(STR_DETAIL_HINT), MENU_FG);
+    text_centered(114U, STR_DETAIL_HINT, MENU_FG);
 }
 
 static void draw_confirm_reset(void)
 {
     screen_begin();
     draw_title_divider(STR_MENU_DEFAULTS);
-    text_centered(50U, LCR_TR(STR_CONFIRM_RESET), MENU_FG);
-    text_centered(114U, LCR_TR(STR_HINT_NO_YES), MENU_FG);
+    text_centered(50U, STR_CONFIRM_RESET, MENU_FG);
+    text_centered(114U, STR_HINT_NO_YES, MENU_FG);
 }
 
 /* Convert the compiler __DATE__ format ("Mmm dd yyyy") to ISO "yyyy-mm-dd".
@@ -423,7 +421,7 @@ static void format_iso_date(const char *src, char out[11])
 /* Draw "Built: <compile date>" centered in ISO yyyy-mm-dd format. */
 static void draw_built_line(uint8_t y)
 {
-    const char *label = LCR_TR(STR_ABOUT_BUILT);
+    const char *label = STR_ABOUT_BUILT;
     char iso[11];
     format_iso_date(OPENLCR_BUILD_DATE, iso);
     char line[24];
@@ -448,10 +446,10 @@ static void draw_about(void)
     draw_title_divider(STR_MENU_ABOUT);
     text_centered(32U, OPENLCR_VERSION_STRING, MENU_FG);
     draw_built_line(46U);
-    text_centered(62U, LCR_TR(STR_ABOUT_CREATED_BY), MENU_DIM);
-    text_centered(74U, LCR_TR(STR_ABOUT_AUTHOR), MENU_FG);
-    text_centered(86U, LCR_TR(STR_ABOUT_GITHUB), MENU_ACCENT);
-    text_centered(114U, LCR_TR(STR_DETAIL_HINT), MENU_FG);
+    text_centered(62U, STR_ABOUT_CREATED_BY, MENU_DIM);
+    text_centered(74U, STR_ABOUT_AUTHOR, MENU_FG);
+    text_centered(86U, STR_ABOUT_GITHUB, MENU_ACCENT);
+    text_centered(114U, STR_DETAIL_HINT, MENU_FG);
 }
 
 void menu_open(void)

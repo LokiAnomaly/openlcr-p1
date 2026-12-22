@@ -5,7 +5,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "ir.h"
-#include "i18n.h"
 
 void pin_check_diagnostics(void);
 

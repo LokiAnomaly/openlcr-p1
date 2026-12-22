@@ -2,7 +2,7 @@
 #include "settings.h"
 
 #include "config.h"
-#include "i18n.h"
+#include "ui_strings.h"
 
 static openlcr_settings_t g_settings;
 
@@ -109,7 +109,7 @@ uint32_t settings_auto_off_ticks(void)
 
 const char *settings_buzzer_text(void)
 {
-    return LCR_TR(g_settings.buzzer_on ? STR_ON : STR_OFF);
+    return g_settings.buzzer_on ? STR_ON : STR_OFF;
 }
 
 bool settings_serialize(uint8_t out[SETTINGS_PAYLOAD_SIZE])

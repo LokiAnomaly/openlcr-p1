@@ -1,4 +1,4 @@
-/* ST7735-compatible 128x128 LCD driver and 6x12 UTF-8 text API. */
+/* ST7735-compatible 128x128 LCD driver and 6x12 ASCII text API. */
 #ifndef OPENLCR_C_LCD_H
 #define OPENLCR_C_LCD_H
 

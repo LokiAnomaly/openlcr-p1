@@ -9,6 +9,9 @@
  * 21-column 128 px panel. */
 uint8_t ui_center_x_cells(uint8_t cells);
 
+/* Number of ASCII display cells in a NUL-terminated string. */
+uint8_t ui_text_cells(const char *text);
+
 /* Format an unsigned decimal value into out (capacity >= 11); returns the
  * number of characters written. */
 uint8_t ui_format_u32(uint32_t value, char out[11]);

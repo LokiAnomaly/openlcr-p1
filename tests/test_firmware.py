@@ -46,7 +46,7 @@ def _toolchain_available():
 
 class CLogicHostTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("gcc"), "host gcc required for C logic test")
-    def test_nec_decoder_i18n_settings_math_host_tests(self):
+    def test_ir_settings_math_codec_host_tests(self):
         with tempfile.TemporaryDirectory() as tmp:
             exe = Path(tmp) / "test_c_core"
             cmd = [
@@ -55,10 +55,10 @@ class CLogicHostTests(unittest.TestCase):
                 str(ROOT / "tests" / "c" / "test_c_core.c"),
                 str(src("nec_decode.c")),
                 str(src("ir_decode.c")),
-                str(src("i18n.c")),
                 str(src("math.c")),
                 str(src("settings.c")),
                 str(src("dht_decode.c")),
+                str(src("ui_text.c")),
                 str(src("pc_codec.c")),
                 "-o", str(exe),
             ]
@@ -176,10 +176,9 @@ class CFirmwareBuildTests(unittest.TestCase):
             e_type, e_machine, _, e_entry = struct.unpack_from("<HHII", elf, 16)
             self.assertEqual((e_type, e_machine, e_entry), (2, 40, vectors[1]))
 
-    def test_configuration_i18n_ir_and_settings(self):
+    def test_configuration_ir_and_settings(self):
         config = header("config.h").read_text()
-        i18n_c = src("i18n.c").read_text()
-        lang = (ROOT / "firmware" / "c" / "lang" / "lang_en.inc").read_text()
+        strings = header("ui_strings.h").read_text()
         menu = src("menu.c").read_text()
         main = src("main.c").read_text()
         render = src("render.c").read_text()
@@ -190,40 +189,40 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn('OPENLCR_VERSION          "0.17.0"', config)
         self.assertIn("#define OPENLCR_BUILD_DATE       __DATE__", config)
         self.assertNotIn("OPENLCR_STOCK_BASELINE", config)
-        self.assertIn("../../lang/lang_en.inc", i18n_c)
-        self.assertIn("LCR_TR", header("i18n.h").read_text())
-        self.assertNotIn("static ", lang)
-        self.assertNotIn("const char", lang)
-        self.assertNotIn("i18n_", lang)
-        self.assertNotIn("Backlight", lang)
-        self.assertNotIn("STR_PLACEHOLDER", lang)
-        self.assertIn('[STR_MENU_HINT] = "TEST:OK ZENER:Next"', lang)
-        self.assertIn('[STR_DETAIL_HINT] = "TEST:OK ZENER:Back"', lang)
-        self.assertIn('[STR_CAL_HINT] = "TEST:Recal ZENER:Back"', lang)
-        self.assertIn('[STR_HINT_NO_YES] = "TEST:Yes ZENER:No"', lang)
-        self.assertIn('[STR_IR_DECODE_FAILED] = "Decode failed"', lang)
-        self.assertIn('[STR_IR_RC6] = "RC6"', lang)
-        self.assertIn('[STR_IR_HISTORY] = "IR History"', lang)
-        self.assertIn('[STR_MANUAL_HINT] = "TEST: Hold/Resume"', lang)
-        self.assertIn('[STR_DHT_DETECTING] = "Detecting pinout...",', lang)
-        self.assertIn('[STR_TEST_DHT] = "DHT",', lang)
-        self.assertIn('[STR_DHT_RECHECK_HINT] = "TEST: Recheck",', lang)
-        self.assertIn('[STR_MANUAL_THRESH] = "Threshold:",', lang)
-        self.assertNotIn("STR_MENU_THRESHOLD", lang + header("i18n.h").read_text())
-        self.assertNotIn("STR_MENU_EXTRAS", lang + header("i18n.h").read_text())
-        self.assertIn('[STR_CONTINUITY] = "Continuity",', lang)
-        self.assertIn('[STR_CALIBRATED] = "Calibrated",', lang)
-        self.assertIn('[STR_CAL_KEPT] = "Keeping previous",', lang)
-        self.assertIn('[STR_AUTO_300S] = "300s",', lang)
-        self.assertIn('[STR_HOLD_INFO_HINT] = "TEST:Hold ZENER:Info",', lang)
-        self.assertIn('[STR_CAPACITANCE] = "Capacitor",', lang)
-        self.assertIn('[STR_RESISTANCE] = "Resistor",', lang)
-        self.assertIn('[STR_POT_TURN] = "Turn wiper",', lang)
-        self.assertIn('[STR_POT_WIPER] = "WIPER",', lang)
-        self.assertNotIn("STR_AVG_", lang)
-        self.assertNotIn("STR_MENU_AVERAGING", lang)
-        self.assertNotIn('[STR_DHT_PINOUT]', lang)
-        self.assertNotIn('[STR_DHT_WAIT]', lang)
+        self.assertNotIn("OPENLCR_LANG", config)
+        self.assertNotIn("i18n", config)
+        self.assertFalse((ROOT / "firmware" / "c" / "lang").exists())
+        self.assertFalse((ROOT / "firmware" / "c" / "include" / "ui" / "i18n.h").exists())
+        self.assertNotIn("LCR_TR", strings)
+        self.assertNotIn("Backlight", strings)
+        self.assertNotIn("STR_PLACEHOLDER", strings)
+        self.assertIn('#define STR_MENU_HINT "TEST:OK ZENER:Next"', strings)
+        self.assertIn('#define STR_DETAIL_HINT "TEST:OK ZENER:Back"', strings)
+        self.assertIn('#define STR_CAL_HINT "TEST:Recal ZENER:Back"', strings)
+        self.assertIn('#define STR_HINT_NO_YES "TEST:Yes ZENER:No"', strings)
+        self.assertIn('#define STR_IR_DECODE_FAILED "Decode failed"', strings)
+        self.assertIn('#define STR_IR_RC6 "RC6"', strings)
+        self.assertIn('#define STR_IR_HISTORY "IR History"', strings)
+        self.assertIn('#define STR_MANUAL_HINT "TEST: Hold/Resume"', strings)
+        self.assertIn('#define STR_DHT_DETECTING "Detecting pinout..."', strings)
+        self.assertIn('#define STR_TEST_DHT "DHT"', strings)
+        self.assertIn('#define STR_DHT_RECHECK_HINT "TEST: Recheck"', strings)
+        self.assertIn('#define STR_MANUAL_THRESH "Threshold:"', strings)
+        self.assertNotIn("STR_MENU_THRESHOLD", strings)
+        self.assertNotIn("STR_MENU_EXTRAS", strings)
+        self.assertIn('#define STR_CONTINUITY "Continuity"', strings)
+        self.assertIn('#define STR_CALIBRATED "Calibrated"', strings)
+        self.assertIn('#define STR_CAL_KEPT "Keeping previous"', strings)
+        self.assertIn('#define STR_AUTO_300S "300s"', strings)
+        self.assertIn('#define STR_HOLD_INFO_HINT "TEST:Hold ZENER:Info"', strings)
+        self.assertIn('#define STR_CAPACITANCE "Capacitor"', strings)
+        self.assertIn('#define STR_RESISTANCE "Resistor"', strings)
+        self.assertIn('#define STR_POT_TURN "Turn wiper"', strings)
+        self.assertIn('#define STR_POT_WIPER "WIPER"', strings)
+        self.assertNotIn("STR_AVG_", strings)
+        self.assertNotIn("STR_MENU_AVERAGING", strings)
+        self.assertNotIn("STR_DHT_PINOUT", strings)
+        self.assertNotIn("STR_DHT_WAIT", strings)
         self.assertIn("format_iso_date", menu)
         # IR: tolerant NEC, preserved info, RC6 + history, multi-page MODE cycling.
         self.assertIn("#define IR_MAX_INTERVALS 160U", header("ir_decode.h").read_text())
@@ -239,7 +238,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("ui_draw_ir_history", main + render)
         self.assertIn("info->have == 0U", render)
         self.assertIn("STR_IR_DECODE_FAILED", render)
-        self.assertIn("ir_protocol_text_id", render)
+        self.assertIn("ir_protocol_text", render)
         self.assertIn("STR_IR_NEC_REPEAT", render)
         self.assertIn("STR_IR_REPEAT_FRAME", render)
         self.assertIn("STR_IR_HISTORY", render)
@@ -327,7 +326,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertNotIn("draw_placeholder", menu)
         self.assertNotIn("STR_OPEN_HINT", menu)
         self.assertIn("STR_MENU_HINT", menu)
-        self.assertIn("text_at(4U, 4U, LCR_TR(title), MENU_FG, MENU_BG);", menu)
+        self.assertIn("text_at(4U, 4U, title, MENU_FG, MENU_BG);", menu)
         self.assertIn("case ITEM_MEASUREMENTS:", menu)
         self.assertIn("g_open_mode = kManualModes[g_sub_sel];", menu)
         self.assertIn("if (input_ir_switch_high()) {\n                return MENU_RESULT_EXIT;", menu)
@@ -391,8 +390,6 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("STR_DHT_DETECTING", manual)
         # v27: automatic DHT11/DHT22 type detection + single menu mode +
         # sensor/pinout graphic backdrop + partial value-only refreshes.
-        lang = (ROOT / "firmware" / "c" / "lang" / "lang_en.inc").read_text()
-        self.assertIn('[STR_TEST_DHT] = "DHT"', lang)
         settings_h = header("settings.h").read_text()
         settings_c = src("settings.c").read_text()
         self.assertIn("MANUAL_MODE_DHT = 4", header("manual.h").read_text())
@@ -414,7 +411,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn('text_at(112U, 80U, "%", MANUAL_DIM);', manual)
         self.assertIn('text_at(112U, 95U, "C", MANUAL_DIM);', manual)
         self.assertIn("label_value_x", manual)
-        self.assertIn("text_at(4U, 28U, LCR_TR(STR_DHT_TYPE_LABEL), MANUAL_FG);", manual)
+        self.assertIn("text_at(4U, 28U, STR_DHT_TYPE_LABEL, MANUAL_FG);", manual)
         self.assertNotIn("STR_DHT_PINOUT", manual + render)
         self.assertIn("kPadX[3]", render)
         self.assertIn("ui_draw_dht_background", render)
@@ -594,9 +591,9 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("g_pot_bar_width", manual)
         self.assertIn("g_pot_stable", manual)
         self.assertIn("lcr_lcd_draw_char12((uint8_t)(x + i * 6U), y, value[i], fg, MANUAL_BG);", manual)
-        self.assertIn("text_at(76U, 98U, LCR_TR(STR_POT_MIS), MANUAL_FG);", manual)
+        self.assertIn("text_at(76U, 98U, STR_POT_MIS, MANUAL_FG);", manual)
         self.assertIn("patch_field_fg(g_info_lines[6], sizeof(g_info_lines[6]), val,\n                   106U, 98U, MANUAL_FG);", manual)
-        self.assertIn("text_at(76U, 98U, LCR_TR(STR_POT_ERR), MANUAL_FG);", manual)
+        self.assertIn("text_at(76U, 98U, STR_POT_ERR, MANUAL_FG);", manual)
         self.assertNotIn("wiper_drop", manual)
         self.assertNotIn("g_dht_try_strong", manual)
         self.assertNotIn("g_dht_lock_strong", manual)
@@ -626,7 +623,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertNotIn("lcr_lcd_fill_rect(0U, 26U, 128U, 18U, BG_BLACK);", render)
         self.assertIn("pot_prompt()", manual)
         self.assertIn("patch_centered_row(g_info_lines[0], sizeof(g_info_lines[0]),\n                           pot_prompt(), 84U, MANUAL_DIM);", manual)
-        self.assertNotIn("STR_OR_DAMAGED", render + lang + header("i18n.h").read_text())
+        self.assertNotIn("STR_OR_DAMAGED", render + header("ui_strings.h").read_text())
         self.assertIn("static const uint8_t box_x[7] = {19U, 32U, 44U, 62U, 74U, 87U, 99U};", render)
         self.assertNotIn("run_battery_measurement", main)
         self.assertNotIn("enter_battery_mode", main)
@@ -634,9 +631,9 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertNotIn("render_battery_result", main + render)
         self.assertNotIn("g_battery_active", main)
         self.assertNotIn("MENU_RESULT_BATTERY", menu + menu_h)
-        self.assertNotIn("STR_BATTERY", menu + lang)
-        self.assertNotIn("STR_CONNECT_BATTERY", lang)
-        self.assertNotIn("STR_OPEN_HINT", menu + lang)
+        self.assertNotIn("STR_BATTERY", menu + header("ui_strings.h").read_text())
+        self.assertNotIn("STR_CONNECT_BATTERY", header("ui_strings.h").read_text())
+        self.assertNotIn("STR_OPEN_HINT", menu + header("ui_strings.h").read_text())
         self.assertNotIn("CLS_BATTERY", measure + render + header("measure.h").read_text())
         self.assertIn("UI_FONT_GLYPHS 75U", header("ui_assets.h").read_text())
         self.assertIn("g_ui_font_index", src("ui_assets.c").read_text())
@@ -661,14 +658,14 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertNotIn("CLS_BATTERY", measure)
         self.assertIn("resistance_status", manual)
         self.assertIn("clear_screen();\n    screen_header(STR_ZENER_DIODE);", render)
-        self.assertIn("title_centered(100U, LCR_TR(STR_MEASURING));", render)
+        self.assertIn("title_centered(100U, STR_MEASURING);", render)
         self.assertIn("text(37U, 87U, \"--\");", render)
-        self.assertIn("title_centered(112U, LCR_TR(STR_TEST_MEASURE));", render)
-        self.assertIn("STR_ZENER_DIODE", lang)
-        self.assertIn("STR_VZ", lang)
-        self.assertNotIn("STR_VOLTAGE_REGULATOR", lang)
-        self.assertNotIn("STR_VEXT", lang)
-        self.assertNotIn("STR_MANUAL_CONT_OK", lang)
+        self.assertIn("title_centered(112U, STR_TEST_MEASURE);", render)
+        self.assertIn('#define STR_ZENER_DIODE "Zener Diode"', header("ui_strings.h").read_text())
+        self.assertIn('#define STR_VZ "Vz:"', header("ui_strings.h").read_text())
+        self.assertNotIn("STR_VOLTAGE_REGULATOR", header("ui_strings.h").read_text())
+        self.assertNotIn("STR_VEXT", header("ui_strings.h").read_text())
+        self.assertNotIn("STR_MANUAL_CONT_OK", header("ui_strings.h").read_text())
         self.assertIn("timing_ok", calibration)
         builder_src = (ROOT / "tools" / "builder.py").read_text()
         self.assertIn("oz_files", builder_src)
@@ -692,7 +689,8 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertEqual(sum(1 for v in mapping if v != 0), 75)
         self.assertEqual(sorted(v for v in mapping if v != 0), list(range(1, 76)))
         used = set("0123456789")
-        for path in sorted(SRC_DIR.rglob("*.c")):
+        scan_paths = sorted(SRC_DIR.rglob("*.c")) + [header("ui_strings.h")]
+        for path in scan_paths:
             text = path.read_text()
             text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
             text = re.sub(r"//[^\n]*", "", text)
@@ -705,9 +703,6 @@ class CFirmwareBuildTests(unittest.TestCase):
             for literal in re.finditer(r"'((?:\\.|[^'\\])+)'", text):
                 if len(literal.group(1)) == 1 and not literal.group(1).startswith("\\"):
                     used.add(literal.group(1))
-        lang = (ROOT / "firmware" / "c" / "lang" / "lang_en.inc").read_text()
-        for literal in re.finditer(r'= "([^"]*)"', lang):
-            used.update(literal.group(1))
         for ch in sorted(c for c in used if 32 <= ord(c) <= 126):
             idx = ord(ch) - 32
             self.assertNotEqual(
