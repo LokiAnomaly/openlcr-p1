@@ -18,6 +18,7 @@ static uint8_t g_raw_latched;
 static uint8_t g_debounced;
 static uint8_t g_debounce_count;
 static bool g_busy;
+static bool g_pc_mode;
 static uint8_t g_btn_pressed[2];
 static uint8_t g_btn_long_sent[2];
 static uint16_t g_btn_hold[2];
@@ -102,7 +103,7 @@ static void button_fsm_step(void)
                 g_btn_pressed[btn] = 1U;
                 g_btn_hold[btn] = 0U;
                 g_btn_long_sent[btn] = 0U;
-                if (settings_const()->buzzer_on != 0U) {
+                if (!g_pc_mode && settings_const()->buzzer_on != 0U) {
                     lcr_beep_schedule(20U);
                 }
             } else if (g_btn_hold[btn] < 0xffffU) {
@@ -144,6 +145,11 @@ void inputs_tick_5ms(void)
         }
     }
     button_fsm_step();
+}
+
+void inputs_set_pc_mode(bool on)
+{
+    g_pc_mode = on;
 }
 
 void inputs_set_busy(bool busy)

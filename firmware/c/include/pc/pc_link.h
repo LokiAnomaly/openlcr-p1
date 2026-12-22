@@ -53,6 +53,5 @@ void pc_link_end(void);
  * incrementing result_seq.  Called by the application after a completed
  * COMPONENT/ZENER acquisition. */
 void pc_link_latch_result(void);
-uint8_t pc_link_result_ready(void);
 
 #endif /* OPENLCR_C_PC_LINK_H */

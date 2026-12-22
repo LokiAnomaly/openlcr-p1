@@ -23,6 +23,7 @@ bool input_ir_switch_high(void);
  * runs the per-button hold/release FSM.  Paused while a measurement is busy. */
 void inputs_tick_5ms(void);
 void inputs_set_busy(bool busy);
+void inputs_set_pc_mode(bool on);
 uint8_t input_pop_event(void);
 void input_clear_events(void);
 

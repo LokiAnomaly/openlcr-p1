@@ -19,6 +19,7 @@ void lcr_delay_us(uint32_t us);
 void lcr_power_off(void);
 
 void lcr_uart_init(uint32_t baud);
+void lcr_uart_shutdown(void);
 void lcr_uart_putc(char c);
 void lcr_uart_puts(const char *s);
 /* Non-blocking RX: returns 0..255, or -1 when no byte is waiting. */

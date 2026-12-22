@@ -12,6 +12,12 @@
 #include "board.h"
 #include "ir_decode.h"
 
+_Static_assert(sizeof(ir_history_entry_t) == 5U
+               && __builtin_offsetof(ir_history_entry_t, protocol) == 0U
+               && __builtin_offsetof(ir_history_entry_t, address) == 1U
+               && __builtin_offsetof(ir_history_entry_t, command) == 3U,
+               "IR history entry must match protocol/address/command wire layout");
+
 /* Remotes often transmit the same full frame twice per press; NEC start-to-
  * start repeat period is about 108 ms, so use 30 * 5 ms = 150 ms.  Updating
  * the saved timestamp on duplicates also suppresses held-key full frames. */

@@ -56,7 +56,7 @@ static uint8_t *put_bytes(uint8_t *p, const void *src, uint8_t n)
     return &p[n];
 }
 
-__attribute__((noinline)) __attribute__((noinline)) static uint8_t fail(uint8_t *out, uint8_t status)
+__attribute__((noinline)) static uint8_t fail(uint8_t *out, uint8_t status)
 {
     out[0] = status;
     return 1U;
@@ -462,11 +462,6 @@ uint8_t pc_link_service(void)
     return 0U;
 }
 
-uint8_t pc_link_result_ready(void)
-{
-    return (g_result_len != 0U) ? 1U : 0U;
-}
-
 static uint8_t map_dispatch(dispatch_kind_t kind)
 {
     switch (kind) {
@@ -495,7 +490,7 @@ static uint8_t map_dispatch(dispatch_kind_t kind)
 }
 
 /* Field descriptors for direct g_measure compact-result serialization:
- * offset (u8) and byte length (u8) pairs, terminated by a zero length.
+ * offset (u8) and byte length (u8) pairs, terminated by a zero offset.
  * Little-endian ARM fields are copied verbatim; shorter widths crop a
  * wider source field to its low bytes. */
 #define MO(f) ((uint8_t)__builtin_offsetof(measure_state_t, f))

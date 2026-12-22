@@ -212,19 +212,18 @@ void lcr_init(void)
     RCC_APB2ENR |= RCC_APB2_MASK;
     board_timers_init();
 
-    /* Latch power (PA8 high).  USART1 pin muxing is (re)applied by
-     * lcr_uart_init so entering PC Mode restores the serial pins. */
+    /* Latch power (PA8 high) and configure PA8 as output.  PA9/PA10 stay as
+     * reset inputs until lcr_uart_init() is called (PC Mode entry, or boot
+     * only when SERIAL_DIAG is explicitly enabled). */
     GPIOA_BSRR = LCR_PWR_LATCH_PIN;
-#if !OPENLCR_FEATURE_SERIAL_DIAG && !OPENLCR_FEATURE_PC_LINK
     GPIOA_MODER = (GPIOA_MODER & ~0x000f0000UL) | 0x00010000UL;
-#endif
 
     /* Keep Zener boost enable (PF6) explicitly driven LOW and output. */
     GPIOF_BRR = LCR_ZENER_EN_PIN;
     GPIOF_OTYPER &= ~LCR_ZENER_EN_PIN;
     GPIOF_MODER = (GPIOF_MODER & ~LCR_PF6_MODE_MASK) | LCR_PF6_MODE_OUT;
 
-#if OPENLCR_FEATURE_SERIAL_DIAG || OPENLCR_FEATURE_PC_LINK
+#if OPENLCR_FEATURE_SERIAL_DIAG
     lcr_uart_init(LCR_UART_BAUD);
 #endif
 
@@ -284,7 +283,7 @@ void lcr_delay_ms(uint32_t ms)
 #if OPENLCR_FEATURE_SERIAL_DIAG || OPENLCR_FEATURE_PC_LINK
 void lcr_uart_init(uint32_t baud)
 {
-    RCC_APB2ENR |= RCC_APB2_GPIOA;
+    RCC_APB2ENR |= RCC_APB2_GPIOA | RCC_APB2_USART1;
     /* PA9 is USART1 TX (AF4). */
     GPIOA_AFRH = (GPIOA_AFRH & ~0xf0UL) | 0x40UL;
     GPIOA_MODER = (GPIOA_MODER & ~LCR_PA8_PA9_MODES) | LCR_PA8_OUT_PA9_AF;
@@ -319,13 +318,37 @@ void lcr_uart_init(uint32_t baud)
 #if OPENLCR_FEATURE_PC_LINK
     REG16(LCR_USART1_BASE + 0x0CUL) = 0x202c; /* UE | TE | RE | RXNEIE */
     /* IRQ28 (USART1/2): priority 2, enabled so a 115200-baud burst is
-     * captured into the RX ring even while the 5 ms main loop is busy. */
-    REG32(NVIC_IPR_BASE + 28UL) = 0x00000080UL;
+     * captured into the RX ring even while the 5 ms main loop is busy.
+     * Preserve the shared priority word containing IRQ29..31. */
+    uint32_t ipr = REG32(NVIC_IPR_BASE + 28UL);
+    ipr = (ipr & ~0x000000ffUL) | 0x00000080UL;
+    REG32(NVIC_IPR_BASE + 28UL) = ipr;
     REG32(NVIC_ISER_BASE) = (1UL << 28);
 #else
     REG16(LCR_USART1_BASE + 0x0CUL) = 0x2008; /* UE | TE */
 #endif
 }
+
+#if OPENLCR_FEATURE_PC_LINK
+void lcr_uart_shutdown(void)
+{
+    /* Let the final response byte leave the shift register before disabling
+     * USART1, then release the IRQ and return PA9/PA10 to reset inputs. */
+    for (uint32_t n = 0UL; n < 100000UL; ++n) {
+        if ((USART1_STS & USART_TC) != 0UL) {
+            break;
+        }
+    }
+    REG16(LCR_USART1_BASE + 0x0CUL) = 0U;
+    REG32(NVIC_ICER_BASE) = (1UL << 28);
+    g_uart_rx_head = 0U;
+    g_uart_rx_tail = 0U;
+    GPIOA_AFRH &= ~((0x0fUL << 4) | (0x0fUL << 8));
+    GPIOA_MODER &= ~((3UL << 18) | (3UL << 20));
+    GPIOA_PUPDR &= ~LCR_PA10_PULL_MASK;
+    RCC_APB2ENR &= ~RCC_APB2_USART1;
+}
+#endif
 
 void lcr_uart_putc(char c)
 {

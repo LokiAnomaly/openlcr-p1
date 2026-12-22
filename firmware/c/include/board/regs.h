@@ -21,7 +21,7 @@
 #define RCC_ADC_CFG           REG32(LCR_RCC_BASE + 0x2CUL)
 
 #define RCC_BUS_MASK          0x00003ff3UL
-#define RCC_APB2_MASK         0x0000409dUL /* AFIO|GPIOA/B/C/F|USART1 */
+#define RCC_APB2_MASK         0x0000009dUL /* AFIO|GPIOA/B/C/F */
 #define RCC_APB2_AFIO         (1UL << 0)
 #define RCC_APB2_GPIOA        (1UL << 2)
 #define RCC_APB2_GPIOB        (1UL << 3)
@@ -110,6 +110,7 @@
 #define USART1_CR2            REG32(LCR_USART1_BASE + 0x10UL)
 #define USART1_CR3            REG32(LCR_USART1_BASE + 0x14UL)
 #define USART_TXDE            0x0080UL
+#define USART_TC              0x0040UL
 #define USART_RXNE            0x0020UL
 #define USART_RXNEIE          0x0020UL
 #define USART_RX_ERRORS       0x000fUL /* PE | FE | NF | ORE */
@@ -151,6 +152,7 @@
 #define NVIC_IPR_BASE         0xE000E400UL
 #define NVIC_ICPR_BASE        0xE000E280UL
 #define NVIC_ISER_BASE        0xE000E100UL
+#define NVIC_ICER_BASE        0xE000E180UL
 #define NVIC_IRQ8_17_MASK     0x00020100UL
 #define NVIC_IRQ20_MASK       (1UL << 20)
 
