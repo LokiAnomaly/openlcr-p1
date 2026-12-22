@@ -273,7 +273,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("RCC_APB2_MASK         0x0000009dUL", header("regs.h").read_text())
         self.assertIn("uint32_t ipr = REG32(NVIC_IPR_BASE + 28UL);", board)
         self.assertIn("#if OPENLCR_FEATURE_SERIAL_DIAG\n    lcr_uart_init(LCR_UART_BAUD);\n#endif", board)
-        self.assertIn("inputs_set_pc_mode", src("inputs.c").read_text() + header("inputs.h").read_text() + main)
+        self.assertNotIn("inputs_set_pc_mode", src("inputs.c").read_text() + header("inputs.h").read_text() + main)
         self.assertIn("while (spec[0] != 0U)", pc_link)
         self.assertNotIn("pc_link_result_ready", pc_link + header("pc_link.h").read_text())
         self.assertNotIn("__attribute__((noinline)) __attribute__((noinline))", pc_link)

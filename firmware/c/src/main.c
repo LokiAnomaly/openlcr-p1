@@ -220,7 +220,6 @@ static void pc_mode_exit(void)
     lcr_uart_shutdown();
     pc_release_activity();
     manual_set_pc_mode(false);
-    inputs_set_pc_mode(false);
     g_pc_mode = 0U;
     g_pc_function = PC_FUNCTION_NONE;
     g_ir_screen = IR_SCREEN_WAVE;
@@ -334,7 +333,6 @@ static void pc_mode_enter(void)
     g_menu_active = 0U;
     g_pc_mode = 1U;
     manual_set_pc_mode(true);
-    inputs_set_pc_mode(true);
     pc_release_activity();
     g_pc_function = PC_FUNCTION_NONE;
     pc_reset_runtime();
