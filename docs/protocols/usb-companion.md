@@ -1,13 +1,13 @@
 # PC-link companion protocol
 
-> **Status 2026-12-22:** UART/companion work is **active**. The hardware link
-> is verified: USART1 PA9 TX and PA10 RX work at 115200 8N1 through the CH341
-> USB bridge, including sustained full-duplex traffic. This document defines
-> the compact binary protocol for the explicit **PC Mode**, implemented behind
+> **Status 2026-12-22:** PC-link v1 is implemented and hardware-verified.
+> USART1 PA9 TX and PA10 RX work at 115200 8N1 through the CH341 USB bridge,
+> including sustained full-duplex traffic. This document defines the compact
+> binary protocol for the explicit **PC Mode**, implemented behind
 > `OPENLCR_FEATURE_PC_LINK` (default-on) and inactive in normal standalone
-> operation; the v1 baseline commands were exercised on hardware in PC Mode.
-> The old `OpenLCR/1` JSON-lines proposal is superseded and kept only as
-> historical context at the end of this file.
+> operation. The PC-side companion application remains future work. The old
+> `OpenLCR/1` JSON-lines proposal was superseded and its prototype parser was
+> removed; only historical context remains at the end of this file.
 
 ## Verified link (2026-12-22)
 
@@ -31,13 +31,15 @@ Full PC Mode protocol hardware verification (2026-12-22): `PING`, `HELLO`,
 `READ_CHUNK` snapshots, open-socket component/Zener acquisitions and latched
 result packets, manual/DHT/Pot getters and hold, IR get/history/reset,
 error/CRC cases and `SESSION_END` all passed on the tester (216 checks) with
-the final 57,726-byte image flashed on 2026-12-22; long-TEST exit passed on
-the preceding v0.17.0 build. RX uses USART1 IRQ28 with a 128-byte ring so
-frames are not lost during the 5 ms main-loop work. Entering PC Mode re-applies the PA9/PA10 pin
-mux and initializes USART1/IRQ28; exit waits for TX complete, disables USART1
-and IRQ28 and restores PA9/PA10 to inputs. Known external-fixture gap: an actual
-decoded IR remote frame, connected DHT/potentiometer and known-value component
-were not attached during the hardware protocol pass.
+the 57,726-byte build flashed on 2026-12-22; long-TEST exit was verified on
+the same v0.17.0 series. The reusable hardware script is
+[`tools/pc_mode_hw_test.py`](../../tools/pc_mode_hw_test.py). RX uses USART1
+IRQ28 with a 128-byte ring so frames are not lost during the 5 ms main-loop
+work. Entering PC Mode re-applies the PA9/PA10 pin mux and initializes
+USART1/IRQ28; exit waits for TX complete, disables USART1 and IRQ28 and
+restores PA9/PA10 to inputs. Known external-fixture gap: an actual decoded IR
+remote frame, connected DHT/potentiometer and known-value component were not
+attached during the hardware protocol pass.
 
 Normal-mode serial carries **no** upgrade protocol. Firmware update remains on
 the separate stock bootloader path documented in
@@ -72,9 +74,10 @@ the separate stock bootloader path documented in
   handshake behind the user-selected serial port.
 - **Safety boundaries stay in firmware.** No arbitrary memory read/write and
   no bootloader commands are exposed. Raw chunk regions are whitelisted and
-  bounded. Measurement cancellation is not added: TEST and stop/start commands
-  are ignored/refused while an acquisition is busy. External battery voltage
-  reading does not exist; diagnostics show only the internal battery estimate.
+  bounded. Measurement cancellation is not added: there is no abort command,
+  and component/Zener acquisition runs synchronously before its response is
+  sent. External battery voltage reading does not exist; diagnostics show only
+  the internal battery estimate.
 - **Raw waveforms are not in the baseline budget.** IR frames are exposed as
   decoded fields plus timing marks; optional raw waveform/interval capture is
   reserved behind capability bits and chunk regions, not part of the required
@@ -112,13 +115,13 @@ the separate stock bootloader path documented in
    reports `low_seconds = 0` with its low-battery-active flag clear. Standalone
    auto-off timing and low-battery supervision resume on exit.
 
-While a component or Zener acquisition runs there is no cancellation path:
-TEST never aborts it, and `FUNCTION_START`/`FUNCTION_STOP` are refused with
-`BUSY` if observed while busy. Acquisition is synchronous on the cooperative
-main loop, so frames sent during this interval may be delayed until
-completion; a `RESULT_GET` observed as busy returns `BUSY`, while one processed
-after completion returns the latched result. Hosts should wait rather than
-pipeline. Long TEST still exits PC mode once the loop services buttons.
+Component/Zener acquisition is synchronous on the cooperative main loop:
+`FUNCTION_START` blocks in the handler until acquisition finishes, latches the
+result and only then sends its response. Frames received from the host during
+that interval wait in the 128-byte RX ring and are serviced afterward; they do
+not produce `BUSY` responses. There is no cancellation path and TEST never
+aborts it. Hosts should keep one request in flight and wait for the response;
+long TEST still exits PC mode once the loop services buttons.
 
 ## Transport and frame format
 
@@ -181,7 +184,7 @@ UNSUPPORTED response to cmd 0x30: A5 5A 01 12 B0 02 23
 | `0x02` | `UNSUPPORTED_CMD` | Opcode not implemented by this firmware. |
 | `0x03` | `BAD_ARG` | Argument/ID/region/range is invalid. |
 | `0x04` | `BAD_STATE` | Command valid but not allowed in the current function/state. |
-| `0x05` | `BUSY` | Component/Zener acquisition is running; retry later. |
+| `0x05` | `BUSY` | Reserved for an active acquisition; current synchronous v1 handlers do not emit it. |
 | `0x06` | `NO_DATA` | No completed result/frame is available. |
 | `0x07` | `VERSION_UNSUPPORTED` | `HELLO` protocol major is not supported. |
 | `0x08` | `IO_ERROR` | Reserved for a failed persistence/IO operation. |
@@ -253,16 +256,17 @@ Function IDs used by `STATUS_GET` and `FUNCTION_START`:
 
 `STATUS_GET` fields:
 
-- `app_state`: `0` idle, `1` busy-check, `2` measure, `3` Zener measure,
-  `4` dispatch; other values reserved. In PC mode this reports the underlying
-  cooperative state; `flags.busy` is the portable busy test.
+- `app_state`: wire field retained for compatibility (`0` idle, `1`
+  busy-check, `2` measure, `3` Zener measure, `4` dispatch). Synchronous PC
+  service completes each acquisition before processing the next request, so
+  the current firmware always reports `0`.
 - `function`: current `FUNCTION_*` ID. One-shot functions remain selected
   after completion until replaced or `FUNCTION_STOP`.
-- `flags`: bit 0 `pc_mode` (always 1 here), bit 1 `busy`, bit 2
-  `result_ready`, bit 3 manual `hold`, bit 4 `low_battery` (always 0 here
-  because low-battery supervision is suppressed while connected in PC mode),
-  bit 5 `cal_record_valid` (`g_cal_valid`), bit 6 `ir_capture_active`, bit 7
-  reserved zero.
+- `flags`: bit 0 `pc_mode` (always 1 here), bit 1 `busy` (always 0 in the
+  current synchronous build), bit 2 `result_ready`, bit 3 manual `hold`,
+  bit 4 `low_battery` (always 0 here because low-battery supervision is
+  suppressed while connected in PC mode), bit 5 `cal_record_valid`
+  (`g_cal_valid`), bit 6 `ir_capture_active`, bit 7 reserved zero.
 - `uptime_ms`: 32-bit millisecond tick since boot; wraps modulo 2^32.
 
 ## Function control and compact acquisition results
@@ -273,31 +277,30 @@ Function IDs used by `STATUS_GET` and `FUNCTION_START`:
 | `0x11` | `FUNCTION_STOP` | empty | `[status]` |
 | `0x12` | `RESULT_GET` | empty | `[status, result_seq u32, kind u8, ...fields]` |
 
-- `FUNCTION_START` is refused with `BUSY` while a component/Zener acquisition
-  is running (no cancellation). Otherwise it stops any active manual/IR/Zener
-  state, releases the frontend, resets the selected function's transient
-  state and starts it:
+- `FUNCTION_START` stops any active manual/IR/Zener state, releases the
+  frontend, resets the selected function's transient state and starts it:
   - `COMPONENT`: Zener off, `measure_reset_all_results()`, start one scan;
-    clears `result_ready`, then runs `measure_dispatch_acquire()` only.
+    clears `result_ready`, then runs `measure_dispatch_acquire()` only before
+    replying.
   - `ZENER`: Zener enabled (`PF6` high), reset result, sample Zener; clears
-    `result_ready` then runs `measure_dispatch_acquire()` only.
+    `result_ready` then runs `measure_dispatch_acquire()` only before replying.
   - `CONTINUITY`/`LIVE_R`/`POT`/`DHT`: call the existing manual acquisition
     code with drawing suppressed (equivalent to `manual_start()` without LCD
     updates).
   - `IR`: stop other functions, reset IR info/history/last frame, arm capture;
     duplicate suppression remains 150 ms as in standalone firmware.
-- `FUNCTION_STOP` returns `BUSY` while acquisition is busy. Otherwise it
-  stops manual/IR/Zener activity, releases probes/frontend (`PB3`/`PF6` low),
-  disables IR and sets function `NONE`. A previously completed component/Zener
-  result remains latched and readable.
+- `FUNCTION_STOP` stops manual/IR/Zener activity, releases probes/frontend
+  (`PB3`/`PF6` low), disables IR and sets function `NONE`. A previously
+  completed component/Zener result remains latched and readable.
 - `FUNCTION_START` for `COMPONENT`/`ZENER` clears the previous latched result
   and increments no sequence until completion. On completion, `result_seq`
   increments (first completed result in a boot session is `1`, wrapping
   modulo 2^32) and `result_ready` is set.
-- `RESULT_GET` returns `BUSY` while an acquisition is running, `NO_DATA` if no
-  component/Zener result has completed in the current boot session, and
-  otherwise the last latched result with the latest `result_seq`. Repeated
-  reads return the same result; `HELLO`/`SESSION_END` do not erase it.
+- `RESULT_GET` returns `NO_DATA` if no component/Zener result has completed in
+  the current boot session, and otherwise the last latched result with the
+  latest `result_seq`. Because acquisition is synchronous, a completed result
+  is already latched when `FUNCTION_START` returns. Repeated reads return the
+  same result; `HELLO`/`SESSION_END` do not erase it.
 
 ### Socket role encoding
 
@@ -573,9 +576,9 @@ compact result packet. It is on-demand and not a streaming/waveform API.
 - `ENGINE_RAW` is diagnostic/forward-compatible data, not a stable protocol
   ABI: firmware updates that change `measure_state_t` increment
   `engine_layout` and update `engine_size`; old hosts that do not know the
-  layout still use compact result packets. Requests return `BUSY` while a
-  component/Zener acquisition is running; request chunks only when idle for a
-  coherent snapshot.
+  layout still use compact result packets. `READ_CHUNK` is serviced between
+  synchronous acquisitions, so each snapshot is coherent; request chunks when
+  no function is actively changing engine state.
 - Regions `0x10..0x1F` are reserved for future optional raw capture profiles
   (`RAW_IR`, `RAW_CAPTURE` capability bits); not implemented in the baseline.
   Unknown or unadvertised regions return `BAD_ARG`. There is no arbitrary
@@ -645,24 +648,19 @@ compact result packet. It is on-demand and not a streaming/waveform API.
 - For continuous/live data (manual, DHT, IR), poll at a calm rate (for example
   10–20 Hz) and update only on changed values/counters. The device has no
   history queue beyond the 5-entry IR history; host owns session history.
-- The historical parser in [`companion/measurements.py`](../../companion/measurements.py)
-  remains for saved `OpenLCR/1` captures only and is not a wire codec for this
-  binary protocol.
+- This binary protocol is the only host wire contract. The superseded
+  `OpenLCR/1` text prototype parser was removed from the repository.
 
 ## Superseded OpenLCR/1 text prototype
 
 Earlier notes proposed a UTF-8 JSON-lines record (`OpenLCR/1 {...}\n`, 1,024-byte
 line limit) and a saved-capture CSV/JSON parser. That record was never emitted
-by firmware and is superseded by the compact binary framing above because it
+by firmware and was superseded by the compact binary framing above because it
 costs bounded formatting flash, is not a natural fit for fixed-point engine
 state, and cannot expose live control/data efficiently. The prototype parser
-remains in the repository for the historical fixtures shown below:
+was removed in v1.0.0; the historical record shape is retained here only as
+design context:
 
 ```text
 OpenLCR/1 {"seq":7,"kind":"resistor","pins":{"1":"terminal","3":"terminal"},"readings":{"resistance":{"value":4702,"exp":-1,"unit":"ohm"}}}
-```
-
-```bash
-python3 -m companion.measurements capture.txt
-python3 -m companion.measurements capture.txt --format csv
 ```

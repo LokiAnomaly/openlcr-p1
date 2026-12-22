@@ -11,9 +11,10 @@ The internal modules are kept separate by responsibility:
 | `tools/openlcr.py` | User-facing CLI (`build`, `inspect`, `package`, `ports`, `flash`). |
 | `tools/builder.py` | Clang + LLD firmware builder backend. |
 | `tools/flasher.py` | Image validation, FNIRSI update framing, carrier packaging, Linux serial transport and ACK handling. |
+| `tools/pc_mode_hw_test.py` | Optional hardware regression for the PC-link v1 protocol (requires the tester in PC Mode). |
 | `Makefile` | Shortcuts for `build`, `package`, `test` and `clean`. |
 | `firmware/` | C firmware sources, linker script and firmware developer guide. |
-| `tests/` | Host logic, build reproducibility, updater protocol, packaging and companion parser tests. |
+| `tests/` | Host logic, PC-link handler/serialization tests, build reproducibility, updater protocol and packaging tests. |
 
 ## Requirements
 
@@ -152,6 +153,21 @@ make clean      # remove artifacts and __pycache__ directories
 Flashing is intentionally not a Makefile target; it stays an explicit
 `tools/openlcr.py flash` command with port selection and confirmation.
 
+## PC Mode hardware regression
+
+With the tester in **Tools -> PC Mode** and all sockets open, run the tracked
+protocol check against the explicit serial port:
+
+```bash
+python3 tools/pc_mode_hw_test.py --port /dev/ttyUSB0
+```
+
+The script exercises the 216-check v1 regression (handshake, diagnostics,
+calibration read, settings write/restore, raw chunks, component/Zener
+acquisitions, manual/DHT/Pot getters, IR getters, error cases and
+`SESSION_END`) and restores the original settings. It exits PC Mode at the end
+and is intentionally separate from `make test`.
+
 ## Troubleshooting
 
 - `No /dev/ttyUSB* devices detected`: connect only the tester in upgrade mode
@@ -171,6 +187,7 @@ Flashing is intentionally not a Makefile target; it stays an explicit
 ## Tests
 
 `make test` runs `python3 -B -m unittest discover -s tests -v`, covering C host
-logic, reproducible firmware builds, framing across all remainders, ACK
-matching, dry-run behavior, carrier packaging, CLI validation, the companion
-record parser, Markdown link checks and the documentation index.
+logic, PC-link handler/compact-result serialization tests, reproducible
+firmware builds, framing across all remainders, ACK matching, dry-run behavior,
+carrier packaging, CLI validation, Markdown link checks and the documentation
+index.

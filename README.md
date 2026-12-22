@@ -143,8 +143,8 @@ only while PC Mode is active, and shuts them down on exit.
 
 A separate PC-side GUI/CLI companion application is **not included** in this
 repository; the protocol contract and firmware side are complete and have been
-exercised on hardware. The older `companion/measurements.py` is only a legacy
-parser for saved `OpenLCR/1` text captures.
+exercised on hardware. The superseded `OpenLCR/1` text prototype parser was
+removed in v1.0.0 to keep the repository aligned with the binary v1 contract.
 
 ## Recover or restore stock firmware
 
@@ -168,11 +168,11 @@ upgrade-mode, permission, calibration and interrupted-transfer guidance.
 | `tools/openlcr.py` | Unified CLI: `build`, `inspect`, `package`, `ports`, `flash`. |
 | `tools/builder.py` | Clang + LLD firmware builder backend. |
 | `tools/flasher.py` | Image validation, FNIRSI update framing and USB transfer. |
+| `tools/pc_mode_hw_test.py` | Optional hardware regression script for PC Mode (requires the tester in PC Mode). |
 | `tools/README.md` | Tooling guide and flashing walkthrough. |
 | `Makefile` | Shortcuts: `build`, `package`, `test`, `clean`. |
 | `docs/` | Firmware, hardware, protocol and project reference documents. |
 | `docs/README.md` | Documentation index. |
-| `companion/measurements.py` | Legacy parser for superseded `OpenLCR/1` text captures. |
 | `tests/` | Host logic, build reproducibility, updater, protocol codec and docs tests. |
 | `artifacts/` | Generated build output (git-ignored). |
 | `APP_LCR-P1-EN_V1.2.0_261111.bin` | Official FNIRSI stock v1.2.0 image used as carrier baseline and recovery image. |
@@ -182,7 +182,7 @@ upgrade-mode, permission, calibration and interrupted-transfer guidance.
 ```bash
 make build       # artifacts/openlcr.bin
 make package     # artifacts/openlcr-usb.bin
-make test        # host + build + updater + parser + docs tests
+make test        # host + build + updater + docs tests
 ```
 
 See [docs/development.md](docs/development.md) for the change loop, build
