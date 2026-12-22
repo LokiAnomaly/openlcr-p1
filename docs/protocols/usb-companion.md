@@ -1,8 +1,8 @@
 # PC-link companion protocol
 
 > **Status 2026-12-22:** PC-link v1 is implemented, host-tested and
-> hardware-verified (v0.17.0 baseline; v1.0.0 is build/host-tested and ready
-> for the tracked hardware re-run).
+> hardware-verified. The v1.0.0 image (57,378 bytes) was flashed and passed
+> the tracked 216-check hardware regression.
 > USART1 PA9 TX and PA10 RX work at 115200 8N1 through the CH341 USB bridge,
 > including sustained full-duplex traffic. This document defines the compact
 > binary protocol for the explicit **PC Mode**, implemented behind
@@ -28,15 +28,14 @@ port and re-handshake rather than assume one open lasts. Because the CH341 is
 a generic bridge, port selection must be explicit and the device must
 identify itself through the protocol.
 
-Full PC Mode protocol hardware verification (2026-12-22) on the v0.17.0
-57,726-byte baseline: `PING`, `HELLO`,
+Full PC Mode protocol hardware verification (2026-12-22): the 57,378-byte
+v1.0.0 image was flashed and passed the 216-check regression. `PING`, `HELLO`,
 `STATUS_GET`, `DIAG_GET`, `CAL_GET`, settings write/restore, raw
 `READ_CHUNK` snapshots, open-socket component/Zener acquisitions and latched
 result packets, manual/DHT/Pot getters and hold, IR get/history/reset,
 error/CRC cases and `SESSION_END` all passed on the tester (216 checks);
-long-TEST exit was also verified on the same v0.17.0 series. The v1.0.0 image
-retains this wire contract and passes the host/build suite; run the reusable
-hardware script after flashing. The tracked script is
+long-TEST exit was also verified on hardware in the v0.17.0 series. The
+tracked, reusable hardware script is
 [`tools/pc_mode_hw_test.py`](../../tools/pc_mode_hw_test.py). RX uses USART1
 IRQ28 with a 128-byte ring so frames are not lost during the 5 ms main-loop
 work. Entering PC Mode re-applies the PA9/PA10 pin mux and initializes

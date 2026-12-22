@@ -14,10 +14,10 @@ USB serial protocol.
 > `175abc3ebba436d9616a490cdd1d96cd2d004181d9ad99ecd36f05c2d2a2f465`,
 > **1,502 bytes free** below the persistence page. USB carrier: 59,324 bytes,
 > SHA-256 `157ac06807dbd55c2ac72f5d65ca7d3d1eee1df19678453053af72c16c7674f0`
-> (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`). The preceding
-> 57,726-byte v0.17.0 image passed the 216-check PC-link hardware regression
-> on 2026-12-22; flash v1.0.0 and run `tools/pc_mode_hw_test.py` to repeat that
-> check. Flashing is always explicit, port-selected and confirmed.
+> (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`). This image was
+> flashed on 2026-12-22 and passed the 216-check PC-link hardware regression
+> (`tools/pc_mode_hw_test.py`). Flashing is always explicit, port-selected and
+> confirmed.
 
 ## Read this before flashing
 

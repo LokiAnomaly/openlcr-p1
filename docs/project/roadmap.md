@@ -22,8 +22,8 @@
   and documentation checks (`make test`). The 57,726-byte v0.17.0 image was
   flashed on hardware and passed the 216-check PC-link v1 regression including
   SESSION_END, with relay/socket scans running on open sockets; long-TEST exit
-  was also verified on hardware in the v0.17.0 series. The tracked
-  `tools/pc_mode_hw_test.py` repeats that pass after flashing v1.0.0.
+  was also verified on hardware in the v0.17.0 series. The v1.0.0 image was
+  flashed and also passed all 216 checks via `tools/pc_mode_hw_test.py`.
 - **PC Mode (implemented):** explicit **Tools -> PC Mode** screen and dedicated
   main-loop branch. It suppresses LCD and result/IR/manual beeps, ignores
   buttons except long TEST while normal press feedback still follows the

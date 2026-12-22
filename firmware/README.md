@@ -99,12 +99,11 @@ SysTick-delayed LCD use `-Oz`.
   valid OpenLCR image, writes the final persistence page erased (`0xFF`),
   requires `--port` and `--confirm-test-device` and validates the CH341 bridge
   (`1a86:7523`). Never transfer firmware without fresh explicit confirmation
-  and port selection. The preceding 57,726-byte v0.17.0 image was flashed
-  and passed all 216 PC-link v1 hardware checks including SESSION_END;
-  long-TEST exit was also verified on hardware in the same v0.17.0 series.
-  The current v1.0.0 image is host/build-verified and passes the same check
-  via `tools/pc_mode_hw_test.py` after flashing. Updater acknowledgement
-  remains only the stock vendor rule.
+  and port selection. The current 57,378-byte v1.0.0 image was flashed and
+  passed all 216 PC-link v1 hardware checks via `tools/pc_mode_hw_test.py`,
+  including SESSION_END; long-TEST exit was also verified on hardware in the
+  earlier v0.17.0 series. Updater acknowledgement remains only the stock
+  vendor rule.
 - **USART1 / PC Mode:** `OPENLCR_FEATURE_PC_LINK` is default-on but USART1,
   the PA9/PA10 AF4/pull mux, the IRQ28 RX ring and interrupts are initialized
   only when entering **Tools -> PC Mode** and shut down (waiting for TX

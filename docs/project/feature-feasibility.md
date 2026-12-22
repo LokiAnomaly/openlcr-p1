@@ -1,7 +1,7 @@
 # Prioritized feature feasibility
 
 > **Current direction (2026-12-22):** standalone functionality plus explicit
-> **PC Mode** are implemented and hardware-tested. USART1 PA9 TX/PA10 RX
+> **PC Mode** are implemented and hardware-tested on v1.0.0. USART1 PA9 TX/PA10 RX
 > (115200 8N1 through the CH341 bridge) is opened only while PC Mode is active;
 > RX uses the IRQ28 interrupt and a 128-byte ring, and the port is shut down on
 > exit. The v1 compact binary protocol and all baseline commands are
