@@ -2,11 +2,11 @@
 
 ## Current state: OpenLCR v0.17.0
 
-- **Single standard profile:** 58,816 B raw, reset `0x0800E2A1`, SHA-256
-  `583d0d6332fd502eb55fc14070c609c1302a47f66b1861ce3537078728786b87`
+- **Single standard profile:** 57,726 B raw, reset `0x0800E08D`, SHA-256
+  `19f245ac04c8d80d73684a59682f6260ce77b039557c5ecef609fc1550dc298e`
   (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`); carrier 59,324 B,
-  SHA-256 `2f540e41ed58ce9d3d577748a359f421acde5c065da93948393fb91f2ef24edc`,
-  116 packets with the final persistence page erased. 64 B remain free below
+  SHA-256 `fcba25dd6c86128f38743c990e6a86210b9c1119d8e2b2b36ade777cfe0beb76`,
+  116 packets with the final persistence page erased. 1,154 B remain free below
   the persistence page; `.bss` is 1,944 B.
 - **Persistence:** calibration and settings share one 48-byte CRC-32 record
   on the final flash page `0x0800FE00–0x08010000`; the application occupies
@@ -54,7 +54,6 @@
 - Semiconductor curve tracer and capacitor discharge graphs.
 - Potentiometer linear/log taper auto-recognition (needs mechanical angle or
   controlled-rotation reference).
-- Extra languages and non-ASCII glyphs.
 - Further IR protocols/RC6 modes, 433 MHz support.
 - Auto-scan multi-pass averaging.
 - Bench accuracy verification with known components, DHT sensors, IR remotes

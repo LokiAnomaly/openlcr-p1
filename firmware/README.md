@@ -9,11 +9,11 @@ in [tools/README.md](../tools/README.md).
 
 | Path | Purpose |
 | --- | --- |
-| `c/include/config.h` | Firmware version (`0.17.0`), `__DATE__`-based build date, language selection, compile-time feature switches (`PC_LINK`, `SERIAL_DIAG`) and factory defaults. |
+| `c/include/config.h` | Firmware version (`0.17.0`), `__DATE__`-based build date, compile-time feature switches (`PC_LINK`, `SERIAL_DIAG`) and factory defaults. |
 | `c/include/board/` | N32G032 register/board headers, ADC, inputs, LCD, probe and timing interfaces. |
 | `c/include/measure/` | Measurement, calibration, inductance tables, manual modes and DHT interfaces. |
 | `c/include/storage/` | Settings and flash persistence interfaces. |
-| `c/include/ui/` | String IDs/i18n, menu and UI asset interfaces. |
+| `c/include/ui/` | Centralized English strings (`ui_strings.h`), menu and UI asset interfaces. |
 | `c/include/ir/` | IR capture, IR protocol decode and NEC interfaces. |
 | `c/include/pc/` | Compact PC-link codec and PC Mode handler interfaces. |
 | `c/include/system/` | Freestanding math/runtime interfaces. |
@@ -21,11 +21,10 @@ in [tools/README.md](../tools/README.md).
 | `c/src/board/` | Board/clock/power, inputs, ADC, probe, timing and ST7735 LCD drivers. |
 | `c/src/measure/` | Measurement engine, calibration, inductance tables, manual modes and DHT11/DHT22. |
 | `c/src/storage/` | Settings validation and final-page flash persistence. |
-| `c/src/ui/` | i18n lookup, UI assets/fonts, renderers and Tools menu. |
+| `c/src/ui/` | ASCII text helpers, UI assets/fonts, renderers and Tools menu. |
 | `c/src/ir/` | IR capture, multi-protocol decode and NEC decoder. |
 | `c/src/pc/` | Bounded frame codec and PC Mode v1 command handlers. |
 | `c/src/system/` | Vector table/reset startup, freestanding ABI runtime and integer math. |
-| `c/lang/lang_en.inc` | Data-only English string table. |
 | `c/lcrp1.ld` | Standard Cortex-M0 linker script; hard guard below the persistence page. |
 | `../tools/builder.py` | Clang + LLD build backend (no libc/libgcc). `build(directory, build_date=None)` can pin `OPENLCR_BUILD_DATE` for release tests. Sources are discovered recursively and sorted by basename so folder moves do not alter link order or the byte-identical image. |
 | `../tools/flasher.py` | Image validation, update framing, carrier packaging and serial transfer. |
@@ -55,11 +54,11 @@ asserts that `.data` is empty because the raw binary has no separate RAM load
 segment.
 
 Current release artifact (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`):
-raw `artifacts/openlcr.bin` is 58,816 bytes, reset `0x0800E2A1`, SHA-256
-`583d0d6332fd502eb55fc14070c609c1302a47f66b1861ce3537078728786b87`;
+raw `artifacts/openlcr.bin` is 57,726 bytes, reset `0x0800E08D`, SHA-256
+`19f245ac04c8d80d73684a59682f6260ce77b039557c5ecef609fc1550dc298e`;
 carrier `artifacts/openlcr-usb.bin` is 59,324 bytes, SHA-256
-`2f540e41ed58ce9d3d577748a359f421acde5c065da93948393fb91f2ef24edc`.
-Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 64
+`fcba25dd6c86128f38743c990e6a86210b9c1119d8e2b2b36ade777cfe0beb76`.
+Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 1,154
 bytes free before the persistence page; `.bss` is 1,944 bytes. Without a
 pinned build date the `__DATE__` string changes the hash but not the layout or
 size. Build options include `-fomit-frame-pointer`; timing-critical
@@ -112,44 +111,30 @@ SysTick-delayed LCD use `-Oz`.
   bridge; the PC protocol is documented in
   [../docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md).
 
-## Configuration and localization
+## Configuration and UI strings
 
 `c/include/config.h` centralizes `OPENLCR_VERSION`, `OPENLCR_BUILD_DATE`
-(defaults to `__DATE__`; About converts it to ISO `yyyy-mm-dd`), `OPENLCR_LANG`
-(one language per image, default English), `OPENLCR_FEATURE_PC_LINK`
-(default-on explicit PC Mode), the optional `OPENLCR_FEATURE_SERIAL_DIAG`
-stock diagnostic chatter switch (off), measurement compile-time parameters
-(`OPENLCR_ZENER_SAMPLES`, `OPENLCR_MANUAL_AVG_CYCLES`) and factory defaults
-including `OPENLCR_DEFAULT_BUZZER_ON` for the Tools → Buzzer setting. Every
-visible label uses a `text_id_t` ID and `LCR_TR(id)`. The English build ships a
-compact 75-glyph UI subset (`g_ui_font_index` maps printable ASCII to the
-subset); languages that introduce additional ASCII characters must extend the
-glyph table/index or use `UI_EXTRA_FONT_COUNT` for non-ASCII glyphs.
+(defaults to `__DATE__`; About converts it to ISO `yyyy-mm-dd`),
+`OPENLCR_FEATURE_PC_LINK` (default-on explicit PC Mode), the optional
+`OPENLCR_FEATURE_SERIAL_DIAG` stock diagnostic chatter switch (off),
+measurement compile-time parameters (`OPENLCR_ZENER_SAMPLES`,
+`OPENLCR_MANUAL_AVG_CYCLES`) and factory defaults including
+`OPENLCR_DEFAULT_BUZZER_ON` for the Tools → Buzzer setting.
 
-Each language is a single `c/lang/lang_xx.inc` file containing only designated
-initializer entries for the `kStrings[STR_COUNT]` table declared in
-`c/src/ui/i18n.c`; no functions, conditionals or helper code belong there. For
-example:
+The UI is intentionally **English-only**. All translatable UI labels are
+defined once as `STR_*` literal macros in `c/include/ui/ui_strings.h`;
+rendering and menu code includes that header directly (there is no runtime
+string table, lookup function, UTF-8 decoder or per-language build selection).
+Fixed unit symbols and stock socket-diagram glyphs remain beside their
+formatting code. Keep labels within 21 cells (126 px at 6 px/cell); add or
+change translatable text only in `ui_strings.h`.
 
-```c
-[STR_ABOUT_AUTHOR] = "Lefteris Garyfalakis",
-```
-
-`c/src/ui/i18n.c` selects the file with a compile-time `OPENLCR_LANG` check and
-provides `i18n_text()`, `i18n_utf8_next()` and `i18n_text_cells()`. Strings are
-UTF-8; non-ASCII glyphs are resolved through `ui_font_lookup()` in
-`c/src/ui/ui_assets.c`.
-
-To add a language:
-
-1. Add `OPENLCR_LANG_xx` to `c/include/config.h`.
-2. Copy `c/lang/lang_en.inc` to `c/lang/lang_xx.inc`, translate every entry,
-   and keep each string to at most 21 cells (126 px at 6 px/cell).
-3. Add a matching branch in `c/src/ui/i18n.c` that includes `lang_xx.inc`
-   (unsupported selections are a compile-time `#error`).
-4. If the language needs non-ASCII glyphs, provide a 12-row, 6-column extra
-   glyph table via `UI_EXTRA_FONT_COUNT` / `g_ui_extra_font[]` and extend the
-   host i18n test for the new table.
+Text measurement/formatting lives in `c/src/ui/ui_text.c` (`ui_text_cells()`,
+`ui_center_x_cells()`, `ui_format_u32()`, `ui_text_same()`, `ui_text_copy()`,
+`ui_text_append()`). The bitmap font is a compact 75-glyph subset of printable
+ASCII with a 95-byte index map (`g_ui_font_index`); extend the glyph table and
+mapping if a new English character is ever needed. Non-ASCII/UTF-8 text is not
+supported.
 
 ## Runtime overview
 
@@ -314,7 +299,7 @@ To add a language:
 
 - Forced component-class Test modes, curve tracer/capacitor discharge graphs,
   potentiometer linear/log taper auto-recognition.
-- Extra languages/glyphs, further IR protocols/RC6 modes, 433 MHz.
+- Further IR protocols/RC6 modes, 433 MHz.
 - A separate PC-side CLI/GUI companion application (the firmware protocol v1
   and contract in [../docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md)
   are implemented and hardware-tested; reserved `RAW_IR`/`RAW_CAPTURE` streams

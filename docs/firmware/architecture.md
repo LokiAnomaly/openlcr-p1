@@ -22,11 +22,11 @@ that `.data` is empty because the raw binary has no separate RAM load segment.
 
 | Path | Responsibility |
 | --- | --- |
-| `include/config.h` | Version, `__DATE__`-based build date, language selection, compile-time feature switches (`PC_LINK`, `SERIAL_DIAG`) and factory defaults. |
+| `include/config.h` | Version, `__DATE__`-based build date, compile-time feature switches (`PC_LINK`, `SERIAL_DIAG`) and factory defaults. |
 | `include/board/`, `src/board/` | N32G032 register map/board clocks, power, inputs, ADC, probe, timing and ST7735 LCD. |
 | `include/measure/`, `src/measure/` | Stock-order measurement/classification, calibration, inductance tables, manual modes and DHT11/DHT22. |
 | `include/storage/`, `src/storage/` | Settings validation and final-page flash persistence. |
-| `include/ui/`, `src/ui/` | i18n string tables/UTF-8 helpers, UI assets/fonts, renderers and Tools menu. |
+| `include/ui/`, `src/ui/` | Centralized English `STR_*` macros (`ui_strings.h`), ASCII text helpers, UI assets/fonts, renderers and Tools menu. |
 | `include/ir/`, `src/ir/` | PC14 IR switch, IR capture, multi-protocol decode, NEC decoder and IR Info screens. |
 | `include/pc/`, `src/pc/` | Bounded PC-link frame codec/parser and PC Mode v1 command handlers. |
 | `include/system/`, `src/system/` | Vector table/reset startup, freestanding ABI helpers and integer math. |
@@ -131,13 +131,16 @@ each reflash and calibration runs once on first boot.
 ## Build-time configuration
 
 `firmware/c/include/config.h` centralizes `OPENLCR_VERSION`,
-`OPENLCR_BUILD_DATE`, `OPENLCR_LANG` (one language per image), compile-time
-switches (`OPENLCR_FEATURE_PC_LINK` default-on and
-`OPENLCR_FEATURE_SERIAL_DIAG` off), measurement compile-time parameters
-(`OPENLCR_ZENER_SAMPLES`, `OPENLCR_MANUAL_AVG_CYCLES`) and factory defaults
-including `OPENLCR_DEFAULT_BUZZER_ON`. Translations live in data-only files
-under `firmware/c/lang/`; visible strings use `text_id_t` IDs and `LCR_TR(id)`.
-The English build uses a compact 75-glyph font subset with an ASCII index map.
+`OPENLCR_BUILD_DATE`, compile-time switches (`OPENLCR_FEATURE_PC_LINK`
+default-on and `OPENLCR_FEATURE_SERIAL_DIAG` off), measurement compile-time
+parameters (`OPENLCR_ZENER_SAMPLES`, `OPENLCR_MANUAL_AVG_CYCLES`) and factory
+defaults including `OPENLCR_DEFAULT_BUZZER_ON`. The UI is English-only:
+translatable UI labels are `STR_*` literal macros centralized in
+`firmware/c/include/ui/ui_strings.h` (unit symbols remain near formatting
+code), measured/drawn as ASCII by
+`ui_text.c`/`lcd.c` with a compact 75-glyph font subset and 95-byte index map.
+There is no runtime string table, UTF-8 decoder or language-selection build
+switch.
 
 ## USART1 and PC-link transport
 

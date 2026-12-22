@@ -595,7 +595,7 @@ compact result packet. It is on-demand and not a streaming/waveform API.
 - Budget target is the low end of the existing PC-link feasibility estimate
   (roughly 1.3–2.5 KiB flash and 32–160 B static RAM including the frame
   buffer), while keeping a healthy flash reserve; verify with the map file
-  after each protocol slice. At v0.17.0 the firmware has about 3.2 KiB free
+  after each protocol slice. The current v0.17.0 build has 1,154 B free
   below `0x0800FE00` and `g_measure` occupies 236 B of `.bss`.
 
 ## Future-proofing rules

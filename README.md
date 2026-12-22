@@ -9,11 +9,11 @@ manual Continuity/Live-R/Potentiometer/DHT modes, Zener Diode mode,
 multi-protocol IR decoding, and an explicit **PC Mode** with a compact binary
 USB serial protocol.
 
-> **Current build (v0.17.0, 2026-12-22):** raw firmware **58,816 bytes**,
-> reset `0x0800E2A1`, SHA-256
-> `583d0d6332fd502eb55fc14070c609c1302a47f66b1861ce3537078728786b87`,
-> **64 bytes free** below the persistence page. USB carrier: 59,324 bytes,
-> SHA-256 `2f540e41ed58ce9d3d577748a359f421acde5c065da93948393fb91f2ef24edc`
+> **Current build (v0.17.0, 2026-12-22):** raw firmware **57,726 bytes**,
+> reset `0x0800E08D`, SHA-256
+> `19f245ac04c8d80d73684a59682f6260ce77b039557c5ecef609fc1550dc298e`,
+> **1,154 bytes free** below the persistence page. USB carrier: 59,324 bytes,
+> SHA-256 `fcba25dd6c86128f38743c990e6a86210b9c1119d8e2b2b36ade777cfe0beb76`
 > (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`). Flashing is always
 > explicit, port-selected and confirmed.
 
@@ -161,7 +161,7 @@ upgrade-mode, permission, calibration and interrupted-transfer guidance.
 
 | Path | Contents |
 | --- | --- |
-| `firmware/c/` | C11 firmware: `include/` and `src/` contain `board/`, `measure/`, `storage/`, `ui/`, `ir/`, `pc/` and `system/`; plus `lang/` and linker script. |
+| `firmware/c/` | C11 firmware: `include/` and `src/` contain `board/`, `measure/`, `storage/`, `ui/`, `ir/`, `pc/` and `system/`, plus the linker script. English UI strings are centralized in `include/ui/ui_strings.h`. |
 | `firmware/README.md` | Firmware developer guide: layout, configuration, runtime, PC Mode and safety rules. |
 | `tools/openlcr.py` | Unified CLI: `build`, `inspect`, `package`, `ports`, `flash`. |
 | `tools/builder.py` | Clang + LLD firmware builder backend. |

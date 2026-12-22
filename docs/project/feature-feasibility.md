@@ -18,7 +18,7 @@
 > compile-time test/menu switches; English font is a 75-glyph subset.
 >
 > Remaining deferred work: forced classes, curve/discharge graphs, pot taper
-> auto-recognition, extra languages/glyphs, a separate PC-side companion
+> auto-recognition, a separate PC-side companion
 > application, reserved optional raw IR/waveform/event streams, further IR
 > protocols/RC6 modes, 433 MHz, auto-scan multi-pass averaging and bench
 > accuracy verification with known fixtures. The estimates below are planning
@@ -34,11 +34,11 @@ boot/calibration constraints.
 
 | Priority and feature | Feasibility and firmware work | Dependency | Est. flash / RAM | Risk and validation | Practical benefit |
 | --- | --- | --- | ---: | --- | --- |
-| High · USB serial result output | **Implemented and hardware-tested.** Explicit PC Mode, IRQ28 RX ring, bounded compact binary v1 protocol, component/Zener compact results, manual/DHT/Pot getters, IR snapshots and raw engine chunks. A separate host companion app remains future work. | PC-side companion application (separate repo/optional). | Implemented (128-byte RX ring; current build has 64 B free flash) | Re-run protocol regression after firmware changes; bench-test connected components and external IR/DHT/potentiometer fixtures. | Programmatic logging and companion control. |
+| High · USB serial result output | **Implemented and hardware-tested.** Explicit PC Mode, IRQ28 RX ring, bounded compact binary v1 protocol, component/Zener compact results, manual/DHT/Pot getters, IR snapshots and raw engine chunks. A separate host companion app remains future work. | PC-side companion application (separate repo/optional). | Implemented (128-byte RX ring; current build has 1,154 B free flash) | Re-run protocol regression after firmware changes; bench-test connected components and external IR/DHT/potentiometer fixtures. | Programmatic logging and companion control. |
 | High · Continuous measurement | Conditional. Requeue a completed cycle through the stock state machine and wait for idle/discharge. | Verified analog drive/discharge and duty limits. | 100–450 / 8–32 | Retest charge accumulation, sustained load, battery draw and hot swapping. | Observe intermittent or drifting components. |
 | High · Power-off timeout | Promising. Stock `TIM6` (~5 ms tick) compares `u32[0x200006F0]` against `0x2EE0` (12,000 ticks ≈ 60 s) at `0x0800613A`; the early bring-up image verified `PA8` latch & `PB9` backlight off. | Persistent setting UI & low-battery coordination. | 120–500 / 8–32 | Confirm timeout, long/short presses, low battery and discharge before off. | Bench sessions and battery life. |
 | High · Result formatting | Promising. Patch reviewed format/digit handlers after offline field mapping. | Display font and stock scales. | 80–450 / 0–32 | Golden values at all unit thresholds and clipping limits. | Fewer ambiguous readings. |
-| High · English localization | Feasible offline for bounded strings. Preserve allocation, glyphs and full reference map. | 128×128 layout and original font. | 0–250 / 0–16 | Visual check every affected screen and rollback. | Clearer labels. |
+| High · English localization | **English-only UI implemented.** Strings centralized as `STR_*` macros in `ui_strings.h`; runtime i18n/UTF-8 table removed to save flash; font is a 75-glyph subset with ASCII index map. Further languages are not deferred. | None. | Implemented | Font-coverage test and hardware UI smoke. | Clearer labels. |
 | High · Battery indication | Internal ADC8 low-battery supervision is implemented with two-sample filtering. External battery voltage reading was removed as unsafe/low-value. | True divider/reference for internal pack only. | Implemented / 0 | Hardware-verify internal divider thresholds only. | Low-battery warning. |
 | Medium · Measurement averaging | Promising for repeats of a stable class. Average fixed-point values post-acquisition. | Repeat mode/timing, correct units and overflow bounds. | 120–350 / 16–64 | Compare noise and bias, reset on class/range changes. | More stable numbers. |
 | Medium · Min/max/avg | Promising. Maintain bounded per-session aggregates. | Reliable sample completion and units. | 140–400 / 16–64 | Saturation, count wrap and session reset tests. | Quick component stability view. |

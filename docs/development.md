@@ -83,6 +83,10 @@ explicit `--port` and `--confirm-test-device`.
 - The LCD is bit-banged but all delays are SysTick-based; keep the timing
   loops in acquisition/timing-capture files untouched when changing build
   options.
+- The UI is English-only. Edit visible text only in
+  `firmware/c/include/ui/ui_strings.h` as `STR_*` macros; keep labels within
+  21 display cells and keep all characters covered by the 75-glyph font
+  subset. There is no i18n runtime, UTF-8 decoder or language build switch.
 
 ## Version and release updates
 
