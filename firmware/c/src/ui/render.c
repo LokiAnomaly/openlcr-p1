@@ -1388,6 +1388,17 @@ void ui_draw_startup_screen(void)
     title_centered(78U, OPENLCR_VERSION_STRING);
 }
 
+/* Explicit PC-link mode: otherwise-empty screen with a framed label. */
+void ui_draw_pc_mode_screen(void)
+{
+    clear_screen();
+    lcr_lcd_draw_line(10, 44, 117, 44, DIAGRAM_GRAY);
+    lcr_lcd_draw_line(10, 83, 117, 83, DIAGRAM_GRAY);
+    lcr_lcd_draw_line(10, 44, 10, 83, DIAGRAM_GRAY);
+    lcr_lcd_draw_line(117, 44, 117, 83, DIAGRAM_GRAY);
+    title_centered(58U, LCR_TR(STR_PC_MODE));
+}
+
 /* Open-socket calibration screens (steps 7..11).  Steps 10/11 distinguish a
  * failed calibration that fell back to defaults from one that kept the
  * previous valid calibration.  The old stock shorted-connector animation is

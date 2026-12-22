@@ -37,9 +37,16 @@
  * Optional features
  * -------------------------------------------------------------------------- */
 
-/* Stock USART1 "Check Pin" diagnostic chatter and UART initialization.
- * Off by default: the serial link is reserved for the future PC companion
- * mode; enabling this compiles the stock diagnostics and USART1 bring-up. */
+/* Explicit PC-link companion mode (Tools -> PC Mode).  This brings up the
+ * USART1 RX/TX transport and the compact binary protocol; it never runs in
+ * standalone mode.  On by default. */
+#ifndef OPENLCR_FEATURE_PC_LINK
+#define OPENLCR_FEATURE_PC_LINK 1
+#endif
+
+/* Stock USART1 "Check Pin" diagnostic chatter.  Off by default: normal-mode
+ * serial carries no protocol and the link is reserved for PC Mode.  Enabling
+ * this compiles the stock diagnostic text and USART1 bring-up. */
 #ifndef OPENLCR_FEATURE_SERIAL_DIAG
 #define OPENLCR_FEATURE_SERIAL_DIAG 0
 #endif

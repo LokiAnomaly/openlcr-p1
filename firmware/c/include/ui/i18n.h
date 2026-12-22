@@ -88,6 +88,7 @@ typedef enum {
     STR_MENU_AUTO_OFF,       /* Auto-off */
     STR_MENU_CALIBRATION,    /* Calibration */
     STR_MENU_DIAGNOSTICS,    /* Diagnostics */
+    STR_PC_MODE,             /* PC Mode */
     STR_MENU_DEFAULTS,       /* Restore defaults */
     STR_MENU_ABOUT,          /* About */
     STR_MENU_HINT,           /* TEST:OK ZENER:Next */

@@ -48,6 +48,7 @@ enum {
     ITEM_AUTO_OFF,
     ITEM_CALIBRATION,
     ITEM_DIAGNOSTICS,
+    ITEM_PC_MODE,
     ITEM_DEFAULTS,
     ITEM_ABOUT,
     ITEM_COUNT
@@ -69,6 +70,7 @@ static const text_id_t kMenuItems[ITEM_COUNT] = {
     STR_MENU_AUTO_OFF,
     STR_MENU_CALIBRATION,
     STR_MENU_DIAGNOSTICS,
+    STR_PC_MODE,
     STR_MENU_DEFAULTS,
     STR_MENU_ABOUT,
 };
@@ -524,6 +526,8 @@ static menu_result_t list_test_short(void)
         g_screen = SCREEN_DIAGNOSTICS;
         draw_diagnostics_detail();
         break;
+    case ITEM_PC_MODE:
+        return MENU_RESULT_PC;
     case ITEM_DEFAULTS:
         g_screen = SCREEN_CONFIRM_RESET;
         draw_confirm_reset();

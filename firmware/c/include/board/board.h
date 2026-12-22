@@ -1,4 +1,4 @@
-/* Core board, SysTick, IRQ mask, and USART1 TX helpers. */
+/* Core board, SysTick, IRQ mask, and USART1 TX/RX helpers. */
 #ifndef OPENLCR_C_BOARD_H
 #define OPENLCR_C_BOARD_H
 
@@ -20,5 +20,7 @@ void lcr_power_off(void);
 void lcr_uart_init(uint32_t baud);
 void lcr_uart_putc(char c);
 void lcr_uart_puts(const char *s);
+/* Non-blocking RX: returns 0..255, or -1 when no byte is waiting. */
+int16_t lcr_uart_getc(void);
 
 #endif /* OPENLCR_C_BOARD_H */

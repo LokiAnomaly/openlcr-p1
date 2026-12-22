@@ -1,4 +1,4 @@
-/* Core board bring-up, SysTick helpers, TIM6/TIM8 timers, USART1 TX, and
+/* Core board bring-up, SysTick helpers, TIM6/TIM8 timers, USART1 TX/RX, and
  * safe power-off. */
 #include "board.h"
 #include "lcd.h"
@@ -206,14 +206,21 @@ void lcr_init(void)
     RCC_APB2ENR |= RCC_APB2_MASK;
     board_timers_init();
 
-    /* Latch power (PA8 high).  Configure PA9 as USART1 TX only when the
-     * serial feature is compiled in; otherwise leave the pin untouched. */
+    /* Latch power (PA8 high).  Configure PA9 as USART1 TX whenever a UART
+     * feature is compiled in; otherwise leave the pin untouched. */
     GPIOA_BSRR = LCR_PWR_LATCH_PIN;
-#if OPENLCR_FEATURE_SERIAL_DIAG
+#if OPENLCR_FEATURE_SERIAL_DIAG || OPENLCR_FEATURE_PC_LINK
     GPIOA_AFRH = (GPIOA_AFRH & ~0xf0UL) | 0x40UL;
     GPIOA_MODER = (GPIOA_MODER & ~LCR_PA8_PA9_MODES) | LCR_PA8_OUT_PA9_AF;
 #else
     GPIOA_MODER = (GPIOA_MODER & ~0x000f0000UL) | 0x00010000UL;
+#endif
+#if OPENLCR_FEATURE_PC_LINK
+    /* PA10 is USART1 RX (AF4) with a pull-up, matching the verified echo
+     * build.  RX is only drained while PC Mode is active. */
+    GPIOA_AFRH = (GPIOA_AFRH & ~0x00000f00UL) | 0x00000400UL;
+    GPIOA_MODER = (GPIOA_MODER & ~LCR_PA10_MODE_MASK) | LCR_PA10_AF;
+    GPIOA_PUPDR = (GPIOA_PUPDR & ~LCR_PA10_PULL_MASK) | LCR_PA10_PULLUP;
 #endif
 
     /* Keep Zener boost enable (PF6) explicitly driven LOW and output. */
@@ -221,7 +228,7 @@ void lcr_init(void)
     GPIOF_OTYPER &= ~LCR_ZENER_EN_PIN;
     GPIOF_MODER = (GPIOF_MODER & ~LCR_PF6_MODE_MASK) | LCR_PF6_MODE_OUT;
 
-#if OPENLCR_FEATURE_SERIAL_DIAG
+#if OPENLCR_FEATURE_SERIAL_DIAG || OPENLCR_FEATURE_PC_LINK
     lcr_uart_init(LCR_UART_BAUD);
 #endif
 
@@ -278,7 +285,7 @@ void lcr_delay_ms(uint32_t ms)
     }
 }
 
-#if OPENLCR_FEATURE_SERIAL_DIAG
+#if OPENLCR_FEATURE_SERIAL_DIAG || OPENLCR_FEATURE_PC_LINK
 void lcr_uart_init(uint32_t baud)
 {
     if (baud == 0UL) {
@@ -297,7 +304,11 @@ void lcr_uart_init(uint32_t baud)
     REG16(LCR_USART1_BASE + 0x10UL) = 0;
     REG16(LCR_USART1_BASE + 0x14UL) = 0;
     REG16(LCR_USART1_BASE + 0x08UL) = brr;
+#if OPENLCR_FEATURE_PC_LINK
+    REG16(LCR_USART1_BASE + 0x0CUL) = 0x200c; /* UE | TE | RE */
+#else
     REG16(LCR_USART1_BASE + 0x0CUL) = 0x2008; /* UE | TE */
+#endif
 }
 
 void lcr_uart_putc(char c)
@@ -318,6 +329,21 @@ void lcr_uart_puts(const char *s)
         lcr_uart_putc(*s++);
     }
 }
+
+#if OPENLCR_FEATURE_PC_LINK
+int16_t lcr_uart_getc(void)
+{
+    uint32_t sts = USART1_STS;
+    if ((sts & USART_RXNE) != 0UL) {
+        return (int16_t)(REG16(LCR_USART1_BASE + 0x04UL) & 0xffUL);
+    }
+    if ((sts & USART_RX_ERRORS) != 0UL) {
+        /* Reading SR then DR clears overrun/framing/noise flags. */
+        (void)REG16(LCR_USART1_BASE + 0x04UL);
+    }
+    return -1;
+}
+#endif
 #endif
 
 void lcr_power_off(void)

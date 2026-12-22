@@ -28,7 +28,8 @@ typedef enum {
     MENU_RESULT_CONTINUE = 0,
     MENU_RESULT_EXIT = 1,
     MENU_RESULT_RECALIBRATE = 2,
-    MENU_RESULT_OPEN = 3
+    MENU_RESULT_OPEN = 3,
+    MENU_RESULT_PC = 4
 } menu_result_t;
 
 /* Start the menu on a fresh list page. */
