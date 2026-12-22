@@ -495,6 +495,60 @@ int main(void)
             got = pc_parser_feed(&parser, frame[i], &seq, &cmd, &payload, &plen);
         }
         check(got == 1U && seq == 7U && cmd == 0U, "PC parser recovers from oversize LEN");
+
+        /* Maximum-size payload round-trips through the streaming parser. */
+        uint8_t big_payload[PC_MAX_PAYLOAD];
+        for (uint8_t i = 0U; i < PC_MAX_PAYLOAD; ++i) {
+            big_payload[i] = (uint8_t)(i * 3U + 1U);
+        }
+        n = pc_frame_encode(frame, 0x55U, 0x40U, big_payload, PC_MAX_PAYLOAD);
+        check(n == PC_MAX_FRAME, "PC max-size frame length");
+        got = 0U;
+        for (uint8_t i = 0U; i < n; ++i) {
+            got = pc_parser_feed(&parser, frame[i], &seq, &cmd, &payload, &plen);
+        }
+        check(got == 1U && seq == 0x55U && cmd == 0x40U && plen == PC_MAX_PAYLOAD
+              && memcmp(payload, big_payload, PC_MAX_PAYLOAD) == 0,
+              "PC parser accepts 64-byte payload");
+
+        /* Bad outer frame containing two valid frames: both must resync. */
+        uint8_t inner1[PC_MAX_FRAME];
+        uint8_t inner2[PC_MAX_FRAME];
+        const uint8_t inner_payload[4] = {0xDEU, 0xADU, 0xBEU, 0xEFU};
+        uint8_t n1 = pc_frame_encode(inner1, 0x21U, 0x40U, inner_payload, 4U);
+        uint8_t n2 = pc_frame_encode(inner2, 0x22U, 0x00U, NULL, 0U);
+        uint8_t outer_payload[16];
+        for (uint8_t i = 0U; i < n1; ++i) {
+            outer_payload[i] = inner1[i];
+        }
+        for (uint8_t i = 0U; i < n2; ++i) {
+            outer_payload[n1 + i] = inner2[i];
+        }
+        uint8_t outer[PC_MAX_FRAME];
+        uint8_t on = pc_frame_encode(outer, 0x33U, 0x00U, outer_payload,
+                                     (uint8_t)(n1 + n2));
+        outer[on - 1U] ^= 0xFFU;
+        got = 0U;
+        for (uint8_t i = 0U; i < on; ++i) {
+            uint8_t r = pc_parser_feed(&parser, outer[i], &seq, &cmd,
+                                       &payload, &plen);
+            if (r) {
+                ++got;
+            }
+        }
+        check(got == 1U && seq == 0x21U && cmd == 0x40U && plen == 4U
+              && memcmp(payload, inner_payload, 4U) == 0,
+              "PC parser finds first embedded valid frame with payload");
+        got = 0U;
+        for (uint8_t i = 0U; i < 2U; ++i) {
+            uint8_t r = pc_parser_feed(&parser, 0x00U, &seq, &cmd,
+                                       &payload, &plen);
+            if (r) {
+                ++got;
+            }
+        }
+        check(got == 1U && seq == 0x22U && cmd == 0x00U,
+              "PC parser preserves trailing embedded frame");
     }
 
     if (failures != 0) {

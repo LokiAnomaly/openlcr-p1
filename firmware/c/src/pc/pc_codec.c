@@ -40,16 +40,19 @@ void pc_parser_reset(pc_parser_t *parser)
 {
     if (parser != 0) {
         parser->count = 0U;
+        parser->consumed = 0U;
     }
 }
 
-static void resync(pc_parser_t *parser, uint8_t byte)
+static void drop_leading(pc_parser_t *parser, uint8_t n)
 {
-    parser->count = 0U;
-    if (byte == 0xA5U) {
-        parser->buf[0] = byte;
-        parser->count = 1U;
+    if (n == 0U) {
+        return;
     }
+    for (uint8_t i = n; i < parser->count; ++i) {
+        parser->buf[i - n] = parser->buf[i];
+    }
+    parser->count = (uint8_t)(parser->count - n);
 }
 
 uint8_t pc_parser_feed(pc_parser_t *parser, uint8_t byte,
@@ -59,57 +62,74 @@ uint8_t pc_parser_feed(pc_parser_t *parser, uint8_t byte,
     if (parser == 0) {
         return 0U;
     }
-    if (parser->count == 0U) {
-        if (byte == 0xA5U) {
-            parser->buf[0] = byte;
-            parser->count = 1U;
-        }
-        return 0U;
+    if (parser->consumed != 0U) {
+        drop_leading(parser, parser->consumed);
+        parser->consumed = 0U;
     }
-    if (parser->count == 1U) {
-        if (byte == 0x5AU) {
-            parser->buf[1] = byte;
-            parser->count = 2U;
-        } else if (byte != 0xA5U) {
-            parser->count = 0U;
-        }
-        return 0U;
+    if (parser->count >= PC_MAX_FRAME) {
+        drop_leading(parser, 1U);
     }
-    if (parser->count == 2U) {
-        if (byte > PC_MAX_PAYLOAD) {
-            resync(parser, byte);
-        } else {
-            parser->buf[2] = byte;
-            parser->count = 3U;
-        }
-        return 0U;
-    }
-
     parser->buf[parser->count++] = byte;
-    uint8_t payload_size = parser->buf[2];
-    uint8_t total = (uint8_t)(6U + payload_size);
-    if (parser->count < total) {
-        return 0U;
-    }
 
-    uint8_t expected = parser->buf[total - 1U];
-    if (pc_crc8(&parser->buf[2], (uint8_t)(3U + payload_size)) != expected) {
-        resync(parser, byte);
-        return 0U;
+    for (;;) {
+        uint8_t count = parser->count;
+        if (count < 2U) {
+            return 0U;
+        }
+        if (parser->buf[0] != 0xA5U || parser->buf[1] != 0x5AU) {
+            /* Find the next sync pair, keeping a trailing A5 candidate. */
+            uint8_t i = 0U;
+            while (i + 1U < count
+                   && !(parser->buf[i] == 0xA5U
+                        && parser->buf[i + 1U] == 0x5AU)) {
+                ++i;
+            }
+            if (i + 1U >= count) {
+                if (parser->buf[count - 1U] == 0xA5U) {
+                    parser->buf[0] = 0xA5U;
+                    parser->count = 1U;
+                } else {
+                    parser->count = 0U;
+                }
+                return 0U;
+            }
+            drop_leading(parser, i);
+            continue;
+        }
+        if (count < 3U) {
+            return 0U;
+        }
+        uint8_t len = parser->buf[2];
+        if (len > PC_MAX_PAYLOAD) {
+            drop_leading(parser, 1U);
+            continue;
+        }
+        uint8_t total = (uint8_t)(6U + len);
+        if (count < total) {
+            return 0U;
+        }
+        if (pc_crc8(&parser->buf[2], (uint8_t)(3U + len))
+            != parser->buf[total - 1U]) {
+            drop_leading(parser, 1U);
+            continue;
+        }
+        if (seq != 0) {
+            *seq = parser->buf[3];
+        }
+        if (cmd != 0) {
+            *cmd = parser->buf[4];
+        }
+        if (payload != 0) {
+            *payload = &parser->buf[5];
+        }
+        if (payload_len != 0) {
+            *payload_len = len;
+        }
+        if (count == total) {
+            parser->count = 0U;
+        } else {
+            parser->consumed = total;
+        }
+        return 1U;
     }
-
-    if (seq != 0) {
-        *seq = parser->buf[3];
-    }
-    if (cmd != 0) {
-        *cmd = parser->buf[4];
-    }
-    if (payload != 0) {
-        *payload = &parser->buf[5];
-    }
-    if (payload_len != 0) {
-        *payload_len = payload_size;
-    }
-    parser->count = 0U;
-    return 1U;
 }

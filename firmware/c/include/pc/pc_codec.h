@@ -23,6 +23,7 @@ uint8_t pc_frame_encode(uint8_t *out, uint8_t seq, uint8_t cmd,
 typedef struct {
     uint8_t buf[PC_MAX_FRAME];
     uint8_t count;
+    uint8_t consumed; /* valid frame bytes at front, dropped next feed */
 } pc_parser_t;
 
 void pc_parser_reset(pc_parser_t *parser);
