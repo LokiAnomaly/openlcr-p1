@@ -11,15 +11,17 @@
 /* CRC-8/ATM: polynomial 0x07, init 0x00, no reflection or xor-out. */
 uint8_t pc_crc8(const uint8_t *data, uint8_t len);
 
-/* Encode a complete request/response frame into out (capacity >= 70).
- * Returns the frame length (6 + payload_len), or 0 if payload_len > 64. */
+/* Encode a complete request/response frame into out (capacity >= 70; required).
+ * payload may be NULL only when payload_len is 0. Returns the frame length
+ * (6 + payload_len), or 0 if payload_len > 64. */
 uint8_t pc_frame_encode(uint8_t *out, uint8_t seq, uint8_t cmd,
                         const uint8_t *payload, uint8_t payload_len);
 
 /* Incremental sync/length/CRC scanner.  Feed one byte at a time.  Returns 1
- * when a valid frame has been received; seq/cmd/payload then point into the
- * parser's buffer and stay valid until the next feed.  Malformed length or
- * bad CRC frames are silently discarded and the scanner resyncs on A5 5A. */
+ * when a valid frame has been received; all output pointers are required and
+ * receive the values from the parser's buffer (valid until the next feed).
+ * Malformed length or bad CRC frames are silently discarded and the scanner
+ * resyncs on A5 5A. */
 typedef struct {
     uint8_t buf[PC_MAX_FRAME];
     uint8_t count;

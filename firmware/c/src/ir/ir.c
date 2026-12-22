@@ -138,16 +138,12 @@ void ir_reset_info(void)
 
 void ir_get_info(ir_info_t *out)
 {
-    if (out != 0) {
-        *out = g_info;
-    }
+    *out = g_info;
 }
 
 void ir_get_history(ir_history_t *out)
 {
-    if (out != 0) {
-        *out = g_history;
-    }
+    *out = g_history;
 }
 
 bool ir_capture_active(void)
@@ -160,9 +156,7 @@ bool ir_get_last(ir_decoded_t *out)
     if (g_last_decoded_valid == 0U) {
         return false;
     }
-    if (out != 0) {
-        *out = g_last_decoded;
-    }
+    *out = g_last_decoded;
     return true;
 }
 
@@ -209,13 +203,13 @@ ir_poll_result_t ir_poll(ir_decoded_t *out)
 
     ir_poll_result_t result = IR_POLL_REARM;
     if (g_ir.count >= 4U) {
-        uint16_t intervals[IR_MAX_INTERVALS];
+        g_info.have = 1U; /* a complete capture was attempted */
         uint8_t count = g_ir.count;
-        for (uint32_t i = 0U; i < (uint32_t)count; ++i) {
-            intervals[i] = g_ir.intervals[i];
-        }
         ir_decoded_t decoded;
-        bool ok = ir_decode_frame(intervals, count, &decoded);
+        /* Capture is inactive here and the ISR no longer writes intervals;
+         * the decoder only reads them, so pass the capture buffer directly. */
+        bool ok = ir_decode_frame((const uint16_t *)(const void *)g_ir.intervals,
+                                  count, &decoded);
         bool duplicate = false;
         if (ok) {
             if (decoded.repeat == 0U) {
@@ -232,7 +226,6 @@ ir_poll_result_t ir_poll(ir_decoded_t *out)
             g_last_decoded_valid = 1U;
             /* Keep the last valid protocol/timings/fields; a later rejected
              * capture only updates the error counter and have state. */
-            g_info.have = 1U;
             g_info.protocol = decoded.protocol;
             g_info.bits = decoded.bits;
             g_info.lead_mark = decoded.lead_mark;
@@ -251,9 +244,7 @@ ir_poll_result_t ir_poll(ir_decoded_t *out)
                     ++g_history.count;
                 }
             }
-            if (out != 0) {
-                *out = decoded;
-            }
+            *out = decoded;
         } else {
             g_info.errors++;
         }

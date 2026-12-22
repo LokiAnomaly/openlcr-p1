@@ -14,8 +14,9 @@
 #define STORAGE_PAGE_ADDR   0x0800FE00UL
 #define STORAGE_RECORD_MAGIC 0x4F4C4350UL /* "PCLO" (little-endian) */
 
-/* Read the calibration payload from the persistence record. Returns false
- * when the record is missing, corrupt or has an unexpected format. */
+/* Read the calibration payload into the required 16-byte output buffer from
+ * the persistence record. Returns false when the record is missing, corrupt
+ * or has an unexpected format. */
 bool storage_read_calibration(uint8_t payload[16]);
 
 /* Load persisted settings from the persistence record into RAM. Returns

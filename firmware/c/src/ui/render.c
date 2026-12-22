@@ -1493,8 +1493,10 @@ static const char *ir_protocol_text(uint8_t protocol)
 void ui_draw_ir_info(const ir_info_t *info)
 {
     uint8_t layout;
-    if (info == 0 || info->have == 0U) {
-        layout = (info != 0 && info->errors != 0UL) ? 1U : 2U;
+    if (info->have == 0U) {
+        layout = 2U; /* no complete capture attempted yet */
+    } else if (info->frames == 0UL) {
+        layout = 1U; /* attempted, but decoded / checksum failed */
     } else {
         layout = 0U;
     }

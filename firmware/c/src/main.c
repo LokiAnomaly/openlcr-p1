@@ -193,7 +193,6 @@ static void pc_release_activity(void)
     g_measure.zener_flags &= (uint8_t)~1U;
     set_pf6(false);
     GPIOB_BRR = (1UL << 3);
-    lcr_buzzer_hold(false);
 }
 
 static void pc_reset_runtime(void)
@@ -213,9 +212,6 @@ static void pc_reset_runtime(void)
 
 static void pc_mode_exit(void)
 {
-    if (g_pc_mode == 0U) {
-        return;
-    }
     pc_link_end();
     lcr_uart_shutdown();
     pc_release_activity();
@@ -236,22 +232,9 @@ static void pc_service_ir(void)
     }
 }
 
-static uint8_t pc_get_function(void)
+uint8_t pc_link_app_get_function(void)
 {
     return g_pc_function;
-}
-
-static uint8_t pc_get_busy(void)
-{
-    return g_busy;
-}
-
-static void pc_get_status(pc_link_status_t *out)
-{
-    out->app_state = g_state;
-    out->function = g_pc_function;
-    out->busy = g_busy;
-    out->uptime_ms = board_tick_5ms() * 5UL;
 }
 
 static void pc_acquire(bool zener)
@@ -286,7 +269,7 @@ static void pc_acquire(bool zener)
     inputs_set_busy(false);
 }
 
-static uint8_t pc_function_start(uint8_t function)
+uint8_t pc_link_app_function_start(uint8_t function)
 {
     pc_release_activity();
     g_pc_function = PC_FUNCTION_NONE;
@@ -310,7 +293,7 @@ static uint8_t pc_function_start(uint8_t function)
     return PC_STATUS_OK;
 }
 
-static uint8_t pc_function_stop(void)
+uint8_t pc_link_app_function_stop(void)
 {
     pc_release_activity();
     g_pc_function = PC_FUNCTION_NONE;
@@ -319,14 +302,6 @@ static uint8_t pc_function_stop(void)
     g_auto_expired = 0U;
     return PC_STATUS_OK;
 }
-
-static const pc_link_ops_t kPcOps = {
-    pc_function_start,
-    pc_function_stop,
-    pc_get_function,
-    pc_get_busy,
-    pc_get_status
-};
 
 static void pc_mode_enter(void)
 {
@@ -339,7 +314,7 @@ static void pc_mode_enter(void)
     ui_draw_pc_mode_screen();
     lcr_lcd_backlight(true);
     lcr_uart_init(LCR_UART_BAUD);
-    pc_link_begin(&kPcOps);
+    pc_link_begin();
 }
 #endif
 
@@ -402,12 +377,6 @@ static void ir_advance_screen(void)
 
 static void power_off_long_press(void)
 {
-#if OPENLCR_FEATURE_PC_LINK
-    if (g_pc_mode != 0U) {
-        pc_mode_exit();
-        return;
-    }
-#endif
     /* Stock event 37: blank display/backlight/PF6 immediately, wait for the
      * TEST long-release event, then release the PA8 power latch. */
     manual_stop();

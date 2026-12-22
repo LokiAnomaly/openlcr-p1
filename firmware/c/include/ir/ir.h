@@ -42,6 +42,7 @@ typedef struct {
     uint8_t count; /* newest first, 0..IR_HISTORY_DEPTH */
 } ir_history_t;
 
+/* Output pointers are required; getters copy the current snapshot. */
 void ir_get_info(ir_info_t *out);
 void ir_get_history(ir_history_t *out);
 void ir_reset_info(void);

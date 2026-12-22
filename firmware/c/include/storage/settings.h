@@ -46,6 +46,7 @@ void settings_reset_defaults(void);
 
 const openlcr_settings_t *settings_const(void);
 
+/* s is required non-null. */
 bool settings_validate(const openlcr_settings_t *s);
 
 void settings_toggle_buzzer(void);
@@ -60,6 +61,7 @@ const char *settings_buzzer_text(void);
 /* Serialize/deserialize the fixed 8-byte settings payload.  Deserialization
  * validates all fields and leaves the current RAM settings untouched on
  * failure. */
+/* out/in are required non-null buffers. */
 bool settings_serialize(uint8_t out[SETTINGS_PAYLOAD_SIZE]);
 bool settings_deserialize(const uint8_t in[SETTINGS_PAYLOAD_SIZE]);
 

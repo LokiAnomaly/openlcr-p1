@@ -66,6 +66,22 @@ class CLogicHostTests(unittest.TestCase):
             result = subprocess.run([str(exe)], check=True, capture_output=True, text=True)
             self.assertIn("all C core tests passed", result.stdout)
 
+    @unittest.skipUnless(shutil.which("gcc"), "host gcc required for PC-link host test")
+    def test_pc_link_handlers_and_results_host_tests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "test_pc_link"
+            cmd = [
+                "gcc", "-std=c11", "-Wall", "-Wextra", "-Werror",
+                *include_flags(),
+                str(ROOT / "tests" / "c" / "test_pc_link.c"),
+                str(src("pc_link.c")),
+                str(src("pc_codec.c")),
+                str(src("settings.c")),
+                "-o", str(exe),
+            ]
+            subprocess.run(cmd, check=True, capture_output=True, text=True)
+            result = subprocess.run([str(exe)], check=True, capture_output=True, text=True)
+            self.assertIn("all PC-link tests passed", result.stdout)
 
 @unittest.skipUnless(_toolchain_available(), "Clang/LLD ARM toolchain required")
 class CFirmwareBuildTests(unittest.TestCase):
@@ -186,7 +202,10 @@ class CFirmwareBuildTests(unittest.TestCase):
         decode_c = src("ir_decode.c").read_text()
         settings = src("settings.c").read_text()
         storage = src("storage.c").read_text()
-        self.assertIn('OPENLCR_VERSION          "0.17.0"', config)
+        self.assertIn("#define OPENLCR_VERSION_MAJOR    0", config)
+        self.assertIn("#define OPENLCR_VERSION_MINOR    17", config)
+        self.assertIn("#define OPENLCR_VERSION_PATCH    0", config)
+        self.assertIn("#define OPENLCR_VERSION          OPENLCR_VERSION_STR", config)
         self.assertIn("#define OPENLCR_BUILD_DATE       __DATE__", config)
         self.assertNotIn("OPENLCR_STOCK_BASELINE", config)
         self.assertNotIn("OPENLCR_LANG", config)
@@ -232,6 +251,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("in_range(lead_mark, 7500U, 10500U)", decode_c)
         self.assertIn("for (uint32_t bit = 0U; bit < 8U; ++bit)", decode_c)
         self.assertIn("if (ok) {", ir_c)
+        self.assertIn("g_info.have = 1U; /* a complete capture was attempted */", ir_c)
         self.assertLess(ir_c.index("if (ok) {"), ir_c.index("g_info.protocol = decoded.protocol"))
         self.assertIn("g_info.errors++;", ir_c)
         self.assertIn("ir_get_history", ir_c + header("ir.h").read_text())
@@ -274,6 +294,11 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("#if OPENLCR_FEATURE_SERIAL_DIAG\n    lcr_uart_init(LCR_UART_BAUD);\n#endif", board)
         self.assertNotIn("inputs_set_pc_mode", src("inputs.c").read_text() + header("inputs.h").read_text() + main)
         self.assertIn("while (spec[0] != 0U)", pc_link)
+        self.assertIn("pc_link_app_function_start", pc_link + main + header("pc_link.h").read_text())
+        self.assertNotIn("pc_link_ops_t", pc_link + main + header("pc_link.h").read_text())
+        self.assertNotIn("get_busy", pc_link)
+        self.assertIn("_Static_assert(sizeof(measure_state_t) == 236U", pc_link)
+        self.assertIn("_Static_assert(sizeof(ir_decoded_t) == 20U", pc_link)
         self.assertNotIn("pc_link_result_ready", pc_link + header("pc_link.h").read_text())
         self.assertNotIn("__attribute__((noinline)) __attribute__((noinline))", pc_link)
         ir_h = header("ir.h").read_text()

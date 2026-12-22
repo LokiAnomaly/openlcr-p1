@@ -38,9 +38,6 @@ const openlcr_settings_t *settings_const(void)
 
 bool settings_validate(const openlcr_settings_t *s)
 {
-    if (s == 0) {
-        return false;
-    }
     if (s->buzzer_on > 1U) {
         return false;
     }
@@ -114,7 +111,7 @@ const char *settings_buzzer_text(void)
 
 bool settings_serialize(uint8_t out[SETTINGS_PAYLOAD_SIZE])
 {
-    if (out == 0 || !settings_validate(&g_settings)) {
+    if (!settings_validate(&g_settings)) {
         return false;
     }
     out[0] = g_settings.buzzer_on;
@@ -130,9 +127,6 @@ bool settings_serialize(uint8_t out[SETTINGS_PAYLOAD_SIZE])
 
 bool settings_deserialize(const uint8_t in[SETTINGS_PAYLOAD_SIZE])
 {
-    if (in == 0) {
-        return false;
-    }
     openlcr_settings_t candidate;
     candidate.buzzer_on = in[0];
     candidate.auto_off_code = in[1];

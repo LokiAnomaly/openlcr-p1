@@ -39,9 +39,18 @@
 #define ENGINE_LAYOUT_V1 1U
 #define REGION_ENGINE_RAW 0x01U
 
+_Static_assert(sizeof(measure_state_t) == 236U,
+               "ENGINE_LAYOUT_V1 RAW schema requires a 236-byte measure_state_t");
+_Static_assert(sizeof(ir_decoded_t) == 20U
+               && __builtin_offsetof(ir_decoded_t, protocol) == 0U
+               && __builtin_offsetof(ir_decoded_t, address) == 8U
+               && __builtin_offsetof(ir_decoded_t, command) == 10U
+               && __builtin_offsetof(ir_decoded_t, lead_mark) == 12U
+               && __builtin_offsetof(ir_decoded_t, bit_space) == 18U,
+               "IR_GET captures ir_decoded_t fields in documented wire order");
+
 static pc_parser_t g_parser;
 static uint8_t g_tx[PC_MAX_FRAME];
-static const pc_link_ops_t *g_ops;
 static uint8_t g_session_end;
 static uint32_t g_result_seq;
 static uint8_t g_result[32]; /* compact result packets are at most 28 bytes */
@@ -75,16 +84,6 @@ __attribute__((noinline)) static uint8_t *put32(uint8_t *p, uint32_t v)
     return put16(p, (uint16_t)(v >> 16));
 }
 
-static uint8_t get_function(void)
-{
-    return g_ops->get_function();
-}
-
-static uint8_t get_busy(void)
-{
-    return g_ops->get_busy();
-}
-
 static uint8_t handle_ping(uint8_t *out)
 {
     return fail(out, PC_STATUS_OK);
@@ -102,9 +101,9 @@ static uint8_t handle_hello(const uint8_t *req, uint8_t *out)
     *p++ = 'C';
     *p++ = 'R';
     *p++ = 1U;  /* protocol_major */
-    *p++ = 0U;  /* firmware version major */
-    *p++ = 17U; /* minor */
-    *p++ = 0U;  /* patch */
+    *p++ = (uint8_t)OPENLCR_VERSION_MAJOR;
+    *p++ = (uint8_t)OPENLCR_VERSION_MINOR;
+    *p++ = (uint8_t)OPENLCR_VERSION_PATCH;
     *p++ = PC_MAX_PAYLOAD;
     p = put32(p, CAPABILITIES_V1);
     p = put16(p, ENGINE_LAYOUT_V1);
@@ -114,12 +113,8 @@ static uint8_t handle_hello(const uint8_t *req, uint8_t *out)
 
 static uint8_t handle_status_get(uint8_t *out)
 {
-    pc_link_status_t st;
-    g_ops->get_status(&st);
+    uint8_t fn = pc_link_app_get_function();
     uint8_t flags = 0x01U; /* pc_mode */
-    if (st.busy != 0U) {
-        flags |= 0x02U;
-    }
     if (g_result_len != 0U) {
         flags |= 0x04U;
     }
@@ -129,14 +124,14 @@ static uint8_t handle_status_get(uint8_t *out)
     if (g_cal_valid) {
         flags |= 0x20U;
     }
-    if (st.function == PC_FUNCTION_IR && ir_capture_active()) {
+    if (fn == PC_FUNCTION_IR && ir_capture_active()) {
         flags |= 0x40U;
     }
     out[0] = PC_STATUS_OK;
-    out[1] = st.app_state;
-    out[2] = st.function;
+    out[1] = 0U; /* app_state: PC mode services synchronous, observable idle */
+    out[2] = fn;
     out[3] = flags;
-    (void)put32(&out[4], st.uptime_ms);
+    (void)put32(&out[4], board_tick_5ms() * 5UL);
     return 8U;
 }
 
@@ -207,9 +202,6 @@ static uint8_t handle_settings_set(const uint8_t *req, uint8_t *out)
 
 static uint8_t handle_function_start(const uint8_t *req, uint8_t *out)
 {
-    if (get_busy() != 0U) {
-        return fail(out, PC_STATUS_BUSY);
-    }
     uint8_t fn = req[0];
     if (fn < PC_FUNCTION_COMPONENT || fn > PC_FUNCTION_IR) {
         return fail(out, PC_STATUS_BAD_ARG);
@@ -217,24 +209,18 @@ static uint8_t handle_function_start(const uint8_t *req, uint8_t *out)
     if (fn == PC_FUNCTION_COMPONENT || fn == PC_FUNCTION_ZENER) {
         g_result_len = 0U;
     }
-    out[0] = g_ops->function_start(fn);
+    out[0] = pc_link_app_function_start(fn);
     return 1U;
 }
 
 static uint8_t handle_function_stop(uint8_t *out)
 {
-    if (get_busy() != 0U) {
-        return fail(out, PC_STATUS_BUSY);
-    }
-    out[0] = g_ops->function_stop();
+    out[0] = pc_link_app_function_stop();
     return 1U;
 }
 
 static uint8_t handle_result_get(uint8_t *out)
 {
-    if (get_busy() != 0U) {
-        return fail(out, PC_STATUS_BUSY);
-    }
     if (g_result_len == 0U) {
         return fail(out, PC_STATUS_NO_DATA);
     }
@@ -244,7 +230,7 @@ static uint8_t handle_result_get(uint8_t *out)
 
 static uint8_t handle_manual_get(uint8_t *out)
 {
-    uint8_t fn = get_function();
+    uint8_t fn = pc_link_app_get_function();
     if (fn < PC_FUNCTION_CONTINUITY || fn > PC_FUNCTION_DHT) {
         return fail(out, PC_STATUS_BAD_STATE);
     }
@@ -260,7 +246,7 @@ static uint8_t handle_manual_get(uint8_t *out)
 
 static uint8_t handle_manual_hold(const uint8_t *req, uint8_t *out)
 {
-    uint8_t fn = get_function();
+    uint8_t fn = pc_link_app_get_function();
     if (fn < PC_FUNCTION_CONTINUITY || fn > PC_FUNCTION_DHT) {
         return fail(out, PC_STATUS_BAD_STATE);
     }
@@ -275,7 +261,7 @@ static uint8_t handle_manual_hold(const uint8_t *req, uint8_t *out)
 
 static uint8_t handle_ir_get(uint8_t *out)
 {
-    if (get_function() != PC_FUNCTION_IR) {
+    if (pc_link_app_get_function() != PC_FUNCTION_IR) {
         return fail(out, PC_STATUS_BAD_STATE);
     }
     ir_info_t info;
@@ -307,7 +293,7 @@ static uint8_t handle_ir_get(uint8_t *out)
 
 static uint8_t handle_ir_history(uint8_t *out)
 {
-    if (get_function() != PC_FUNCTION_IR) {
+    if (pc_link_app_get_function() != PC_FUNCTION_IR) {
         return fail(out, PC_STATUS_BAD_STATE);
     }
     ir_history_t history;
@@ -321,7 +307,7 @@ static uint8_t handle_ir_history(uint8_t *out)
 
 static uint8_t handle_ir_reset(uint8_t *out)
 {
-    if (get_function() != PC_FUNCTION_IR) {
+    if (pc_link_app_get_function() != PC_FUNCTION_IR) {
         return fail(out, PC_STATUS_BAD_STATE);
     }
     ir_reset_info();
@@ -331,9 +317,6 @@ static uint8_t handle_ir_reset(uint8_t *out)
 
 static uint8_t handle_read_chunk(const uint8_t *req, uint8_t *out)
 {
-    if (get_busy() != 0U) {
-        return fail(out, PC_STATUS_BUSY);
-    }
     uint8_t region = req[0];
     uint16_t offset = (uint16_t)(req[1] | ((uint16_t)req[2] << 8));
     uint8_t req_len = req[3];
@@ -392,9 +375,8 @@ static uint8_t handle_request(uint8_t cmd, const uint8_t *req, uint8_t *out)
     }
 }
 
-void pc_link_begin(const pc_link_ops_t *ops)
+void pc_link_begin(void)
 {
-    g_ops = ops;
     g_session_end = 0U;
     g_parser.count = 0U;
     g_parser.consumed = 0U;
@@ -402,7 +384,6 @@ void pc_link_begin(const pc_link_ops_t *ops)
 
 void pc_link_end(void)
 {
-    g_ops = 0;
     g_parser.count = 0U;
     g_parser.consumed = 0U;
 }

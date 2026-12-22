@@ -24,28 +24,14 @@
 #define PC_FUNCTION_DHT       6U
 #define PC_FUNCTION_IR        7U
 
-typedef struct {
-    uint8_t app_state;
-    uint8_t function;
-    uint8_t busy;
-    uint32_t uptime_ms;
-} pc_link_status_t;
+/* Application hooks implemented by the main loop.  PC Mode is part of the
+ * single firmware image, so pc_link calls these directly instead of carrying
+ * a callback table. */
+uint8_t pc_link_app_function_start(uint8_t function);
+uint8_t pc_link_app_function_stop(void);
+uint8_t pc_link_app_get_function(void);
 
-/* Application callbacks into the standalone state machine.  pc_link_begin()
- * must receive a complete table; callbacks are assumed non-null. */
-typedef struct {
-    /* Stop prior activity, start the requested function, and for
-     * COMPONENT/ZENER run the one-shot acquisition and latch its result.
-     * Returns a PC_STATUS_* value. */
-    uint8_t (*function_start)(uint8_t function);
-    /* Stop all function activity, keeping any latched result. */
-    uint8_t (*function_stop)(void);
-    uint8_t (*get_function)(void);
-    uint8_t (*get_busy)(void);
-    void (*get_status)(pc_link_status_t *out);
-} pc_link_ops_t;
-
-void pc_link_begin(const pc_link_ops_t *ops);
+void pc_link_begin(void);
 /* Process pending RX bytes; returns 1 after SESSION_END was acknowledged. */
 uint8_t pc_link_service(void);
 void pc_link_end(void);

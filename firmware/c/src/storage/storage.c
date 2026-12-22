@@ -160,29 +160,21 @@ static bool load_record_bytes(uint8_t out[RECORD_SIZE])
 {
     const volatile uint8_t *record =
         (const volatile uint8_t *)(uintptr_t)PERSIST_PAGE_ADDR;
-    if (load_word(record, 0UL) != RECORD_MAGIC
-        || load_word(record, 4UL) != RECORD_VERSION
-        || load_word(record, 8UL) != RECORD_PAYLOAD_LEN) {
-        return false;
-    }
-    uint8_t raw[RECORD_CRC_OFFSET];
-    for (uint32_t i = 0U; i < RECORD_CRC_OFFSET; ++i) {
-        raw[i] = record[i];
-    }
-    if (crc32_bytes(raw, RECORD_CRC_OFFSET) != load_word(record, RECORD_CRC_OFFSET)) {
-        return false;
-    }
     for (uint32_t i = 0U; i < RECORD_SIZE; ++i) {
         out[i] = record[i];
     }
-    return true;
+    const volatile uint8_t *raw = (const volatile uint8_t *)out;
+    if (load_word(raw, 0UL) != RECORD_MAGIC
+        || load_word(raw, 4UL) != RECORD_VERSION
+        || load_word(raw, 8UL) != RECORD_PAYLOAD_LEN) {
+        return false;
+    }
+    return crc32_bytes(out, RECORD_CRC_OFFSET)
+           == load_word(raw, RECORD_CRC_OFFSET);
 }
 
 bool storage_read_calibration(uint8_t payload[16])
 {
-    if (payload == 0) {
-        return false;
-    }
     uint8_t raw[RECORD_SIZE];
     if (!load_record_bytes(raw)) {
         return false;
@@ -204,9 +196,7 @@ bool storage_load_settings(void)
 
 bool storage_save_all(void)
 {
-    if (!g_cal_valid
-        || PERSIST_PAGE_ADDR < APP_BASE
-        || PERSIST_PAGE_ADDR + 0x200UL > PERSIST_PAGE_END) {
+    if (!g_cal_valid) {
         return false;
     }
 

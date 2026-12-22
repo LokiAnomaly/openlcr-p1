@@ -20,7 +20,7 @@ uint8_t pc_crc8(const uint8_t *data, uint8_t len)
 uint8_t pc_frame_encode(uint8_t *out, uint8_t seq, uint8_t cmd,
                         const uint8_t *payload, uint8_t payload_len)
 {
-    if (out == 0 || payload_len > PC_MAX_PAYLOAD) {
+    if (payload_len > PC_MAX_PAYLOAD) {
         return 0U;
     }
     out[0] = 0xA5U;
@@ -38,10 +38,8 @@ uint8_t pc_frame_encode(uint8_t *out, uint8_t seq, uint8_t cmd,
 
 void pc_parser_reset(pc_parser_t *parser)
 {
-    if (parser != 0) {
-        parser->count = 0U;
-        parser->consumed = 0U;
-    }
+    parser->count = 0U;
+    parser->consumed = 0U;
 }
 
 static void drop_leading(pc_parser_t *parser, uint8_t n)
@@ -59,9 +57,6 @@ uint8_t pc_parser_feed(pc_parser_t *parser, uint8_t byte,
                        uint8_t *seq, uint8_t *cmd,
                        const uint8_t **payload, uint8_t *payload_len)
 {
-    if (parser == 0) {
-        return 0U;
-    }
     if (parser->consumed != 0U) {
         drop_leading(parser, parser->consumed);
         parser->consumed = 0U;
@@ -113,18 +108,10 @@ uint8_t pc_parser_feed(pc_parser_t *parser, uint8_t byte,
             drop_leading(parser, 1U);
             continue;
         }
-        if (seq != 0) {
-            *seq = parser->buf[3];
-        }
-        if (cmd != 0) {
-            *cmd = parser->buf[4];
-        }
-        if (payload != 0) {
-            *payload = &parser->buf[5];
-        }
-        if (payload_len != 0) {
-            *payload_len = len;
-        }
+        *seq = parser->buf[3];
+        *cmd = parser->buf[4];
+        *payload = &parser->buf[5];
+        *payload_len = len;
         if (count == total) {
             parser->count = 0U;
         } else {

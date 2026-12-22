@@ -247,7 +247,7 @@ void lcr_lcd_draw_char12(uint8_t x, uint8_t y, char c, uint16_t fg, uint16_t bg)
  * command per character.  Text is clipped to the right/bottom screen edge. */
 void lcr_lcd_draw_text12(uint8_t x, uint8_t y, const char *text, uint16_t fg, uint16_t bg)
 {
-    if (text == 0 || x >= LCR_LCD_WIDTH || y + UI_FONT_HEIGHT > LCR_LCD_HEIGHT) {
+    if (x >= LCR_LCD_WIDTH || y + UI_FONT_HEIGHT > LCR_LCD_HEIGHT) {
         return;
     }
     uint8_t max_cells = (uint8_t)((LCR_LCD_WIDTH - x) / UI_FONT_WIDTH);

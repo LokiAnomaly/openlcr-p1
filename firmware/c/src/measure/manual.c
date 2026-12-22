@@ -257,11 +257,21 @@ static void build_labeled(char *out, const char *label, const char *value)
     ui_text_append(out, &n, value, 21U);
 }
 
+static void build_pin_pos(char out[24], uint8_t wiper)
+{
+    uint8_t n = 0U;
+    out[0] = '\0';
+    ui_text_append(out, &n, "W", 21U);
+    char pin[3];
+    pin[0] = (char)('1' + wiper);
+    pin[1] = '\0';
+    ui_text_append(out, &n, pin, 21U);
+    ui_text_append(out, &n, " ", 21U);
+    ui_text_append(out, &n, STR_MANUAL_POS, 21U);
+}
+
 static void draw_badge(void)
 {
-    if (g_pc_mode != 0U) {
-        return;
-    }
     lcr_lcd_fill_rect(0U, 2U, 24U, 14U, MANUAL_BG);
     if (g_hold != 0U) {
         text_at(0U, 4U, STR_MANUAL_HOLD, MANUAL_DIM);
@@ -890,15 +900,7 @@ static void pot_info_screen_update(void)
             text_at(4U, 42U, STR_L, MANUAL_FG);
             text_at(4U, 56U, STR_MANUAL_R, MANUAL_FG);
             char prefix[24];
-            uint8_t n = 0U;
-            prefix[0] = '\0';
-            ui_text_append(prefix, &n, "W", 21U);
-            char pin[3];
-            pin[0] = (char)('1' + g_pot_wiper);
-            pin[1] = '\0';
-            ui_text_append(prefix, &n, pin, 21U);
-            ui_text_append(prefix, &n, " ", 21U);
-            ui_text_append(prefix, &n, STR_MANUAL_POS, 21U);
+            build_pin_pos(prefix, g_pot_wiper);
             text_at(4U, 70U, prefix, MANUAL_FG);
             text_at(4U, 84U, STR_POT_SPAN_LABEL, MANUAL_FG);
             text_at(4U, 98U, STR_POT_TRACK_LABEL, MANUAL_FG);
@@ -977,15 +979,7 @@ static void pot_screen_update(void)
         if (mapped) {
             text_at(4U, 70U, STR_MANUAL_TOTAL, MANUAL_FG);
             char prefix[24];
-            uint8_t n = 0U;
-            prefix[0] = '\0';
-            ui_text_append(prefix, &n, "W", 21U);
-            char pin[3];
-            pin[0] = (char)('1' + g_pot_wiper);
-            pin[1] = '\0';
-            ui_text_append(prefix, &n, pin, 21U);
-            ui_text_append(prefix, &n, " ", 21U);
-            ui_text_append(prefix, &n, STR_MANUAL_POS, 21U);
+            build_pin_pos(prefix, g_pot_wiper);
             text_at(4U, 84U, prefix, MANUAL_FG);
             text_at(4U, 98U, STR_POT_TRACK_LABEL, MANUAL_FG);
             text_at(76U, 98U, STR_POT_ERR, MANUAL_FG);
@@ -1213,7 +1207,7 @@ static void dht_screen_update(void)
 
 static void refresh_screen(void)
 {
-    if (!g_active || g_pc_mode != 0U) {
+    if (g_pc_mode != 0U) {
         return;
     }
     if (mode_is_dht(g_mode)) {
@@ -1408,8 +1402,10 @@ static void set_hold_state(uint8_t want, uint32_t now)
             g_next_tick = now;
         }
     }
-    draw_badge();
-    refresh_screen();
+    if (g_pc_mode == 0U) {
+        draw_badge();
+        refresh_screen();
+    }
 }
 
 void manual_toggle_hold(void)
@@ -1634,11 +1630,8 @@ void manual_service(uint32_t now)
         if (mode == (uint8_t)MANUAL_MODE_CONTINUITY) {
             bool continuity = (g_res_valid != 0U) && !cleared
                            && g_res_deci <= (uint64_t)settings_continuity_ohms() * 10ULL;
-            if (g_pc_mode != 0U) {
-                lcr_buzzer_hold(false);
-            } else {
-                lcr_buzzer_hold(continuity && settings_const()->buzzer_on != 0U);
-            }
+            lcr_buzzer_hold(g_pc_mode == 0U && continuity
+                            && settings_const()->buzzer_on != 0U);
         } else {
             lcr_buzzer_hold(false);
         }

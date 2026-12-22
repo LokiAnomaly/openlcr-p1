@@ -421,22 +421,14 @@ static void format_iso_date(const char *src, char out[11])
 /* Draw "Built: <compile date>" centered in ISO yyyy-mm-dd format. */
 static void draw_built_line(uint8_t y)
 {
-    const char *label = STR_ABOUT_BUILT;
     char iso[11];
     format_iso_date(OPENLCR_BUILD_DATE, iso);
     char line[24];
     uint8_t n = 0U;
-    while (*label != '\0' && n < 20U) {
-        line[n++] = *label++;
-    }
-    if (n < 21U) {
-        line[n++] = ' ';
-    }
-    uint8_t i = 0U;
-    while (iso[i] != '\0' && n < 23U) {
-        line[n++] = iso[i++];
-    }
-    line[n] = '\0';
+    line[0] = '\0';
+    ui_text_append(line, &n, STR_ABOUT_BUILT, 21U);
+    ui_text_append(line, &n, " ", 21U);
+    ui_text_append(line, &n, iso, 21U);
     text_centered(y, line, MENU_DIM);
 }
 
