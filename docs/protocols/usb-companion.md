@@ -28,11 +28,15 @@ identify itself through the protocol.
 
 Full PC Mode protocol hardware verification (2026-12-22): `PING`, `HELLO`,
 `STATUS_GET`, `DIAG_GET`, `CAL_GET`, settings write/restore, raw
-`READ_CHUNK` snapshots, component/Zener acquisitions and latched results,
-manual/DHT/Pot getters and hold, IR get/history/reset, error/CRC cases,
-`SESSION_END`, and long-TEST exit all passed on the tester. RX uses USART1
-IRQ28 with a 128-byte ring so frames are not lost during the 5 ms main-loop
-work; entering PC Mode re-applies the PA9/PA10 pin mux before enabling UART.
+`READ_CHUNK` snapshots, open-socket component/Zener acquisitions and latched
+result packets, manual/DHT/Pot getters and hold, IR get/history/reset,
+error/CRC cases, `SESSION_END`, and long-TEST exit all passed on the tester
+(216 checks). RX uses USART1 IRQ28 with a 128-byte ring so frames are not lost
+during the 5 ms main-loop work. Entering PC Mode re-applies the PA9/PA10 pin
+mux and initializes USART1/IRQ28; exit waits for TX complete, disables USART1
+and IRQ28 and restores PA9/PA10 to inputs. Known external-fixture gap: an actual
+decoded IR remote frame, connected DHT/potentiometer and known-value component
+were not attached during the hardware protocol pass.
 
 Normal-mode serial carries **no** upgrade protocol. Firmware update remains on
 the separate stock bootloader path documented in
@@ -80,19 +84,22 @@ the separate stock bootloader path documented in
 1. The user selects **Tools → PC Mode** on the tester.
 2. Firmware stops any manual/IR/Zener activity, releases the frontend/relays
    (`PB3` low, `PF6` low), clears transient display state and shows only
-   **PC Mode** on the LCD. Buttons are locked except for **long TEST exit**.
-   The physical PC14 IR switch is not used to choose functions in PC mode; it
-   is merely reported in diagnostics.
-3. USART1 is active at **115200 8N1**. The host may now send `HELLO` and issue
-   commands. Outside PC mode, incoming UART bytes are ignored; there is no
+   **PC Mode** on the LCD. Buttons are locked and silent except for **long
+   TEST exit**. The physical PC14 IR switch is not used to choose functions in
+   PC mode; it is merely reported in diagnostics.
+3. USART1 is initialized **only now** at **115200 8N1**: its PA9/PA10 AF4 mux
+   is applied, the IRQ28 RX ring (128 bytes) is enabled, and the host may send
+   `HELLO` and issue commands. Outside PC mode the pins remain inputs and the
+   USART/IRQ are disabled, so incoming bytes are ignored and there is no
    automatic baud/port detection and no unsolicited banner.
 4. The host drives functions explicitly: component/Zener one-shot acquisition,
    manual functions, DHT, IR, settings, diagnostics and raw snapshots.
 5. Leaving PC mode happens when the host sends `SESSION_END` (the device sends
    the OK response first) or the user holds the TEST button long enough to
    exit. Long TEST here exits to standalone idle rather than powering off.
-   Cleanup stops manual/IR/Zener output, releases probes/frontend and restores
-   standalone idle behavior.
+   Cleanup sends the OK response, waits for UART TX complete, disables USART1
+   and IRQ28, restores PA9/PA10 inputs, stops manual/IR/Zener output, releases
+   probes/frontend and restores standalone idle behavior.
 6. A UART disconnect or CH341 re-enumeration does **not** leave PC mode. The
    host reopens the port and sends `HELLO` again; active function and result
    state are preserved. Long TEST always remains the local escape.
@@ -208,7 +215,7 @@ offset  type        field
 ```
 
 Capability bits (firmware sets only implemented features; hosts must ignore
-unknown bits). The planned v1 baseline sets bits `0..11` (`0x00000FFF`):
+unknown bits). The v1 baseline sets bits `0..11` (`0x00000FFF`):
 
 | Bit | Capability | Meaning |
 | ---: | --- | --- |

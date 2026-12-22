@@ -1,14 +1,15 @@
 # Documentation
 
-Start with the [project README](../README.md) for the overview and quick start.
-Component guides live with their code:
+Start with the [project README](../README.md) for the beginner-friendly
+overview, build/flash quick start and tester button guide. Component guides
+live with their code:
 
 | Guide | Scope |
 | --- | --- |
 | [Development workflow](development.md) | Build/test/package loop, build constraints, version updates and commit hygiene. |
 | [Firmware developer guide](../firmware/README.md) | Firmware layout, build constraints, configuration, runtime and safety boundaries. |
 | [Tooling guide](../tools/README.md) | Unified `openlcr` CLI: build, inspect, package, ports and flash. |
-| [Recovery and calibration safety](recovery.md) | Upgrade mode, calibration after flashing, rollback and known limitations. |
+| [Flashing, recovery and calibration safety](recovery.md) | Step-by-step upgrade mode, flashing, first-boot calibration, stock restore and failure handling. |
 
 ## Firmware
 
@@ -26,9 +27,9 @@ Component guides live with their code:
 ## Protocols
 
 - [Bootloader protocol](protocols/bootloader.md) — stock updater framing, reply rule and Linux implementation.
-- [PC-link companion protocol](protocols/usb-companion.md) — compact binary contract for PC Mode measurements, control, diagnostics, settings and bounded raw snapshots; hardware link verified, firmware integration pending.
+- [PC-link companion protocol](protocols/usb-companion.md) — compact binary v1 contract for PC Mode measurements, control, diagnostics, settings and bounded raw snapshots; firmware implemented and hardware-verified.
 
 ## Project
 
-- [Roadmap](project/roadmap.md) — current state, deferred work and verification gates.
+- [Roadmap](project/roadmap.md) — current state (including PC Mode), deferred work and verification gates.
 - [Feature feasibility](project/feature-feasibility.md) — prioritized feature assessment.

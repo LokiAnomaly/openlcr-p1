@@ -70,12 +70,19 @@ explicit `--port` and `--confirm-test-device`.
 - New sources compile with `-Os` by default. Add UI/logic modules (including
   probe/calibration/board/ADC helpers) to `oz_files` in `tools/builder.py` for
   `-Oz`; keep cycle/timing-sensitive acquisition/timing-capture drivers at
-  `-Os` (the LCD uses SysTick delays and is safe to compress).
+  `-Os` (the LCD uses SysTick delays and is safe to compress). The build also
+  uses `-fomit-frame-pointer` to keep the Cortex-M0 image within the window.
 - Keep one standard profile. Optional or hardware-dependent features belong
-  behind compile-time switches such as `OPENLCR_FEATURE_SERIAL_DIAG` in
-  `firmware/c/include/config.h` or in a separate branch, not as a second flash
-  layout. Runtime user defaults (for example `OPENLCR_DEFAULT_BUZZER_ON`) live
-  in `config.h`; the menu and buzzer are always compiled.
+  behind compile-time switches such as `OPENLCR_FEATURE_PC_LINK` (default-on
+  explicit PC Mode) or `OPENLCR_FEATURE_SERIAL_DIAG` (off stock diagnostic
+  chatter) in `firmware/c/include/config.h`, not as a second flash layout.
+  Runtime user defaults (for example `OPENLCR_DEFAULT_BUZZER_ON`) live in
+  `config.h`; the menu and buzzer are always compiled.
+- USART1 must stay off during normal standalone operation: PC Mode initializes
+  the pins, USART and IRQ28 RX ring on entry and shuts them down on exit.
+- The LCD is bit-banged but all delays are SysTick-based; keep the timing
+  loops in acquisition/timing-capture files untouched when changing build
+  options.
 
 ## Version and release updates
 
@@ -85,10 +92,11 @@ separate build-label directory to bump.
 
 When cutting a new release:
 
-1. Update `OPENLCR_VERSION` and version/feature assertions in
+1. Update `OPENLCR_VERSION`, the `HELLO` protocol firmware-version bytes in
+   `firmware/c/src/pc/pc_link.c`, and version/feature assertions in
    `tests/test_firmware.py`.
 2. Reproduce with a pinned date, for example:
-   `python3 tools/openlcr.py build artifacts --build-date "Dec 21 2026"`.
+   `python3 tools/openlcr.py build artifacts --build-date "Dec 22 2026"`.
 3. Record raw size, reset address, SHA-256, free space, carrier size/SHA-256
    and `.bss` size in `README.md`, `firmware/README.md`,
    `docs/project/roadmap.md` and `docs/firmware/memory-map.md` where stated.

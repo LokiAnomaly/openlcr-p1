@@ -1,47 +1,29 @@
 # Prioritized feature feasibility
 
-> **Current direction (2026-12-22):** standalone functionality first, with
-> PC-link groundwork now active. USART1 TX/RX is hardware-verified at
-> 115200 8N1 through the CH341 bridge; the planned protocol is compact binary,
-> not JSON. **OpenLCR v0.17.0** is built and tested as a single standard
-> profile. The current build includes fast automatic-scan probe discharge,
-> calibration-only external-voltage rejection, and **no external battery
-> voltage reading** (removed entirely after safety/benefit audit; internal
-> low-battery ADC supervision remains), the original stock ZIF/pinout layout
-> restored on non-Zener identification screens under the shared header,
-> `Zener Diode`/`Vz:` UI with idle `Vz: --` + `TEST: Measure` placeholder on
-> the same row as the result voltage, DHT/Potentiometer Info pages
-> (redundant Continuity/Live-R pages removed), Tools UI with Measurements
-> submenu (left title, divider, page badge, same row spacing, shared
-> `TEST:OK ZENER:Next` hint, hold-ZENER continuous scrolling, partial
-> Tools/submenu redraws, and direct IR return when selecting a manual
-> function with PC14 high), aligned Pot Info/main `OPEN` prompt without
-> identical redraws, IR History TEST reset, auto-off hold protection,
-> two-sample low-battery filtering, calibration timing validation on load,
-> Tools → Measurements submenu (Continuity/Live R/DHT/Potentiometer), shared
-> result/manual/menu headers, press/menu-repeat beeps,
-> hierarchical long-TEST back, manual-mode Zener suppression, Pot Info
-> analyzer (wiper/legs/position/span/faults/WEAR/OPEN with partial-glyph value
-> refresh preserving unchanged OHM/`%` glyphs and shifted `Mis:`/`Err:` fields),
-> DHT Info diagnostics, and Capacitor/Resistor titles. Removed unused
-> `STR_OPEN_HINT`, subset the English font to 75 glyphs
-> with an index map, removed `OPENLCR_FEATURE_TEST_BEEP` and
-> `OPENLCR_FEATURE_MENU` compile switches (runtime Tools → Buzzer setting plus
-> `OPENLCR_DEFAULT_BUZZER_ON` config default), and cleaned duplicate
-> ADC/probe/measure/render/menu/runtime helpers. UI, probe, calibration, ADC
-> and board modules use `-Oz`. Curve tracer/capacitor
-> discharge graphs, pot linear/log taper recognition (needs a mechanical angle
-> reference) and forced component-class Test modes are deferred as
-> measurement-path/hardware work. DHT11/DHT22 support remains in Tools → Measurements with
-> an external 4.7k–10k DATA pull-up recommended; wrong candidates briefly bias
-> the sensor through frontend resistors and pin current/voltage remain
-> unverified. The firmware stores calibration and settings on the final flash
-> page `0x0800FE00–0x08010000`; the application window is
-> `0x08001800–0x0800FE00`. Remaining deferred: forced classes, curve/discharge
-> graphs, pot taper auto, extra languages/glyphs, PC companion implementation, further IR
+> **Current direction (2026-12-22):** standalone functionality plus explicit
+> **PC Mode** are implemented and hardware-tested. USART1 PA9 TX/PA10 RX
+> (115200 8N1 through the CH341 bridge) is opened only while PC Mode is active;
+> RX uses the IRQ28 interrupt and a 128-byte ring, and the port is shut down on
+> exit. The v1 compact binary protocol and all baseline commands are
+> implemented and exercised on hardware (see
+> [usb-companion.md](../protocols/usb-companion.md)). **OpenLCR v0.17.0** is
+> the single standard profile. The firmware includes fast automatic-scan probe
+> discharge, open-socket calibration, no external battery voltage reading
+> (removed after safety/benefit audit; internal low-battery ADC supervision
+> remains in standalone mode and is suppressed in PC Mode), Zener `Vz:`
+> handling, DHT/Potentiometer Info pages, Tools menu including PC Mode, IR
+> History reset, auto-off hold protection, two-sample low-battery filtering,
+> calibration validation, manual Continuity/Live-R/DHT/Potentiometer modes,
+> shared headers and partial-glyph display refresh. Removed unused strings and
+> compile-time test/menu switches; English font is a 75-glyph subset.
+>
+> Remaining deferred work: forced classes, curve/discharge graphs, pot taper
+> auto-recognition, extra languages/glyphs, a separate PC-side companion
+> application, reserved optional raw IR/waveform/event streams, further IR
 > protocols/RC6 modes, 433 MHz, auto-scan multi-pass averaging and bench
-> verification. The estimates below are planning guidance, not a commitment
-> to implement every item now.
+> accuracy verification with known fixtures. The estimates below are planning
+> guidance for unimplemented/optional features, not a commitment to implement
+> every item now.
 
 Sizes are rough incremental firmware code/data and peak RAM estimates in
 bytes for small compiled implementations. They are planning estimates, not
@@ -52,7 +34,7 @@ boot/calibration constraints.
 
 | Priority and feature | Feasibility and firmware work | Dependency | Est. flash / RAM | Risk and validation | Practical benefit |
 | --- | --- | --- | ---: | --- | --- |
-| High · USB serial result output | Promising. USART1 TX/RX verified; acquire result into `g_measure`, serialize a compact binary result, and keep rendering separate. | PC-mode shell, binary framing, result field mapping. | 1,300–2,500 / 32–160 | Recheck sustained traffic, mode entry/exit, button lock and probe timing; keep ≥800 B free. | Programmatic logging and companion control. |
+| High · USB serial result output | **Implemented and hardware-tested.** Explicit PC Mode, IRQ28 RX ring, bounded compact binary v1 protocol, component/Zener compact results, manual/DHT/Pot getters, IR snapshots and raw engine chunks. A separate host companion app remains future work. | PC-side companion application (separate repo/optional). | Implemented (128-byte RX ring; current build has 64 B free flash) | Re-run protocol regression after firmware changes; bench-test connected components and external IR/DHT/potentiometer fixtures. | Programmatic logging and companion control. |
 | High · Continuous measurement | Conditional. Requeue a completed cycle through the stock state machine and wait for idle/discharge. | Verified analog drive/discharge and duty limits. | 100–450 / 8–32 | Retest charge accumulation, sustained load, battery draw and hot swapping. | Observe intermittent or drifting components. |
 | High · Power-off timeout | Promising. Stock `TIM6` (~5 ms tick) compares `u32[0x200006F0]` against `0x2EE0` (12,000 ticks ≈ 60 s) at `0x0800613A`; the early bring-up image verified `PA8` latch & `PB9` backlight off. | Persistent setting UI & low-battery coordination. | 120–500 / 8–32 | Confirm timeout, long/short presses, low battery and discharge before off. | Bench sessions and battery life. |
 | High · Result formatting | Promising. Patch reviewed format/digit handlers after offline field mapping. | Display font and stock scales. | 80–450 / 0–32 | Golden values at all unit thresholds and clipping limits. | Fewer ambiguous readings. |

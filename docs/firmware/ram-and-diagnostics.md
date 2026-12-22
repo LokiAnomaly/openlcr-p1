@@ -19,12 +19,14 @@ stock v1.2.0 binary: `pin_check_diagnostics` (`0x08002454`).
   `usart1_putchar` (`0x0800B2D0`, `USART1` = `0x40013800`).
 - No other callers of `0x08008F98`, `0x08009278`, or `0x0800B2D0` exist in the
   decoded listing.
-- **Standalone firmware default:** the whole `pin_check_diagnostics` UART path is
+- **OpenLCR default:** the whole stock `pin_check_diagnostics` UART path is
   compiled out via `OPENLCR_FEATURE_SERIAL_DIAG=0` (see
-  `firmware/c/include/config.h`) so measurements are not delayed by
-  115200-baud writes; the driver remains for the deferred future companion.
-  When enabled, exact strings emitted per permutation (at 115200 8N1 if `PA9`
-  is routed to USB) are:
+  `firmware/c/include/config.h`) so standalone measurements are not delayed by
+  115200-baud writes and normal serial stays silent. The separate explicit
+  PC Mode (`OPENLCR_FEATURE_PC_LINK`, default-on) initializes USART1, the
+  PA9/PA10 AF4/pull-up mux and the IRQ28 RX ring only on PC Mode entry and
+  shuts them down on exit. If the stock diagnostic feature is explicitly
+  enabled, exact strings emitted per permutation (at 115200 8N1) are:
   1. `0x080025F0`: `'===============Check Pin===============\n'`
   2. `0x08002620`: `'%d, %d, %d\n'` with args
      `(u8[0x20000043] + 1, u8[0x20000042] + 1, u8[0x20000041] + 1)`.

@@ -1,94 +1,203 @@
 # OpenLCR-P1
 
-Open-source replacement firmware and tooling for the **FNIRSI LCR-P1**
-component tester (NSING N32G032, Cortex-M0, 128×128 LCD).
+Open-source replacement firmware for the **FNIRSI LCR-P1** component tester
+(NSING N32G032, Cortex-M0, 128x128 LCD), plus Linux build/flash tooling.
 
-The project started as reverse engineering of the stock v1.2.0 firmware and now
-provides a standalone C11 firmware with stock-style measurements, a Tools menu,
-IR decoding, Zener Diode mode and manual Continuity/Live-R/Potentiometer/DHT
-modes.
+OpenLCR replaces the stock v1.2.0 application with a standalone C11 firmware
+that keeps the tester's stock-style measurements and adds a Tools menu,
+manual Continuity/Live-R/Potentiometer/DHT modes, Zener Diode mode,
+multi-protocol IR decoding, and an explicit **PC Mode** with a compact binary
+USB serial protocol.
 
-> **Status:** OpenLCR v0.17.0. Single standard profile:
-> **57,336 B** raw (`SHA-256 7c2d69f8…8d7e`, reset `0x0800DDB1`), leaving
-> 1,544 B below the persistence page (`0x0800FE00`). Flashing is always an
-> explicit, port-selected, confirmed operation.
+> **Current build (v0.17.0, 2026-12-22):** raw firmware **58,816 bytes**,
+> reset `0x0800E2A1`, SHA-256
+> `583d0d6332fd502eb55fc14070c609c1302a47f66b1861ce3537078728786b87`,
+> **64 bytes free** below the persistence page. USB carrier: 59,324 bytes,
+> SHA-256 `2f540e41ed58ce9d3d577748a359f421acde5c065da93948393fb91f2ef24edc`
+> (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`). Flashing is always
+> explicit, port-selected and confirmed.
 
-## Repository layout
+## Read this before flashing
 
-| Path | Contents |
-| --- | --- |
-| `firmware/c/` | Active C11 firmware organized by domain: `include/` and `src/` contain `board/`, `measure/`, `storage/`, `ui/`, `ir/` and `system/`; plus `lang/` and linker scripts. |
-| `firmware/README.md` | Firmware developer guide, configuration, memory map and safety rules. |
-| `tools/openlcr.py` | Unified CLI for building, inspecting, packaging, port discovery and flashing. |
-| `tools/builder.py` | Clang + LLD firmware builder backend for the single standard profile. |
-| `tools/flasher.py` | Image validation, FNIRSI update framing, carrier packaging and USB transfer. |
-| `tools/README.md` | Tooling guide: commands, requirements, hashes and safety behavior. |
-| `Makefile` | Shortcuts for `build`, `package`, `test` and `clean`. |
-| `docs/` | Firmware, hardware, protocol and project reference documents grouped by topic. |
-| `docs/README.md` | Documentation index grouped by firmware, hardware, protocols and project topics. |
-| `companion/measurements.py` | Parser/CSV exporter for the proposed `OpenLCR/1` serial record format. |
-| `tests/` | Host logic, build-reproducibility, updater, packaging and parser tests. |
-| `artifacts/` | Generated build outputs (git-ignored). |
-| `APP_LCR-P1-EN_V1.2.0_261111.bin` | Official FNIRSI stock v1.2.0 firmware sample bundled for the update carrier baseline, offline packaging and tests. |
+- Flashing replaces the tester firmware. Keep the bundled stock image
+  `APP_LCR-P1-EN_V1.2.0_261111.bin` somewhere safe; it is also the recovery
+  image.
+- Every flash erases the tester's calibration/settings page (`0x0800FE00`), so
+  the first boot after flashing asks for open-socket calibration again.
+- The USB bridge is a generic CH341 (`1a86:7523`). The tool cannot identify
+  the model; only flash a confirmed LCR-P1 test unit you are willing to
+  recover.
+- There is no host read-back or firmware checksum exchange in the stock
+  updater protocol. The bootloader acknowledgement proves transfer was
+  accepted, not that flash contents were independently verified.
+- If a transfer fails, **do not immediately retry or power-cycle in a loop**.
+  Follow the [recovery guide](docs/recovery.md) carefully.
 
-## Quick start
+## What you need
 
-Requirements: Linux, Python 3.11+, and for building, Clang 16 plus `ld.lld`
-targeting `thumbv6m-none-eabi` (Clang/LLD are auto-detected from Xilinx Vivado
-2025.2, or set `OPENLCR_CLANG` / `OPENLCR_LLD`). The official stock v1.2.0
-sample is bundled for packaging and flash-size tests. Flashing a release image
-does not need the compiler toolchain.
+- An FNIRSI LCR-P1 and a **data-capable** USB cable.
+- Linux (the tooling uses Linux `termios` and sysfs; Windows is not supported
+  by the included CLI).
+- Python 3.11+ to run the flash/build tooling.
+- To build firmware: Clang 16 and `ld.lld` for `thumbv6m-none-eabi`
+  (Xilinx Vivado 2025.2 is auto-detected, or set `OPENLCR_CLANG` /
+  `OPENLCR_LLD`). Flashing a prebuilt image does not need a compiler.
+- Optional: `gcc` for the host C logic test.
+
+## Quick start: build and flash
+
+Run commands from the repository root.
 
 ```bash
-make build       # standard build -> artifacts/openlcr.bin
-make package     # build and package artifacts/openlcr-usb.bin
-make test        # host + build + updater + parser tests
-```
+# 1. Run the tests and build the firmware
+make test
+make build
 
-The unified tool covers the same steps directly:
-
-```bash
-python3 tools/openlcr.py build
+# 2. Inspect the image without touching the tester
 python3 tools/openlcr.py inspect artifacts/openlcr.bin
-python3 tools/openlcr.py package artifacts/openlcr.bin \
-    --output artifacts/openlcr-usb.bin
+
+# 3. Check the flash plan and the serial port (no data sent)
+python3 tools/openlcr.py flash artifacts/openlcr.bin --dry-run
 python3 tools/openlcr.py ports
 ```
 
-An explicit transfer requires a serial port and `--confirm-test-device`; the
-tool accepts any structurally valid OpenLCR image, writes the final
-persistence page as erased (`0xFF`) and verifies the CH341 bridge
-(`1a86:7523`):
+### Put the tester into upgrade mode
+
+1. Disconnect USB and power the tester off.
+2. Hold the **ZENER/MODE** button.
+3. Press **TEST**, then connect USB while following the upgrade-entry sequence
+   (see [recovery.md](docs/recovery.md) for the detailed walkthrough).
+4. The CH341 should appear as `/dev/ttyUSB0` (or another `/dev/ttyUSB*`).
+   If permission is denied, ensure your user is in the `dialout` group and log
+   out/in again.
+
+Flash only after confirming the port and reading the recovery guide:
 
 ```bash
 python3 tools/openlcr.py flash artifacts/openlcr.bin \
     --port /dev/ttyUSB0 --confirm-test-device
 ```
 
-Only run this on a confirmed test device after reading
-[docs/recovery.md](docs/recovery.md). See [tools/README.md](tools/README.md)
-for the full command reference.
+Wait for all 116 packets and the bootloader acknowledgement. The tester then
+restarts into first-boot calibration.
+
+### First boot: open-socket calibration
+
+Keep all three sockets **empty** and let the tester settle.
+
+- The LCD shows `Calibration page` / `Remove all parts` / `Keep sockets open`.
+- Let the open-socket check complete (three consecutive open readings) to save
+  a fresh calibration, **or** short-press **ZENER/MODE** to skip and save safe
+  defaults for now.
+- Later you can recalibrate from **Tools -> Calibration -> TEST**.
+- Settings and calibration both live on the final flash page; a reflash erases
+  them again.
+
+## Using the tester
+
+The two main buttons are **TEST** and **MODE/ZENER**; the side switch selects
+component mode (low) or IR mode (high).
+
+- **Measure a component:** insert it in component mode and press **TEST**.
+- **Zener Diode mode:** short-press **MODE/ZENER** in idle to toggle Zener mode,
+  then press **TEST** to measure `Vz`.
+- **Tools menu:** hold **MODE/ZENER** for about 1 second in idle.
+  - **TEST** = OK / open / edit / toggle.
+  - **ZENER/MODE** = next item (hold for continuous scroll).
+  - **Long TEST** = back one level; on the Tools list it returns home; at home
+    it powers the tester off.
+  - Tools includes **Measurements** (Continuity, Live R, Potentiometer, DHT),
+    Threshold, Buzzer, Auto-off, **Calibration**, **Diagnostics**, **PC Mode**,
+    **Restore defaults** and **About**.
+- **IR mode:** flip the side switch to IR. Short **MODE/ZENER** cycles waveform
+  -> IR Info -> IR History. Short **TEST** on IR History clears history.
+- **Manual modes:** opened from Tools -> Measurements. **TEST** toggles
+  Hold/Resume; **long MODE/ZENER** opens Tools and stops the function.
+
+## PC Mode (USB serial companion link)
+
+PC Mode is an explicit mode entered from **Tools -> PC Mode**. It is never
+automatic and normal standalone serial is silent.
+
+1. On the tester, open **Tools** (long ZENER/MODE), move to **PC Mode**
+   (six short presses from the top of the list) and press **TEST**. The LCD
+   shows the centered `PC Mode` label inside a frame.
+2. On Linux, open the CH341 serial port at **115200 8N1** and use the compact
+   binary v1 protocol documented in
+   [docs/protocols/usb-companion.md](docs/protocols/usb-companion.md).
+   Start with `HELLO` (protocol major 1) and verify the `OLCR` magic.
+3. The host can request component/Zener acquisitions, manual/DHT/Pot values,
+   IR snapshots/history, diagnostics, calibration read, settings read/write and
+   bounded raw engine chunks.
+4. Leave PC Mode with `SESSION_END` (the device replies first) or by holding
+   **TEST** for about 1.5 seconds. Long TEST returns to standalone idle rather
+   than powering off.
+
+In PC Mode, buttons other than long TEST are locked and silent, LCD updates and
+measurement beeps are suppressed, auto-off is paused, and low-battery
+supervision is disabled because the tester is USB-powered. The firmware opens
+USART1 (including its APB2 clock), its IRQ28 RX ring and the PA9/PA10 pin mux
+only while PC Mode is active, and shuts them down on exit.
+
+A separate PC-side GUI/CLI companion application is **not included** in this
+repository; the protocol contract and firmware side are complete and have been
+exercised on hardware. The older `companion/measurements.py` is only a legacy
+parser for saved `OpenLCR/1` text captures.
+
+## Recover or restore stock firmware
+
+The bundled `APP_LCR-P1-EN_V1.2.0_261111.bin` is the exact stock v1.2.0 image.
+With the tester in upgrade mode, restore it with:
+
+```bash
+python3 tools/openlcr.py flash APP_LCR-P1-EN_V1.2.0_261111.bin \
+    --port /dev/ttyUSB0 --confirm-test-device
+```
+
+Read [docs/recovery.md](docs/recovery.md) first for the full step-by-step
+upgrade-mode, permission, calibration and interrupted-transfer guidance.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `firmware/c/` | C11 firmware: `include/` and `src/` contain `board/`, `measure/`, `storage/`, `ui/`, `ir/`, `pc/` and `system/`; plus `lang/` and linker script. |
+| `firmware/README.md` | Firmware developer guide: layout, configuration, runtime, PC Mode and safety rules. |
+| `tools/openlcr.py` | Unified CLI: `build`, `inspect`, `package`, `ports`, `flash`. |
+| `tools/builder.py` | Clang + LLD firmware builder backend. |
+| `tools/flasher.py` | Image validation, FNIRSI update framing and USB transfer. |
+| `tools/README.md` | Tooling guide and flashing walkthrough. |
+| `Makefile` | Shortcuts: `build`, `package`, `test`, `clean`. |
+| `docs/` | Firmware, hardware, protocol and project reference documents. |
+| `docs/README.md` | Documentation index. |
+| `companion/measurements.py` | Legacy parser for superseded `OpenLCR/1` text captures. |
+| `tests/` | Host logic, build reproducibility, updater, protocol codec and docs tests. |
+| `artifacts/` | Generated build output (git-ignored). |
+| `APP_LCR-P1-EN_V1.2.0_261111.bin` | Official FNIRSI stock v1.2.0 image used as carrier baseline and recovery image. |
+
+## Development
+
+```bash
+make build       # artifacts/openlcr.bin
+make package     # artifacts/openlcr-usb.bin
+make test        # host + build + updater + parser + docs tests
+```
+
+See [docs/development.md](docs/development.md) for the change loop, build
+constraints, version release steps and commit guidelines.
 
 ## Documentation
 
 - [Documentation index](docs/README.md) — full index by topic
+- [Recovery and calibration safety](docs/recovery.md) — upgrade mode, flashing, recovery
+- [Firmware developer guide](firmware/README.md) — architecture, configuration, runtime
+- [Tooling guide](tools/README.md) — CLI reference and troubleshooting
+- [PC-link companion protocol](docs/protocols/usb-companion.md) — binary wire contract
 - [Development workflow](docs/development.md)
-- [Firmware developer guide](firmware/README.md)
-- [Tooling guide](tools/README.md)
-- [Recovery and calibration safety](docs/recovery.md)
 
-## Safety
-
-- Calibration and settings live in one CRC-32 protected record on the final
-  flash page `0x0800FE00–0x08010000`; the application occupies
-  `0x08001800–0x0800FE00`. Each reflash leaves that page erased, so
-  calibration runs once on first boot.
-- Always keep a known-good stock BIN and follow
-  [docs/recovery.md](docs/recovery.md) before flashing a modified image.
-
-## Stock firmware sample
+## Stock firmware sample and license
 
 `APP_LCR-P1-EN_V1.2.0_261111.bin` is the official FNIRSI LCR-P1 v1.2.0 update
-file, included unchanged as the carrier baseline and reverse-engineering
+image, included unchanged as the carrier baseline and reverse-engineering
 reference. It remains vendor firmware; see [LICENSE](LICENSE) for the
 OpenLCR-P1 project license.

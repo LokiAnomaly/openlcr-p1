@@ -24,6 +24,39 @@ The internal modules are kept separate by responsibility:
   (Xilinx Vivado 2025.2 is auto-detected, or set `OPENLCR_CLANG` and
   `OPENLCR_LLD`); other commands do not need the compiler toolchain
 
+## First-time flashing walkthrough
+
+If you just want to run the firmware on a tester, follow this order:
+
+1. **Build or obtain an image.** `make build` produces
+   `artifacts/openlcr.bin` (or use an existing OpenLCR `.bin`). To build you
+   need Clang/LLD; to flash you only need Python and the serial port.
+2. **Enter upgrade mode.** Power the tester off, disconnect USB, hold
+   **ZENER/MODE**, press **TEST**, then connect USB. Confirm the device with
+   `python3 tools/openlcr.py ports` and read
+   [the recovery guide](../docs/recovery.md) before transferring anything.
+3. **Check the plan without sending data.**
+   `python3 tools/openlcr.py flash artifacts/openlcr.bin --dry-run`
+4. **Flash explicitly.** Pick the exact port shown by `ports` and confirm it
+   is your test unit:
+
+   ```bash
+   python3 tools/openlcr.py flash artifacts/openlcr.bin \
+       --port /dev/ttyUSB0 --confirm-test-device
+   ```
+
+   Wait for 116 blocks and the bootloader acknowledgement. Do not unplug
+   during the transfer.
+5. **Calibrate on first boot.** With all sockets empty, let the open-socket
+   calibration finish, or short-press **ZENER/MODE** to skip and save defaults.
+   Every flash erases the calibration/settings page.
+6. **After first boot**, standalone mode is ready. For USB control, use
+   **Tools -> PC Mode** on the tester and the protocol in
+   [docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md).
+
+If flashing fails, stop and follow the troubleshooting steps below and the
+[recovery guide](../docs/recovery.md); do not retry in an uncontrolled loop.
+
 ## Commands
 
 ### Build
@@ -90,6 +123,12 @@ python3 tools/openlcr.py flash artifacts/openlcr.bin \
 plan without touching a serial port. A real transfer requires both an explicit
 `--port` and `--confirm-test-device`, verifies the CH341 bridge
 (`1a86:7523`) and shows block progress while sending.
+
+Before running the real transfer, make sure the tester is in upgrade mode
+(power off, hold ZENER/MODE, press TEST, connect USB), confirm the port with
+`python3 tools/openlcr.py ports`, and have read
+[the recovery guide](../docs/recovery.md). The flash erases calibration and
+settings; first boot runs open-socket calibration once.
 
 The bootloader ACK rule only checks reply bytes at indices 1–2 (`55 03`). There
 is no host read-back or verified CRC exchange, so an ACK does not prove flash

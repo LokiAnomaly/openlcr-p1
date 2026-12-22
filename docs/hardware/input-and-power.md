@@ -196,8 +196,14 @@ v10 fixes this in clean C:
   short ZENER never activates Zener mode (DHT and Potentiometer
   use it to toggle their Info page; Continuity/Live R ignore it), and leaving
   via long MODE/Tools or the IR switch stops the function. Long TEST powers
-  off everywhere except Tools menu detail-page back navigation (and exiting
-  the Tools list to home).
+  off everywhere except Tools menu back navigation, the Tools-list exit to
+  home, and PC Mode (where long TEST exits to standalone idle instead of
+  powering off).
+- **PC Mode input:** all buttons except long TEST are locked/ignored and the
+  normal button-press beep is suppressed; the physical PC14 IR switch is not
+  used to select functions in PC Mode and is only reported by `DIAG_GET`.
+  Auto-off is paused and low-battery supervision (sampling, countdown and
+  power-off) is completely skipped while PC Mode is active.
 - **Auto-off protection:** the idle timer resets while TEST or MODE is held,
   including MODE continuous scrolling in the Tools and Measurements lists, so
   holding buttons in menus never expires auto-off.
@@ -250,14 +256,17 @@ v10 fixes this in clean C:
 - **Observed:** the CH341 port occasionally re-enumerated between host runs,
   but no bytes were lost during transfers. A companion should reopen the port
   and re-handshake after a disconnect instead of assuming the first open lasts.
-- **PC Mode transport (hardware-verified 2026-12-22):** USART1 is brought up
-  on demand by `lcr_uart_init()` (including re-applying the PA9/PA10 AF4/pull
-  mux) when leaving Tools -> PC Mode. RX is interrupt-driven on **IRQ28**
-  (`USART1/2`) into a 128-byte ring buffer: the 5 ms main loop is much slower
-  than a 115200-baud byte, and a polling loop lost multi-byte frames while
-  manual scans held the loop. Outside PC Mode incoming bytes are buffered/
-  ignored with no output.
-- **Current firmware:** `OPENLCR_FEATURE_PC_LINK` is default-on for the explicit
-  PC Mode; `OPENLCR_FEATURE_SERIAL_DIAG` remains off, so standalone serial is
-  silent. The full v1 protocol and long-TEST/SESSION_END exit paths were
-  exercised on hardware.
+- **PC Mode transport (hardware-verified 2026-12-22):** USART1 and its APB2
+  clock are enabled only when entering Tools -> PC Mode. `lcr_uart_init()`
+  enables the clock, re-applies the PA9/PA10 AF4/pull-up mux, enables `UE | TE | RE | RXNEIE`, configures IRQ28
+  (`USART1/2`, preserving the shared priority word) and clears a 128-byte RX
+  ring. RX is interrupt-driven into that ring: the 5 ms main loop is much
+  slower than a 115200-baud byte, and a polling loop lost multi-byte frames
+  while manual scans held the loop. On exit the firmware waits for TX complete,
+  disables USART1 and IRQ28, clears the ring, restores PA9/PA10 to reset inputs
+  and gates the USART1 APB2 clock off. Outside PC Mode incoming bytes are
+  therefore ignored with no output.
+- **Current firmware:** `OPENLCR_FEATURE_PC_LINK` is default-on for explicit PC
+  Mode; `OPENLCR_FEATURE_SERIAL_DIAG` remains off, so standalone serial is
+  silent and boot does not touch PA9/PA10. The full v1 protocol (216 checks)
+  and long-TEST/SESSION_END exit paths were exercised on hardware.

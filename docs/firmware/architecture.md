@@ -22,12 +22,13 @@ that `.data` is empty because the raw binary has no separate RAM load segment.
 
 | Path | Responsibility |
 | --- | --- |
-| `include/config.h` | Version, `__DATE__`-based build date, language selection, compile-time feature switch and factory defaults. |
+| `include/config.h` | Version, `__DATE__`-based build date, language selection, compile-time feature switches (`PC_LINK`, `SERIAL_DIAG`) and factory defaults. |
 | `include/board/`, `src/board/` | N32G032 register map/board clocks, power, inputs, ADC, probe, timing and ST7735 LCD. |
 | `include/measure/`, `src/measure/` | Stock-order measurement/classification, calibration, inductance tables, manual modes and DHT11/DHT22. |
 | `include/storage/`, `src/storage/` | Settings validation and final-page flash persistence. |
 | `include/ui/`, `src/ui/` | i18n string tables/UTF-8 helpers, UI assets/fonts, renderers and Tools menu. |
 | `include/ir/`, `src/ir/` | PC14 IR switch, IR capture, multi-protocol decode, NEC decoder and IR Info screens. |
+| `include/pc/`, `src/pc/` | Bounded PC-link frame codec/parser and PC Mode v1 command handlers. |
 | `include/system/`, `src/system/` | Vector table/reset startup, freestanding ABI helpers and integer math. |
 | `src/main.c` | Boot sequence, calibration gate, 5 ms tick loop, battery/auto-off, state machine and routing. |
 
@@ -54,6 +55,13 @@ recursively sorted by basename to keep link order deterministic. See
    Automatic scans use the fast probe discharge; calibration keeps the full
    500-sample external-voltage probe check to reject voltage on open sockets.
    External battery voltage reading is not implemented.
+5. **PC Mode** is entered explicitly from Tools and runs a dedicated branch of
+   the 5 ms loop instead of the standalone state machine. It stops manual/IR/
+   Zener activity, draws the framed `PC Mode` screen, configures USART1,
+   PA9/PA10 and the IRQ28 RX ring, services PC-link frames, suppresses LCD/
+   beep output, locks buttons except long TEST, pauses auto-off and completely
+   skips low-battery supervision. `SESSION_END` or long TEST returns to
+   standalone idle and shuts USART1/RX IRQ down again.
 
 ## Measurement dispatch
 
@@ -66,14 +74,13 @@ Classification and result presentation are separate steps:
   `g_measure`.
 - `measure_dispatch_render()` switches only on `dispatch_kind` and draws the
   matching LCD screen. It performs no acquisition and can be skipped entirely.
-- `state_dispatch()` calls acquire then render for standalone operation. A
-  future PC-link mode can call only `measure_dispatch_acquire()` and serialize
-  the same state, so PC and LCD results cannot diverge. The PC-link contract
-  is in [usb-companion.md](../protocols/usb-companion.md).
+- `state_dispatch()` calls acquire then render for standalone operation. PC
+  Mode calls only `measure_dispatch_acquire()` and latches the same state into
+  a compact wire packet, so PC and LCD results cannot diverge. The PC-link
+  contract is in [usb-companion.md](../protocols/usb-companion.md).
 
-The split costs 96 B of flash and 8 B of `.bss` at present (render dispatch
-shrank while the acquire switch was added) and keeps the shared decision in
-one place for future serialization.
+The split keeps the shared acquisition decision in one place for both the
+standalone renderer and the compact PC-link result serializer.
 
 ## Persistence
 
@@ -106,12 +113,17 @@ each reflash and calibration runs once on first boot.
   ZENER = continuous next while held; long TEST backs to the Tools list from
   Measurements or detail pages and exits to home from the Tools list. The
   Measurements submenu holds the transient manual functions (Continuity, Live
-  R, DHT, Potentiometer); settings and actions follow on the Tools pages.
-  Short MODE/ZENER toggles the Info page only for DHT and Potentiometer;
-  Continuity/Live R ignore it. Short MODE/ZENER never enters Zener mode while
-  a manual function is active. Selecting a manual-function entry while PC14
-  is high exits straight to IR rather than flashing it first. Leaving Tools
-  returns to normal Auto measurement without any persisted On/Off state.
+  R, DHT, Potentiometer); settings and actions include Calibration,
+  Diagnostics and PC Mode. Short MODE/ZENER toggles the Info page only for
+  DHT and Potentiometer; Continuity/Live R ignore it. Short MODE/ZENER never
+  enters Zener mode while a manual function is active. Selecting a
+  manual-function entry while PC14 is high exits straight to IR rather than
+  flashing it first. Leaving Tools returns to normal Auto measurement without
+  any persisted On/Off state.
+- In PC Mode all buttons except long TEST are ignored and silent; long TEST
+  exits to standalone idle instead of powering off. The physical PC14 switch
+  is not used to choose functions in PC Mode and is only reported by
+  diagnostics.
 - Result screens use the shared title + divider header. Result titles use
   component nouns (`Capacitor`, `Resistor`, `Dual Resistors`, `N-channel
   MOSFET`); quantity labels remain Capacitance/Resistance/Inductance.
@@ -119,12 +131,27 @@ each reflash and calibration runs once on first boot.
 ## Build-time configuration
 
 `firmware/c/include/config.h` centralizes `OPENLCR_VERSION`,
-`OPENLCR_BUILD_DATE`, `OPENLCR_LANG` (one language per image), feature
-switch (`SERIAL_DIAG`), measurement compile-time parameters
+`OPENLCR_BUILD_DATE`, `OPENLCR_LANG` (one language per image), compile-time
+switches (`OPENLCR_FEATURE_PC_LINK` default-on and
+`OPENLCR_FEATURE_SERIAL_DIAG` off), measurement compile-time parameters
 (`OPENLCR_ZENER_SAMPLES`, `OPENLCR_MANUAL_AVG_CYCLES`) and factory defaults
 including `OPENLCR_DEFAULT_BUZZER_ON`. Translations live in data-only files
 under `firmware/c/lang/`; visible strings use `text_id_t` IDs and `LCR_TR(id)`.
 The English build uses a compact 75-glyph font subset with an ASCII index map.
+
+## USART1 and PC-link transport
+
+USART1 (PA9 TX, PA10 RX at 115200 8N1 through the CH341 bridge) is normally
+inactive: boot leaves PA9/PA10 as inputs, keeps the USART1 APB2 clock off and
+does not enable the USART unless `OPENLCR_FEATURE_SERIAL_DIAG` is explicitly
+compiled in. Entering PC Mode enables the USART1 clock, re-applies the
+AF4/pull-up pin mux, configures USART1 with `UE | TE | RE | RXNEIE`, enables
+the IRQ28 RX interrupt (`USART1/2`) and resets a 128-byte RX ring buffer; this prevents 115200-baud bursts from overrunning the single-byte
+UART register during the 5 ms main loop. Exiting PC Mode waits for TX complete,
+disables USART1 and IRQ28, restores PA9/PA10 to inputs and gates the USART1
+APB2 clock off again. The bounded frame
+codec, CRC-8/ATM parser and v1 command handlers live under `src/pc/`; the wire
+contract is [usb-companion.md](../protocols/usb-companion.md).
 
 See [firmware/README.md](../../firmware/README.md) for build commands, runtime
 details and safety boundaries, and [roadmap.md](../project/roadmap.md) for deferred work.

@@ -245,6 +245,13 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
 
 ## Current OpenLCR implementation
 
+- **PC Mode:** uses the same component scan and `measure_dispatch_acquire()`
+  path as standalone mode, skips `measure_dispatch_render()`, and latches a
+  compact fixed-point result packet for the host. Manual/DHT/Potentiometer and
+  IR acquisition state is serviced without LCD updates or result beeps;
+  low-battery supervision is suppressed while connected. The host can also read
+  the raw `g_measure` structure in bounded chunks. See
+  [usb-companion.md](../protocols/usb-companion.md).
 - **Automatic scan:** six role permutations with pre-scan discharge/settle and
   a capacitor confirmation pass; classification, R/L/C, ESR, Vloss and timing
   stages follow the recovered stock order. Scan and timing paths use the fast

@@ -9,12 +9,13 @@ in [tools/README.md](../tools/README.md).
 
 | Path | Purpose |
 | --- | --- |
-| `c/include/config.h` | Firmware version (`0.17.0`), `__DATE__`-based build date, language selection, compile-time feature switch and factory defaults. |
+| `c/include/config.h` | Firmware version (`0.17.0`), `__DATE__`-based build date, language selection, compile-time feature switches (`PC_LINK`, `SERIAL_DIAG`) and factory defaults. |
 | `c/include/board/` | N32G032 register/board headers, ADC, inputs, LCD, probe and timing interfaces. |
 | `c/include/measure/` | Measurement, calibration, inductance tables, manual modes and DHT interfaces. |
 | `c/include/storage/` | Settings and flash persistence interfaces. |
 | `c/include/ui/` | String IDs/i18n, menu and UI asset interfaces. |
 | `c/include/ir/` | IR capture, IR protocol decode and NEC interfaces. |
+| `c/include/pc/` | Compact PC-link codec and PC Mode handler interfaces. |
 | `c/include/system/` | Freestanding math/runtime interfaces. |
 | `c/src/main.c` | Boot sequence, calibration gate, main loop and state-machine routing. |
 | `c/src/board/` | Board/clock/power, inputs, ADC, probe, timing and ST7735 LCD drivers. |
@@ -22,6 +23,7 @@ in [tools/README.md](../tools/README.md).
 | `c/src/storage/` | Settings validation and final-page flash persistence. |
 | `c/src/ui/` | i18n lookup, UI assets/fonts, renderers and Tools menu. |
 | `c/src/ir/` | IR capture, multi-protocol decode and NEC decoder. |
+| `c/src/pc/` | Bounded frame codec and PC Mode v1 command handlers. |
 | `c/src/system/` | Vector table/reset startup, freestanding ABI runtime and integer math. |
 | `c/lang/lang_en.inc` | Data-only English string table. |
 | `c/lcrp1.ld` | Standard Cortex-M0 linker script; hard guard below the persistence page. |
@@ -52,15 +54,17 @@ contract. Writable statics must be zero-initialized (`.bss` only); the linker
 asserts that `.data` is empty because the raw binary has no separate RAM load
 segment.
 
-Current release artifact (reproducible with `OPENLCR_BUILD_DATE="Dec 21 2026"`):
-raw `artifacts/openlcr.bin` is 57,336 bytes, reset `0x0800DDB1`, SHA-256
-`7c2d69f8fc2bf623b808dcb360b0e2f05c79737097035964069a3e936d178d7e`;
+Current release artifact (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`):
+raw `artifacts/openlcr.bin` is 58,816 bytes, reset `0x0800E2A1`, SHA-256
+`583d0d6332fd502eb55fc14070c609c1302a47f66b1861ce3537078728786b87`;
 carrier `artifacts/openlcr-usb.bin` is 59,324 bytes, SHA-256
-`17928c5649eb5acf011cbc45a4545c235c2bb6acb24ae69cc7fdc9c7476962f2`.
-Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 1,544
-bytes free before the persistence page; `.bss` is 1,680 bytes. Without a
+`2f540e41ed58ce9d3d577748a359f421acde5c065da93948393fb91f2ef24edc`.
+Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 64
+bytes free before the persistence page; `.bss` is 1,944 bytes. Without a
 pinned build date the `__DATE__` string changes the hash but not the layout or
-size.
+size. Build options include `-fomit-frame-pointer`; timing-critical
+acquisition/capture drivers stay at `-Os` while UI/logic and the
+SysTick-delayed LCD use `-Oz`.
 
 ## Safety boundaries and persistent storage
 
@@ -95,21 +99,26 @@ size.
 - **Transfer confirmation:** `tools/openlcr.py flash` accepts any structurally
   valid OpenLCR image, writes the final persistence page erased (`0xFF`),
   requires `--port` and `--confirm-test-device` and validates the CH341 bridge
-  (`1a86:7523`). Never transfer firmware without
-  fresh explicit confirmation and port selection. Earlier development
-  carriers were transferred with bootloader ACK `ac 55 03 04`; v0.17.0 has not
-  been flashed to hardware yet.
-- Standalone builds keep USART1 diagnostic chatter compiled out. USART1
-  PA9 TX and PA10 RX are hardware-verified at 115200 8N1 through the CH341
-  bridge (16 KiB full-duplex echo, 11.33 KB/s); RX/protocol work is staged on
-  `playground/uart-link` before entering the default image.
+  (`1a86:7523`). Never transfer firmware without fresh explicit confirmation
+  and port selection. The v0.17.0 image and the PC-link v1 protocol were
+  exercised on hardware (216 protocol checks plus long-TEST and SESSION_END
+  exit paths); updater acknowledgement remains only the stock vendor rule.
+- **USART1 / PC Mode:** `OPENLCR_FEATURE_PC_LINK` is default-on but USART1,
+  the PA9/PA10 AF4/pull mux, the IRQ28 RX ring and interrupts are initialized
+  only when entering **Tools -> PC Mode** and shut down (waiting for TX
+  complete, disabling the RX IRQ and returning PA9/PA10 to inputs) on exit.
+  Standalone serial remains silent (`OPENLCR_FEATURE_SERIAL_DIAG` stays off).
+  USART1 PA9 TX/PA10 RX at 115200 8N1 are hardware-verified through the CH341
+  bridge; the PC protocol is documented in
+  [../docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md).
 
 ## Configuration and localization
 
 `c/include/config.h` centralizes `OPENLCR_VERSION`, `OPENLCR_BUILD_DATE`
 (defaults to `__DATE__`; About converts it to ISO `yyyy-mm-dd`), `OPENLCR_LANG`
-(one language per image, default English), the optional `SERIAL_DIAG`
-feature switch, measurement compile-time parameters
+(one language per image, default English), `OPENLCR_FEATURE_PC_LINK`
+(default-on explicit PC Mode), the optional `OPENLCR_FEATURE_SERIAL_DIAG`
+stock diagnostic chatter switch (off), measurement compile-time parameters
 (`OPENLCR_ZENER_SAMPLES`, `OPENLCR_MANUAL_AVG_CYCLES`) and factory defaults
 including `OPENLCR_DEFAULT_BUZZER_ON` for the Tools → Buzzer setting. Every
 visible label uses a `text_id_t` ID and `LCR_TR(id)`. The English build ships a
@@ -153,7 +162,10 @@ To add a language:
   countdown), configurable auto-off (30s / 60s / 120s / 300s / Off, applied
   consistently in every mode and reset while TEST or MODE is held), state
   machine `IDLE / BUSY_CHECK / MEASURE / ZENER_MEASURE / DISPATCH` plus the
-  Tools menu and active manual mode service.
+  Tools menu, active manual mode service and explicit PC Mode. In PC Mode the
+  loop suppresses LCD drawing/result beeps, locks buttons except long TEST,
+  pauses auto-off, skips low-battery supervision entirely and services PC-link
+  frames; SESSION_END or long TEST returns to standalone idle.
 - **Inputs:** PC13 TEST, PF7 MODE/ZENER, PC14 transistor/IR switch. In
   component mode (PC14 low) short MODE toggles Zener mode; in IR mode (PC14
   high) short MODE cycles waveform -> IR Info -> IR History and never enables
@@ -182,8 +194,9 @@ To add a language:
 - **Dispatch split:** `measure_dispatch_acquire()` runs the remaining
   acquisition/post-processing and stores `dispatch_kind` (plus diode Ir/cap
   arguments) in `g_measure`; `measure_dispatch_render()` only draws from that
-  state. Standalone `state_dispatch()` calls both, while a future PC link can
-  call acquire alone and serialize the same result without LCD output.
+  state. Standalone `state_dispatch()` calls both, while PC Mode calls acquire
+  alone and latches the same result into a compact wire packet without LCD
+  output.
 - **Auto measurement:** six role permutations, classification paths, R/L and
   timing stages; pre-scan discharge/settle and a capacitor confirmation pass
   guard against residual-charge false classifications. Scans and timing use
@@ -259,11 +272,21 @@ To add a language:
   suppressing duplicate beeps, frame counts and history entries.
 - **Tools menu:** paged overlay with the Measurements submenu (Continuity,
   Live R, DHT, Potentiometer), Threshold, Buzzer, Auto-off, Calibration,
-  Diagnostics, Restore defaults and About. Manual functions are opened
+  Diagnostics, PC Mode, Restore defaults and About. Manual functions are opened
   directly from Measurements, not toggled On/Off. Calibration shows
   `Calibrated` or `Using defaults` status plus the recalculate action;
   Diagnostics shows the battery and numeric calibration values (Scale, T21,
   T20, T10). Settings save to the persistence page with CRC-32.
+- **PC Mode:** Tools -> PC Mode draws the framed `PC Mode` screen, releases
+  manual/IR/Zener activity and frontend pins, resets transient state, opens
+  USART1 at 115200 8N1 (IRQ28 RX ring), and replaces the Tools list with the
+  PC-link main-loop branch. Component/Zener start callbacks run synchronous
+  acquisition and latch compact results; manual/DHT/Pot and IR continue to be
+  serviced without LCD/beep output. `SESSION_END` sends OK first, then exits;
+  long TEST also exits to standalone idle. The compact v1 protocol covers
+  handshake/status, diagnostics, calibration read, settings read/write,
+  function control/results, manual/DHT/Pot getters and hold, IR
+  get/history/reset, and bounded raw `g_measure` chunks.
 - **Display refresh:** result screens use the shared title + divider header
   and reuse their title/diagram, clearing only value rows when the
   component/role layout is unchanged; non-Zener identification/idle/unknown/
@@ -292,9 +315,12 @@ To add a language:
 - Forced component-class Test modes, curve tracer/capacitor discharge graphs,
   potentiometer linear/log taper auto-recognition.
 - Extra languages/glyphs, further IR protocols/RC6 modes, 433 MHz.
-- PC-link companion firmware (v1 protocol contract in [../docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md); the hardware link is verified, default build remains standalone).
-- Auto-scan multi-pass averaging and bench verification of the current
-  manual/pot/DHT changes.
+- A separate PC-side CLI/GUI companion application (the firmware protocol v1
+  and contract in [../docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md)
+  are implemented and hardware-tested; reserved `RAW_IR`/`RAW_CAPTURE` streams
+  and event subscriptions remain future work behind capability bits).
+- Auto-scan multi-pass averaging and bench accuracy verification with known
+  external components/DHT/remote/potentiometer fixtures.
 
 See [../docs/firmware/architecture.md](../docs/firmware/architecture.md) for the module and
 memory overview and [../docs/recovery.md](../docs/recovery.md) for flashing
