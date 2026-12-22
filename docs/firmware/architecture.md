@@ -68,11 +68,12 @@ Classification and result presentation are separate steps:
   matching LCD screen. It performs no acquisition and can be skipped entirely.
 - `state_dispatch()` calls acquire then render for standalone operation. A
   future PC-link mode can call only `measure_dispatch_acquire()` and serialize
-  the same state, so PC and LCD results cannot diverge.
+  the same state, so PC and LCD results cannot diverge. The PC-link contract
+  is in [usb-companion.md](../protocols/usb-companion.md).
 
-The split costs about 160 B of flash at present (render dispatch shrank while
-the acquire switch was added) and keeps the shared decision in one place for
-future serialization.
+The split costs 96 B of flash and 8 B of `.bss` at present (render dispatch
+shrank while the acquire switch was added) and keeps the shared decision in
+one place for future serialization.
 
 ## Persistence
 

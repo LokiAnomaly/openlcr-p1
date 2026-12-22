@@ -292,7 +292,7 @@ To add a language:
 - Forced component-class Test modes, curve tracer/capacitor discharge graphs,
   potentiometer linear/log taper auto-recognition.
 - Extra languages/glyphs, further IR protocols/RC6 modes, 433 MHz.
-- USB companion/UART telemetry (see [../docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md)).
+- PC-link companion firmware (v1 protocol contract in [../docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md); the hardware link is verified, default build remains standalone).
 - Auto-scan multi-pass averaging and bench verification of the current
   manual/pot/DHT changes.
 

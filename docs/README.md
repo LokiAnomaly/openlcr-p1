@@ -26,7 +26,7 @@ Component guides live with their code:
 ## Protocols
 
 - [Bootloader protocol](protocols/bootloader.md) — stock updater framing, reply rule and Linux implementation.
-- [USB companion protocol](protocols/usb-companion.md) — proposed measurement/control protocol and current deferral.
+- [PC-link companion protocol](protocols/usb-companion.md) — compact binary contract for PC Mode measurements, control, diagnostics, settings and bounded raw snapshots; hardware link verified, firmware integration pending.
 
 ## Project
 

@@ -63,11 +63,11 @@
 ## Future: UART telemetry and Linux companion
 
 The normal-mode USART1 link is now hardware-verified (PA9 TX and PA10 RX,
-115200 8N1, 16 KiB full-duplex echo at 11.33 KB/s). The protocol direction is
+115200 8N1, 16 KiB full-duplex echo at 11.33 KB/s). The v1 design contract is
 compact binary framing with device-side acquisition and PC-side formatting,
 documented in [usb-companion.md](../protocols/usb-companion.md). UART remains
 compiled out of the default standalone build until the PC-mode shell and
-protocol are ready.
+protocol are implemented.
 
 Recommended repository split:
 
@@ -77,10 +77,11 @@ Recommended repository split:
   byte-identical build. A separate firmware fork is unnecessary until the
   protocol or hardware constraints diverge substantially.
 - **PC companion:** develop the Linux CLI/GUI in a separate repository once
-  the record format is stable. Keep the small parser/protocol fixtures in this
-  repo as the contract, and have the companion depend on or vendor them. A
-  monorepo is reasonable later if firmware and GUI share frequent API changes,
-  but the standalone tester and updater have different release cadences.
+  the binary protocol contract and host codec are ready. Keep the small
+  protocol fixtures/parser in this repo as the contract, and have the companion
+  depend on or vendor them. A monorepo is reasonable later if firmware and GUI
+  share frequent API changes, but the standalone tester and updater have
+  different release cadences.
 
 ## Recovery and hardware verification gates
 
