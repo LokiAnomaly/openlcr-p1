@@ -199,9 +199,10 @@ v10 fixes this in clean C:
   off everywhere except Tools menu back navigation, the Tools-list exit to
   home, and PC Mode (where long TEST exits to standalone idle instead of
   powering off).
-- **PC Mode input:** all buttons except long TEST are locked/ignored and the
-  normal button-press beep is suppressed; the physical PC14 IR switch is not
-  used to select functions in PC Mode and is only reported by `DIAG_GET`.
+- **PC Mode input:** all buttons except long TEST are ignored; normal
+  debounced button-press feedback still follows the Buzzer setting. The
+  physical PC14 IR switch is not used to select functions in PC Mode and is
+  only reported by `DIAG_GET`.
   Auto-off is paused and low-battery supervision (sampling, countdown and
   power-off) is completely skipped while PC Mode is active.
 - **Auto-off protection:** the idle timer resets while TEST or MODE is held,
@@ -268,5 +269,6 @@ v10 fixes this in clean C:
   therefore ignored with no output.
 - **Current firmware:** `OPENLCR_FEATURE_PC_LINK` is default-on for explicit PC
   Mode; `OPENLCR_FEATURE_SERIAL_DIAG` remains off, so standalone serial is
-  silent and boot does not touch PA9/PA10. The full v1 protocol (216 checks)
-  and long-TEST/SESSION_END exit paths were exercised on hardware.
+  silent and boot does not touch PA9/PA10. The final 57,726-byte image passed
+  the full v1 protocol (216 checks) including SESSION_END on hardware;
+  long-TEST exit was verified on the preceding v0.17.0 build.

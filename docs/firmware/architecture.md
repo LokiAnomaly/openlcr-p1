@@ -58,10 +58,11 @@ recursively sorted by basename to keep link order deterministic. See
 5. **PC Mode** is entered explicitly from Tools and runs a dedicated branch of
    the 5 ms loop instead of the standalone state machine. It stops manual/IR/
    Zener activity, draws the framed `PC Mode` screen, configures USART1,
-   PA9/PA10 and the IRQ28 RX ring, services PC-link frames, suppresses LCD/
-   beep output, locks buttons except long TEST, pauses auto-off and completely
-   skips low-battery supervision. `SESSION_END` or long TEST returns to
-   standalone idle and shuts USART1/RX IRQ down again.
+   PA9/PA10 and the IRQ28 RX ring, services PC-link frames, suppresses LCD
+   drawing and result/IR/manual beeps, ignores buttons except long TEST while
+   normal press feedback follows the Buzzer setting, pauses auto-off and
+   completely skips low-battery supervision. `SESSION_END` or long TEST returns
+   to standalone idle and shuts USART1/RX IRQ down again.
 
 ## Measurement dispatch
 
@@ -120,10 +121,10 @@ each reflash and calibration runs once on first boot.
   manual-function entry while PC14 is high exits straight to IR rather than
   flashing it first. Leaving Tools returns to normal Auto measurement without
   any persisted On/Off state.
-- In PC Mode all buttons except long TEST are ignored and silent; long TEST
-  exits to standalone idle instead of powering off. The physical PC14 switch
-  is not used to choose functions in PC Mode and is only reported by
-  diagnostics.
+- In PC Mode all buttons except long TEST are ignored, while normal
+  button-press feedback still follows the Buzzer setting; long TEST exits to
+  standalone idle instead of powering off. The physical PC14 switch is not
+  used to choose functions in PC Mode and is only reported by diagnostics.
 - Result screens use the shared title + divider header. Result titles use
   component nouns (`Capacitor`, `Resistor`, `Dual Resistors`, `N-channel
   MOSFET`); quantity labels remain Capacitance/Resistance/Inductance.

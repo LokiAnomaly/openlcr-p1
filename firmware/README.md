@@ -99,9 +99,10 @@ SysTick-delayed LCD use `-Oz`.
   valid OpenLCR image, writes the final persistence page erased (`0xFF`),
   requires `--port` and `--confirm-test-device` and validates the CH341 bridge
   (`1a86:7523`). Never transfer firmware without fresh explicit confirmation
-  and port selection. The v0.17.0 image and the PC-link v1 protocol were
-  exercised on hardware (216 protocol checks plus long-TEST and SESSION_END
-  exit paths); updater acknowledgement remains only the stock vendor rule.
+  and port selection. The current 57,726-byte v0.17.0 image was flashed and
+  passed all 216 PC-link v1 hardware checks including SESSION_END; long-TEST
+  exit was also verified on hardware in the same v0.17.0 series. Updater
+  acknowledgement remains only the stock vendor rule.
 - **USART1 / PC Mode:** `OPENLCR_FEATURE_PC_LINK` is default-on but USART1,
   the PA9/PA10 AF4/pull mux, the IRQ28 RX ring and interrupts are initialized
   only when entering **Tools -> PC Mode** and shut down (waiting for TX
@@ -148,7 +149,8 @@ supported.
   consistently in every mode and reset while TEST or MODE is held), state
   machine `IDLE / BUSY_CHECK / MEASURE / ZENER_MEASURE / DISPATCH` plus the
   Tools menu, active manual mode service and explicit PC Mode. In PC Mode the
-  loop suppresses LCD drawing/result beeps, locks buttons except long TEST,
+  loop suppresses LCD drawing and result/IR/manual beeps, ignores buttons
+  except long TEST (normal press feedback still follows the Buzzer setting),
   pauses auto-off, skips low-battery supervision entirely and services PC-link
   frames; SESSION_END or long TEST returns to standalone idle.
 - **Inputs:** PC13 TEST, PF7 MODE/ZENER, PC14 transistor/IR switch. In
@@ -267,8 +269,9 @@ supported.
   USART1 at 115200 8N1 (IRQ28 RX ring), and replaces the Tools list with the
   PC-link main-loop branch. Component/Zener start callbacks run synchronous
   acquisition and latch compact results; manual/DHT/Pot and IR continue to be
-  serviced without LCD/beep output. `SESSION_END` sends OK first, then exits;
-  long TEST also exits to standalone idle. The compact v1 protocol covers
+  serviced without LCD or result/IR/manual beep output, while button-press
+  feedback still follows the Buzzer setting. `SESSION_END` sends OK first, then
+  exits; long TEST also exits to standalone idle. The compact v1 protocol covers
   handshake/status, diagnostics, calibration read, settings read/write,
   function control/results, manual/DHT/Pot getters and hold, IR
   get/history/reset, and bounded raw `g_measure` chunks.

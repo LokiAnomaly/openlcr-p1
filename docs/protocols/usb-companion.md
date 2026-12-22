@@ -30,9 +30,10 @@ Full PC Mode protocol hardware verification (2026-12-22): `PING`, `HELLO`,
 `STATUS_GET`, `DIAG_GET`, `CAL_GET`, settings write/restore, raw
 `READ_CHUNK` snapshots, open-socket component/Zener acquisitions and latched
 result packets, manual/DHT/Pot getters and hold, IR get/history/reset,
-error/CRC cases, `SESSION_END`, and long-TEST exit all passed on the tester
-(216 checks). RX uses USART1 IRQ28 with a 128-byte ring so frames are not lost
-during the 5 ms main-loop work. Entering PC Mode re-applies the PA9/PA10 pin
+error/CRC cases and `SESSION_END` all passed on the tester (216 checks) with
+the final 57,726-byte image flashed on 2026-12-22; long-TEST exit passed on
+the preceding v0.17.0 build. RX uses USART1 IRQ28 with a 128-byte ring so
+frames are not lost during the 5 ms main-loop work. Entering PC Mode re-applies the PA9/PA10 pin
 mux and initializes USART1/IRQ28; exit waits for TX complete, disables USART1
 and IRQ28 and restores PA9/PA10 to inputs. Known external-fixture gap: an actual
 decoded IR remote frame, connected DHT/potentiometer and known-value component
@@ -84,9 +85,10 @@ the separate stock bootloader path documented in
 1. The user selects **Tools → PC Mode** on the tester.
 2. Firmware stops any manual/IR/Zener activity, releases the frontend/relays
    (`PB3` low, `PF6` low), clears transient display state and shows only
-   **PC Mode** on the LCD. Buttons are locked and silent except for **long
-   TEST exit**. The physical PC14 IR switch is not used to choose functions in
-   PC mode; it is merely reported in diagnostics.
+   **PC Mode** on the LCD. Buttons other than **long TEST exit** are ignored,
+   while normal button-press feedback still follows the Buzzer setting. The
+   physical PC14 IR switch is not used to choose functions in PC mode; it is
+   merely reported in diagnostics.
 3. USART1 is initialized **only now** at **115200 8N1**: its PA9/PA10 AF4 mux
    is applied, the IRQ28 RX ring (128 bytes) is enabled, and the host may send
    `HELLO` and issue commands. Outside PC mode the pins remain inputs and the

@@ -14,8 +14,9 @@ USB serial protocol.
 > `19f245ac04c8d80d73684a59682f6260ce77b039557c5ecef609fc1550dc298e`,
 > **1,154 bytes free** below the persistence page. USB carrier: 59,324 bytes,
 > SHA-256 `fcba25dd6c86128f38743c990e6a86210b9c1119d8e2b2b36ade777cfe0beb76`
-> (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`). Flashing is always
-> explicit, port-selected and confirmed.
+> (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`). This image was
+> flashed and passed the 216-check PC-link hardware regression on 2026-12-22.
+> Flashing is always explicit, port-selected and confirmed.
 
 ## Read this before flashing
 
@@ -133,9 +134,10 @@ automatic and normal standalone serial is silent.
    **TEST** for about 1.5 seconds. Long TEST returns to standalone idle rather
    than powering off.
 
-In PC Mode, buttons other than long TEST are locked and silent, LCD updates and
-measurement beeps are suppressed, auto-off is paused, and low-battery
-supervision is disabled because the tester is USB-powered. The firmware opens
+In PC Mode, buttons other than long TEST are ignored, while normal button-press
+feedback still follows the Buzzer setting. LCD updates and result/IR/manual
+beeps are suppressed, auto-off is paused, and low-battery supervision is
+disabled because the tester is USB-powered. The firmware opens
 USART1 (including its APB2 clock), its IRQ28 RX ring and the PA9/PA10 pin mux
 only while PC Mode is active, and shuts them down on exit.
 

@@ -19,12 +19,14 @@
   hash-pinned.
 - **Tests:** host logic, build reproducibility, updater framing, packaging,
   frame codec/parser tests, documentation checks and measurement-parser tests
-  (`make test`). The PC-link v1 baseline was also exercised on hardware:
-  216 serial checks plus SESSION_END and long-TEST exit, with relay/socket
-  scans running on open sockets.
+  (`make test`). The current 57,726-byte image was flashed on hardware and
+  passed the 216-check PC-link v1 regression including SESSION_END, with
+  relay/socket scans running on open sockets; long-TEST exit was also verified
+  on hardware in the v0.17.0 series.
 - **PC Mode (implemented):** explicit **Tools -> PC Mode** screen and dedicated
-  main-loop branch. It suppresses LCD/result beeps and button beeps, locks
-  buttons except long TEST, pauses auto-off, skips low-battery supervision,
+  main-loop branch. It suppresses LCD and result/IR/manual beeps, ignores
+  buttons except long TEST while normal press feedback still follows the
+  Buzzer setting, pauses auto-off, skips low-battery supervision,
   reuses component/Zener acquisition without rendering, services manual/DHT/Pot
   and IR state without display output, and exits to standalone idle on
   `SESSION_END` or long TEST. USART1, its PA9/PA10 pin mux and the IRQ28 RX ring
