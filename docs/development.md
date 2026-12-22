@@ -69,7 +69,8 @@ explicit `--port` and `--confirm-test-device`.
   byte-identical.
 - New sources compile with `-Os` by default. Add UI/logic modules (including
   probe/calibration/board/ADC helpers) to `oz_files` in `tools/builder.py` for
-  `-Oz`; keep cycle/timing-sensitive display/timing-capture drivers at `-Os`.
+  `-Oz`; keep cycle/timing-sensitive acquisition/timing-capture drivers at
+  `-Os` (the LCD uses SysTick delays and is safe to compress).
 - Keep one standard profile. Optional or hardware-dependent features belong
   behind compile-time switches such as `OPENLCR_FEATURE_SERIAL_DIAG` in
   `firmware/c/include/config.h` or in a separate branch, not as a second flash

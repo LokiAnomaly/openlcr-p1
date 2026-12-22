@@ -108,6 +108,7 @@ def build(directory, verbose=False, build_date=None):
         "-fno-ident",
         "-fno-asynchronous-unwind-tables",
         "-fno-unwind-tables",
+        "-fomit-frame-pointer",
         "-ffunction-sections",
         "-fdata-sections",
         "-Wall",
@@ -133,14 +134,14 @@ def build(directory, verbose=False, build_date=None):
     with tempfile.TemporaryDirectory(prefix="openlcr-c-") as tmp:
         tmpdir = Path(tmp)
         objects = []
-        # Keep cycle/timing-sensitive acquisition and display drivers at -Os;
-        # compress UI/logic modules with -Oz to keep flash usage under budget.
+        # Keep cycle/timing-sensitive acquisition/capture drivers at -Os;
+        # compress UI/logic modules and SysTick-delayed LCD with -Oz.
         oz_files = {"render.c", "menu.c", "manual.c", "main.c", "i18n.c",
                     "ir.c", "ir_decode.c", "nec_decode.c", "dht.c",
                     "dht_decode.c", "settings.c", "storage.c", "math.c",
                     "inputs.c", "runtime.c", "ui_assets.c", "ui_text.c",
                     "inductance_tables.c", "probe.c", "calibration.c",
-                    "adc.c", "board.c", "pc_codec.c", "pc_link.c"}
+                    "adc.c", "board.c", "lcd.c", "pc_codec.c", "pc_link.c"}
         for source in src_files():
             obj = tmpdir / (source.stem + ".o")
             opt = "-Oz" if source.name in oz_files else "-Os"
