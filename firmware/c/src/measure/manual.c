@@ -47,8 +47,8 @@
 #define MANUAL_DIM    0xa534U
 #define MANUAL_ACCENT 0x07e0U
 
-#define SCAN_PERIOD_TICKS 40U  /* 200 ms between completed resistance updates */
-#define POT_SCAN_PERIOD_TICKS 2U  /* 10 ms between completed pot updates */
+#define MANUAL_SCAN_PERIOD_TICKS 2U /* 10 ms pace between completed manual scans */
+#define LIVE_RESCAN_TICKS 400U      /* 2 s full-pair rescan for active Live R/Continuity */
 #define DHT_SETTLE_TICKS  200U /* 1 s settle per pinout candidate */
 #define DHT_OFF_TICKS      10U /* 50 ms power-off between candidates */
 #define DHT11_PERIOD_TICKS 200U/* 1 s between DHT11 reads */
@@ -95,6 +95,8 @@ static uint32_t g_next_tick;
 /* Fast manual resistance pair measurement state. */
 static manual_pairs_t g_pairs;
 static uint8_t g_pair_step; /* PAIR_COUNT = idle; set by activate/stop */
+static uint8_t g_live_pair; /* active pair for Continuity/Live R, PAIR_COUNT = scan all */
+static uint32_t g_live_rescan_tick;
 static const uint8_t kPairR0[PAIR_COUNT] = {0U, 0U, 1U};
 static const uint8_t kPairR1[PAIR_COUNT] = {1U, 2U, 2U};
 static const uint8_t kPairR2[PAIR_COUNT] = {2U, 1U, 0U};
@@ -473,9 +475,10 @@ static bool pair_has(uint8_t r0, uint8_t r1, uint8_t a, uint8_t b)
     return (r0 == a && r1 == b) || (r0 == b && r1 == a);
 }
 
-static void parse_pairs(manual_sample_t *sample)
+static void parse_pairs(manual_sample_t *sample, uint8_t *best_pair)
 {
     sample->res_valid = false;
+    *best_pair = PAIR_COUNT;
     bool any = false;
     uint8_t best = 0U;
     uint64_t min = 0ULL;
@@ -494,6 +497,7 @@ static void parse_pairs(manual_sample_t *sample)
         sample->res_deci = min;
         sample->ra = kPairR0[best];
         sample->rb = kPairR1[best];
+        *best_pair = best;
     }
 }
 
@@ -1302,6 +1306,8 @@ static void activate(uint8_t mode, uint32_t now)
     g_redraw = 0U;
     g_info_page = 0U;
     g_pair_step = PAIR_COUNT;
+    g_live_pair = PAIR_COUNT;
+    g_live_rescan_tick = 0UL;
     g_res_valid = 0U;
     g_res_deci = 0ULL;
     pot_reset_state();
@@ -1354,6 +1360,8 @@ void manual_stop(void)
     g_redraw = 0U;
     g_info_page = 0U;
     g_pair_step = PAIR_COUNT;
+    g_live_pair = PAIR_COUNT;
+    g_live_rescan_tick = 0UL;
     g_measure.sample_count = 10U;
     reset_accumulator();
 }
@@ -1392,6 +1400,8 @@ static void set_hold_state(uint8_t want, uint32_t now)
     } else {
         reset_accumulator();
         g_pair_step = PAIR_COUNT;
+        g_live_pair = PAIR_COUNT;
+        g_live_rescan_tick = 0UL;
         frontend_enable();
         lcr_delay_ms(5U);
         if (mode_is_dht(g_mode)) {
@@ -1555,6 +1565,36 @@ uint8_t manual_pc_payload(uint8_t function, uint8_t *out)
     return (uint8_t)(p - out);
 }
 
+static bool sample_pair_result(uint8_t idx, bool ok, uint32_t value, uint8_t flag,
+                               manual_sample_t *sample)
+{
+    sample->res_valid = false;
+    if (!ok || !rl_to_deci(value, flag, &sample->res_deci)) {
+        return false;
+    }
+    sample->res_valid = true;
+    sample->ra = kPairR0[idx];
+    sample->rb = kPairR1[idx];
+    return true;
+}
+
+static void finish_resistance_sample(const manual_sample_t *sample)
+{
+    bool cleared = false;
+    if (accumulate_sample(sample, &cleared)) {
+        refresh_screen();
+        if (g_mode == (uint8_t)MANUAL_MODE_CONTINUITY) {
+            bool continuity = (g_res_valid != 0U) && !cleared
+                           && g_res_deci <= (uint64_t)settings_continuity_ohms() * 10ULL;
+            lcr_buzzer_hold(g_pc_mode == 0U && continuity
+                            && settings_const()->buzzer_on != 0U);
+        } else {
+            lcr_buzzer_hold(false);
+        }
+    }
+    g_next_tick = board_tick_5ms() + MANUAL_SCAN_PERIOD_TICKS;
+}
+
 bool manual_mode_active(void)
 {
     return g_active != 0U;
@@ -1586,6 +1626,31 @@ void manual_service(uint32_t now)
         service_dht(now);
         return;
     }
+
+    /* Continuity and Live R repeatedly sample the active pair and rescan all
+     * three pairs periodically (or immediately when the active pair fails). */
+    if (mode != (uint8_t)MANUAL_MODE_POT && g_live_pair < PAIR_COUNT) {
+        if ((int32_t)(now - g_next_tick) < 0
+            || (g_pc_mode == 0U && input_test_pressed())) {
+            return;
+        }
+        if ((int32_t)(now - g_live_rescan_tick) < 0) {
+            uint32_t value = 0UL;
+            uint8_t flag = 0U;
+            bool ok = measure_manual_resistance(kPairR0[g_live_pair],
+                                                kPairR1[g_live_pair],
+                                                kPairR2[g_live_pair],
+                                                &value, &flag);
+            manual_sample_t sample;
+            if (!sample_pair_result(g_live_pair, ok, value, flag, &sample)) {
+                g_live_pair = PAIR_COUNT;
+            }
+            finish_resistance_sample(&sample);
+            return;
+        }
+        g_live_pair = PAIR_COUNT; /* periodic full-pair rescan */
+    }
+
     if (g_pair_step >= PAIR_COUNT) {
         if ((int32_t)(now - g_next_tick) < 0) {
             return;
@@ -1594,13 +1659,11 @@ void manual_service(uint32_t now)
             return;
         }
         g_pair_step = 0U;
-    }
-    uint8_t idx = g_pair_step;
-    if (idx == 0U) {
         for (uint8_t i = 0U; i < PAIR_COUNT; ++i) {
             g_pairs.valid[i] = 0U;
         }
     }
+    uint8_t idx = g_pair_step;
     uint32_t value = 0UL;
     uint8_t flag = 0U;
     bool ok = measure_manual_resistance(kPairR0[idx], kPairR1[idx], kPairR2[idx],
@@ -1618,23 +1681,17 @@ void manual_service(uint32_t now)
     if (mode == (uint8_t)MANUAL_MODE_POT) {
         pot_process_cycle();
         refresh_screen();
-        g_next_tick = board_tick_5ms() + POT_SCAN_PERIOD_TICKS;
+        g_next_tick = board_tick_5ms() + MANUAL_SCAN_PERIOD_TICKS;
         return;
     }
     manual_sample_t sample;
-    parse_pairs(&sample);
-    bool cleared = false;
-    bool updated = accumulate_sample(&sample, &cleared);
-    if (updated) {
-        refresh_screen();
-        if (mode == (uint8_t)MANUAL_MODE_CONTINUITY) {
-            bool continuity = (g_res_valid != 0U) && !cleared
-                           && g_res_deci <= (uint64_t)settings_continuity_ohms() * 10ULL;
-            lcr_buzzer_hold(g_pc_mode == 0U && continuity
-                            && settings_const()->buzzer_on != 0U);
-        } else {
-            lcr_buzzer_hold(false);
-        }
+    uint8_t best = PAIR_COUNT;
+    parse_pairs(&sample, &best);
+    if (sample.res_valid) {
+        g_live_pair = best;
+        g_live_rescan_tick = board_tick_5ms() + LIVE_RESCAN_TICKS;
+    } else {
+        g_live_pair = PAIR_COUNT;
     }
-    g_next_tick = board_tick_5ms() + SCAN_PERIOD_TICKS;
+    finish_resistance_sample(&sample);
 }

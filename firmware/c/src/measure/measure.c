@@ -1286,14 +1286,18 @@ bool measure_manual_resistance(uint8_t r0, uint8_t r1, uint8_t r2,
     }
     uint16_t max_pq = (p > q) ? p : q;
 
-    probe_configure(0x1000U);
-    probe_pin_drive(16, true);
-    probe_pin_drive(8, false);
-    uint16_t B = sample_probe_adc(PROBE_PIN(14), 25U);
-
     if (!(second >= 4000U || A <= 97U) || A >= 4850U) {
         probe_configure(0x1000U);
         return false;
+    }
+    /* The high-resistance (q < 169) formula needs B; the low-resistance
+     * branch ignores it, so skip that 25 ms probe sample when q selects it. */
+    uint16_t B = 0U;
+    if (q < 169U) {
+        probe_configure(0x1000U);
+        probe_pin_drive(16, true);
+        probe_pin_drive(8, false);
+        B = sample_probe_adc(PROBE_PIN(14), 25U);
     }
     uint32_t val;
     uint8_t result_flag;
