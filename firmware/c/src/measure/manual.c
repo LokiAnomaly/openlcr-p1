@@ -85,6 +85,7 @@ typedef struct {
 
 static uint8_t g_active;
 static uint8_t g_mode;
+static uint8_t g_pc_mode;
 static uint8_t g_hold;
 static uint8_t g_redraw;
 static uint8_t g_info_page;
@@ -258,6 +259,9 @@ static void build_labeled(char *out, const char *label, const char *value)
 
 static void draw_badge(void)
 {
+    if (g_pc_mode != 0U) {
+        return;
+    }
     lcr_lcd_fill_rect(0U, 2U, 24U, 14U, MANUAL_BG);
     if (g_hold != 0U) {
         text_at(0U, 4U, LCR_TR(STR_MANUAL_HOLD), MANUAL_DIM);
@@ -1209,7 +1213,7 @@ static void dht_screen_update(void)
 
 static void refresh_screen(void)
 {
-    if (!g_active) {
+    if (!g_active || g_pc_mode != 0U) {
         return;
     }
     if (mode_is_dht(g_mode)) {
@@ -1376,22 +1380,9 @@ bool manual_handle_mode_short(void)
     return true;
 }
 
-void manual_toggle_hold(void)
+static void set_hold_state(uint8_t want, uint32_t now)
 {
-    if (g_active == 0U) {
-        return;
-    }
-    uint32_t now = board_tick_5ms();
-    if (mode_is_dht(g_mode) && g_hold == 0U
-        && g_dht_status == (uint8_t)DHT_TIMEOUT) {
-        frontend_enable();
-        lcr_delay_ms(5U);
-        g_dht_powered = 0U;
-        dht_begin_detection(now);
-        refresh_screen();
-        return;
-    }
-    g_hold = (g_hold != 0U) ? 0U : 1U;
+    g_hold = (want != 0U) ? 1U : 0U;
     if (g_hold != 0U) {
         lcr_buzzer_hold(false);
         if (mode_is_dht(g_mode) && g_dht_powered != 0U) {
@@ -1414,6 +1405,97 @@ void manual_toggle_hold(void)
     }
     draw_badge();
     refresh_screen();
+}
+
+void manual_toggle_hold(void)
+{
+    if (g_active == 0U) {
+        return;
+    }
+    uint32_t now = board_tick_5ms();
+    if (mode_is_dht(g_mode) && g_hold == 0U
+        && g_dht_status == (uint8_t)DHT_TIMEOUT) {
+        frontend_enable();
+        lcr_delay_ms(5U);
+        g_dht_powered = 0U;
+        dht_begin_detection(now);
+        refresh_screen();
+        return;
+    }
+    set_hold_state(g_hold == 0U ? 1U : 0U, now);
+}
+
+void manual_set_pc_mode(bool on)
+{
+    g_pc_mode = on ? 1U : 0U;
+}
+
+bool manual_pc_set_hold(uint8_t hold)
+{
+    if (g_active == 0U) {
+        return false;
+    }
+    uint8_t want = (hold != 0U) ? 1U : 0U;
+    if (g_hold == want) {
+        return true;
+    }
+    set_hold_state(want, board_tick_5ms());
+    return true;
+}
+
+void manual_get_pc(manual_pc_t *out)
+{
+    if (out == 0) {
+        return;
+    }
+    for (uint32_t i = 0U; i < (uint32_t)sizeof(*out); ++i) {
+        ((uint8_t *)out)[i] = 0U;
+    }
+    out->function = g_mode;
+    out->hold = g_hold;
+    out->res_valid = g_res_valid;
+    out->res_ra = g_res_ra;
+    out->res_rb = g_res_rb;
+    out->res_deci = g_res_deci;
+    out->pot_mapped = g_pot_mapped;
+    out->pot_valid = g_pot_valid;
+    out->pot_bad_active = g_pot_bad_active;
+    out->pot_stable = (g_pot_stable >= POT_STABLE_CYCLES) ? 1U : 0U;
+    out->pot_track_status = g_pot_track_status;
+    out->pot_wiper = g_pot_wiper;
+    out->pot_end_a = g_pot_end_a;
+    out->pot_end_b = g_pot_end_b;
+    out->pot_pos = g_pot_pos;
+    out->pot_min_pos = (g_pot_min_pos == 0xffU) ? 0U : g_pot_min_pos;
+    out->pot_max_pos = g_pot_max_pos;
+    out->pot_mismatch = g_pot_mismatch;
+    out->pot_faults = (uint8_t)g_pot_faults;
+    out->pot_wear_score = g_pot_wear_score;
+    out->pot_signal_miss = g_pot_signal_miss;
+    out->pot_total = g_pot_total;
+    out->pot_leg_l = g_pot_leg_l;
+    out->pot_leg_r = g_pot_leg_r;
+    for (uint8_t i = 0U; i < PAIR_COUNT; ++i) {
+        out->pot_pair[i] = g_pot_pair_value[i];
+    }
+    out->dht_detecting = (g_dht_status == DHT_DETECTING_STATUS) ? 1U : 0U;
+    out->dht_detected = g_dht_detected;
+    out->dht_have_raw = g_dht_have_raw;
+    out->dht_checksum_ok = g_dht_checksum_ok;
+    out->dht_type = g_dht_type;
+    out->dht_last_status = g_dht_last_status;
+    if (g_dht_detected != 0U) {
+        out->dht_vdd = g_dht_pinout.vdd;
+        out->dht_data = g_dht_pinout.data;
+        out->dht_gnd = g_dht_pinout.gnd;
+    }
+    out->dht_humidity_tenths = (uint16_t)g_dht_humi_tenths;
+    out->dht_temp_tenths = (int16_t)g_dht_temp_tenths;
+    for (uint8_t i = 0U; i < 5U; ++i) {
+        out->dht_raw[i] = g_dht_raw[i];
+    }
+    out->dht_frames = g_dht_frames;
+    out->dht_errors = g_dht_errors;
 }
 
 bool manual_mode_active(void)
@@ -1451,7 +1533,7 @@ void manual_service(uint32_t now)
         if ((int32_t)(now - g_next_tick) < 0) {
             return;
         }
-        if (input_test_pressed()) {
+        if (g_pc_mode == 0U && input_test_pressed()) {
             return;
         }
         g_pair_step = 0U;
@@ -1491,7 +1573,11 @@ void manual_service(uint32_t now)
         if (mode == (uint8_t)MANUAL_MODE_CONTINUITY) {
             bool continuity = (g_res_valid != 0U) && !cleared
                            && g_res_deci <= (uint64_t)settings_continuity_ohms() * 10ULL;
-            lcr_buzzer_hold(continuity && settings_const()->buzzer_on != 0U);
+            if (g_pc_mode != 0U) {
+                lcr_buzzer_hold(false);
+            } else {
+                lcr_buzzer_hold(continuity && settings_const()->buzzer_on != 0U);
+            }
         } else {
             lcr_buzzer_hold(false);
         }

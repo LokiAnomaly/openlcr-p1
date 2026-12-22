@@ -21,6 +21,7 @@ typedef struct {
     uint8_t valid;
     uint8_t protocol;
     uint8_t bits;
+    uint8_t repeat;
     uint8_t toggle;
     uint8_t data[4];
     uint16_t address;
@@ -58,6 +59,7 @@ static void remember_frame(const ir_decoded_t *decoded, uint32_t tick)
     g_last_frame.valid = 1U;
     g_last_frame.protocol = decoded->protocol;
     g_last_frame.bits = decoded->bits;
+    g_last_frame.repeat = decoded->repeat;
     g_last_frame.toggle = decoded->toggle;
     g_last_frame.address = decoded->address;
     g_last_frame.command = decoded->command;
@@ -137,6 +139,34 @@ void ir_get_history(ir_history_t *out)
     if (out != 0) {
         *out = g_history;
     }
+}
+
+bool ir_capture_active(void)
+{
+    return (g_ir.flags & 1U) != 0U;
+}
+
+bool ir_get_last(ir_decoded_t *out)
+{
+    if (g_last_frame.valid == 0U) {
+        return false;
+    }
+    if (out != 0) {
+        out->protocol = g_last_frame.protocol;
+        out->bits = g_last_frame.bits;
+        out->repeat = g_last_frame.repeat;
+        out->toggle = g_last_frame.toggle;
+        for (uint32_t i = 0U; i < 4U; ++i) {
+            out->data[i] = g_last_frame.data[i];
+        }
+        out->address = g_last_frame.address;
+        out->command = g_last_frame.command;
+        out->lead_mark = g_info.lead_mark;
+        out->lead_space = g_info.lead_space;
+        out->bit_mark = g_info.bit_mark;
+        out->bit_space = g_info.bit_space;
+    }
+    return true;
 }
 
 void ir_disable(void)

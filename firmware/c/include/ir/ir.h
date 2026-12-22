@@ -44,6 +44,8 @@ typedef struct {
 void ir_get_info(ir_info_t *out);
 void ir_get_history(ir_history_t *out);
 void ir_reset_info(void);
+bool ir_capture_active(void);
+bool ir_get_last(ir_decoded_t *out);
 
 /* Vector table entries (IRQ8 = EXTI11, IRQ17 = TIM4). */
 void irq8_exti_handler(void);
