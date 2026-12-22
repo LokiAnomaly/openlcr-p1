@@ -30,15 +30,16 @@ void ir_disable(void);
 void ir_arm(void);
 ir_poll_result_t ir_poll(ir_decoded_t *out);
 #define IR_HISTORY_DEPTH 5U
-typedef struct {
-    uint8_t protocol; /* ir_protocol_t */
+/* Packed five-byte wire-order entry; fields stay naturally aligned. */
+typedef struct __attribute__((packed)) {
     uint16_t address;
     uint16_t command;
+    uint8_t protocol; /* ir_protocol_t */
 } ir_history_entry_t;
 
 typedef struct {
-    uint8_t count; /* newest first, 0..IR_HISTORY_DEPTH */
     ir_history_entry_t entries[IR_HISTORY_DEPTH];
+    uint8_t count; /* newest first, 0..IR_HISTORY_DEPTH */
 } ir_history_t;
 
 void ir_get_info(ir_info_t *out);

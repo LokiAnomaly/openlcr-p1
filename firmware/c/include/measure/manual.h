@@ -51,50 +51,11 @@ void manual_set_pc_mode(bool on);
 /* Idempotent hold control for MANUAL_HOLD.  Returns false when no manual
  * function is active. */
 bool manual_pc_set_hold(uint8_t hold);
+bool manual_hold_active(void);
 
-/* Snapshot for MANUAL_GET.  Unused numeric fields are zero. */
-typedef struct {
-    uint8_t function;       /* manual_mode_t */
-    uint8_t hold;
-    uint8_t res_valid;
-    uint8_t res_ra;
-    uint8_t res_rb;
-    uint64_t res_deci;
-    uint8_t pot_mapped;
-    uint8_t pot_valid;
-    uint8_t pot_bad_active;
-    uint8_t pot_stable;
-    uint8_t pot_track_status;
-    uint8_t pot_wiper;
-    uint8_t pot_end_a;
-    uint8_t pot_end_b;
-    uint8_t pot_pos;
-    uint8_t pot_min_pos;
-    uint8_t pot_max_pos;
-    uint8_t pot_mismatch;
-    uint8_t pot_faults;
-    uint8_t pot_wear_score;
-    uint8_t pot_signal_miss;
-    uint64_t pot_total;
-    uint64_t pot_leg_l;
-    uint64_t pot_leg_r;
-    uint64_t pot_pair[3];
-    uint8_t dht_detecting;
-    uint8_t dht_detected;
-    uint8_t dht_have_raw;
-    uint8_t dht_checksum_ok;
-    uint8_t dht_type;
-    uint8_t dht_last_status;
-    uint8_t dht_vdd;
-    uint8_t dht_data;
-    uint8_t dht_gnd;
-    uint16_t dht_humidity_tenths;
-    int16_t dht_temp_tenths;
-    uint8_t dht_raw[5];
-    uint32_t dht_frames;
-    uint32_t dht_errors;
-} manual_pc_t;
-
-void manual_get_pc(manual_pc_t *out);
+/* Serialize the response payload after [status, function] for the active
+ * manual function (PC function IDs 3..6).  Returns the number of bytes
+ * written, or 0 when no matching manual function is active. */
+uint8_t manual_pc_payload(uint8_t function, uint8_t *out);
 
 #endif /* OPENLCR_C_MANUAL_H */

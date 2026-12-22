@@ -28,6 +28,9 @@
 #include "measure_extra.h"
 #include "config.h"
 #include "menu.h"
+#if OPENLCR_FEATURE_PC_LINK
+#include "pc_link.h"
+#endif
 #include "probe.h"
 #include "regs.h"
 #include "settings.h"
@@ -62,6 +65,10 @@ static uint8_t g_menu_switch_state;
 static ir_decoded_t g_ir_last;
 static uint8_t g_ir_has_last;
 static uint8_t g_ir_screen;
+#if OPENLCR_FEATURE_PC_LINK
+static uint8_t g_pc_mode;
+static uint8_t g_pc_function;
+#endif
 
 static void draw_boot_splash(void)
 {
@@ -177,6 +184,164 @@ static bool zener_enabled(void)
     return (g_measure.zener_flags & 1U) != 0U;
 }
 
+#if OPENLCR_FEATURE_PC_LINK
+static void pc_release_activity(void)
+{
+    manual_stop();
+    ir_disable();
+    g_ir_active = 0U;
+    g_measure.zener_flags &= (uint8_t)~1U;
+    set_pf6(false);
+    GPIOB_BRR = (1UL << 3);
+    lcr_buzzer_hold(false);
+}
+
+static void pc_reset_runtime(void)
+{
+    g_state = (uint8_t)APP_STATE_IDLE;
+    g_busy = 0U;
+    g_screen_state = 0U;
+    g_idle_ticks = 0UL;
+    g_auto_expired = 0U;
+    g_low_power = 0U;
+    g_low_seconds = OPENLCR_LOW_BATTERY_SECONDS;
+    g_bat_low_count = 0U;
+    g_bat_last_tick = board_tick_5ms();
+    inputs_set_busy(false);
+    input_clear_events();
+}
+
+static void pc_mode_exit(void)
+{
+    if (g_pc_mode == 0U) {
+        return;
+    }
+    pc_link_end();
+    pc_release_activity();
+    manual_set_pc_mode(false);
+    g_pc_mode = 0U;
+    g_pc_function = PC_FUNCTION_NONE;
+    g_ir_screen = IR_SCREEN_WAVE;
+    g_ir_has_last = 0U;
+    pc_reset_runtime();
+}
+
+static void pc_service_ir(void)
+{
+    ir_decoded_t decoded;
+    ir_poll_result_t poll = ir_poll(&decoded);
+    if (poll != IR_POLL_ACTIVE) {
+        ir_arm();
+    }
+}
+
+static uint8_t pc_get_function(void)
+{
+    return g_pc_function;
+}
+
+static uint8_t pc_get_busy(void)
+{
+    return g_busy;
+}
+
+static void pc_get_status(pc_link_status_t *out)
+{
+    out->app_state = g_state;
+    out->function = g_pc_function;
+    out->busy = g_busy;
+    out->uptime_ms = board_tick_5ms() * 5UL;
+}
+
+static void pc_acquire(bool zener)
+{
+    g_busy = 1U;
+    inputs_set_busy(true);
+    if (zener) {
+        g_measure.zener_flags |= 1U;
+        set_pf6(true);
+    }
+    GPIOB_BSRR = (1UL << 3);
+    measure_reset_all_results();
+    if (zener) {
+        g_state = (uint8_t)APP_STATE_ZENER_MEASURE;
+        g_measure.sample_count = (uint8_t)OPENLCR_ZENER_SAMPLES;
+        zener_sample_and_scale();
+        g_measure.sample_count = 10U;
+    } else {
+        g_state = (uint8_t)APP_STATE_MEASURE;
+        measure_component_scan();
+    }
+    g_state = (uint8_t)APP_STATE_DISPATCH;
+    measure_dispatch_acquire();
+    pc_link_latch_result();
+    GPIOB_BRR = (1UL << 3);
+    if (zener) {
+        set_pf6(false);
+        g_measure.zener_flags &= (uint8_t)~1U;
+    }
+    g_state = (uint8_t)APP_STATE_IDLE;
+    g_busy = 0U;
+    inputs_set_busy(false);
+}
+
+static uint8_t pc_function_start(uint8_t function)
+{
+    pc_release_activity();
+    g_pc_function = PC_FUNCTION_NONE;
+    g_idle_ticks = 0UL;
+    g_auto_expired = 0U;
+    if (function == PC_FUNCTION_COMPONENT || function == PC_FUNCTION_ZENER) {
+        g_pc_function = function;
+        pc_acquire(function == PC_FUNCTION_ZENER);
+        return PC_STATUS_OK;
+    }
+    if (function < PC_FUNCTION_CONTINUITY || function > PC_FUNCTION_IR) {
+        return PC_STATUS_BAD_ARG;
+    }
+    if (function == PC_FUNCTION_IR) {
+        ir_reset_info();
+        ir_arm();
+    } else {
+        manual_start((uint8_t)(function - 2U));
+    }
+    g_pc_function = function;
+    return PC_STATUS_OK;
+}
+
+static uint8_t pc_function_stop(void)
+{
+    pc_release_activity();
+    g_pc_function = PC_FUNCTION_NONE;
+    g_state = (uint8_t)APP_STATE_IDLE;
+    g_idle_ticks = 0UL;
+    g_auto_expired = 0U;
+    return PC_STATUS_OK;
+}
+
+static const pc_link_ops_t kPcOps = {
+    pc_function_start,
+    pc_function_stop,
+    pc_get_function,
+    pc_get_busy,
+    pc_get_status
+};
+
+static void pc_mode_enter(void)
+{
+    g_menu_active = 0U;
+    g_pc_mode = 1U;
+    manual_set_pc_mode(true);
+    pc_release_activity();
+    g_pc_function = PC_FUNCTION_NONE;
+    pc_reset_runtime();
+    ui_draw_pc_mode_screen();
+    lcr_lcd_backlight(true);
+    lcr_uart_init(LCR_UART_BAUD);
+    pc_link_begin(&kPcOps);
+}
+#endif
+
 static void draw_ir_current_page(bool wave_full)
 {
     if (g_ir_screen == IR_SCREEN_INFO) {
@@ -236,6 +401,12 @@ static void ir_advance_screen(void)
 
 static void power_off_long_press(void)
 {
+#if OPENLCR_FEATURE_PC_LINK
+    if (g_pc_mode != 0U) {
+        pc_mode_exit();
+        return;
+    }
+#endif
     /* Stock event 37: blank display/backlight/PF6 immediately, wait for the
      * TEST long-release event, then release the PA8 power latch. */
     manual_stop();
@@ -526,6 +697,10 @@ int main(void)
     g_busy = 0U;
     g_screen_state = 0U;
     g_ir_active = 0U;
+#if OPENLCR_FEATURE_PC_LINK
+    g_pc_mode = 0U;
+    g_pc_function = PC_FUNCTION_NONE;
+#endif
     g_idle_ticks = 0UL;
     g_auto_expired = 0U;
     g_low_power = 0U;
@@ -555,6 +730,34 @@ int main(void)
         last_tick = now;
 
         inputs_tick_5ms();
+#if OPENLCR_FEATURE_PC_LINK
+        if (g_pc_mode != 0U) {
+            uint8_t pc_exit = 0U;
+            for (;;) {
+                uint8_t pc_event = input_pop_event();
+                if (pc_event == 0U) {
+                    break;
+                }
+                if (pc_event == INPUT_EVENT_TEST_LONG) {
+                    pc_exit = 1U;
+                }
+            }
+            if (pc_exit != 0U) {
+                pc_mode_exit();
+                continue;
+            }
+            if (manual_mode_active()) {
+                manual_service(now);
+            }
+            if (g_pc_function == PC_FUNCTION_IR) {
+                pc_service_ir();
+            }
+            if (pc_link_service() != 0U) {
+                pc_mode_exit();
+            }
+            continue;
+        }
+#endif
         if (input_mode_pressed() || input_test_pressed()) {
             g_idle_ticks = 0UL;
             g_auto_expired = 0U;
@@ -636,6 +839,11 @@ int main(void)
                         g_bat_last_tick = board_tick_5ms();
                     } else if (result == MENU_RESULT_OPEN) {
                         manual_start(menu_open_mode());
+                    } else if (result == MENU_RESULT_PC) {
+#if OPENLCR_FEATURE_PC_LINK
+                        pc_mode_enter();
+#endif
+                        continue;
                     }
                 }
             }

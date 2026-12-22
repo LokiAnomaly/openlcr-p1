@@ -1316,6 +1316,11 @@ static void activate(uint8_t mode, uint32_t now)
     g_dht_have_raw = 0U;
     g_dht_checksum_ok = 0U;
     g_dht_last_status = 4U;
+    g_dht_humi_tenths = 0UL;
+    g_dht_temp_tenths = 0L;
+    for (uint8_t i = 0U; i < 5U; ++i) {
+        g_dht_raw[i] = 0U;
+    }
     reset_accumulator();
     reset_screen_state();
     lcr_buzzer_hold(false);
@@ -1443,59 +1448,115 @@ bool manual_pc_set_hold(uint8_t hold)
     return true;
 }
 
-void manual_get_pc(manual_pc_t *out)
+bool manual_hold_active(void)
 {
-    if (out == 0) {
-        return;
+    return g_active != 0U && g_hold != 0U;
+}
+
+__attribute__((noinline)) static uint8_t *mp_le(uint8_t *p, uint32_t lo, uint32_t hi, uint8_t n)
+{
+    uint8_t *end = p + n;
+    while (p < end) {
+        *p++ = (uint8_t)(lo & 0xffU);
+        lo = (lo >> 8) | (hi << 24);
+        hi >>= 8;
     }
-    for (uint32_t i = 0U; i < (uint32_t)sizeof(*out); ++i) {
-        ((uint8_t *)out)[i] = 0U;
+    return p;
+}
+
+uint8_t manual_pc_payload(uint8_t function, uint8_t *out)
+{
+    if (g_active == 0U || function < 3U || function > 6U
+        || g_mode != (uint8_t)(function - 2U)) {
+        return 0U;
     }
-    out->function = g_mode;
-    out->hold = g_hold;
-    out->res_valid = g_res_valid;
-    out->res_ra = g_res_ra;
-    out->res_rb = g_res_rb;
-    out->res_deci = g_res_deci;
-    out->pot_mapped = g_pot_mapped;
-    out->pot_valid = g_pot_valid;
-    out->pot_bad_active = g_pot_bad_active;
-    out->pot_stable = (g_pot_stable >= POT_STABLE_CYCLES) ? 1U : 0U;
-    out->pot_track_status = g_pot_track_status;
-    out->pot_wiper = g_pot_wiper;
-    out->pot_end_a = g_pot_end_a;
-    out->pot_end_b = g_pot_end_b;
-    out->pot_pos = g_pot_pos;
-    out->pot_min_pos = (g_pot_min_pos == 0xffU) ? 0U : g_pot_min_pos;
-    out->pot_max_pos = g_pot_max_pos;
-    out->pot_mismatch = g_pot_mismatch;
-    out->pot_faults = (uint8_t)g_pot_faults;
-    out->pot_wear_score = g_pot_wear_score;
-    out->pot_signal_miss = g_pot_signal_miss;
-    out->pot_total = g_pot_total;
-    out->pot_leg_l = g_pot_leg_l;
-    out->pot_leg_r = g_pot_leg_r;
-    for (uint8_t i = 0U; i < PAIR_COUNT; ++i) {
-        out->pot_pair[i] = g_pot_pair_value[i];
+    uint8_t *p = out;
+    if (mode_is_dht(g_mode)) {
+        uint8_t flags = 0U;
+        if (g_dht_status == DHT_DETECTING_STATUS) {
+            flags |= 0x01U;
+        }
+        if (g_dht_detected != 0U) {
+            flags |= 0x02U;
+        }
+        if (g_dht_have_raw != 0U) {
+            flags |= 0x04U;
+        }
+        if (g_dht_checksum_ok != 0U) {
+            flags |= 0x08U;
+        }
+        if (g_hold != 0U) {
+            flags |= 0x10U;
+        }
+        *p++ = flags;
+        *p++ = g_dht_type;
+        *p++ = g_dht_last_status;
+        if (g_dht_detected != 0U) {
+            *p++ = g_dht_pinout.vdd;
+            *p++ = g_dht_pinout.data;
+            *p++ = g_dht_pinout.gnd;
+        } else {
+            *p++ = 0U;
+            *p++ = 0U;
+            *p++ = 0U;
+        }
+        p = mp_le(p, (uint16_t)g_dht_humi_tenths, 0U, 2U);
+        p = mp_le(p, (uint16_t)(int16_t)g_dht_temp_tenths, 0U, 2U);
+        for (uint8_t i = 0U; i < 5U; ++i) {
+            *p++ = g_dht_raw[i];
+        }
+        p = mp_le(p, g_dht_frames, 0U, 4U);
+        p = mp_le(p, g_dht_errors, 0U, 4U);
+        return (uint8_t)(p - out);
     }
-    out->dht_detecting = (g_dht_status == DHT_DETECTING_STATUS) ? 1U : 0U;
-    out->dht_detected = g_dht_detected;
-    out->dht_have_raw = g_dht_have_raw;
-    out->dht_checksum_ok = g_dht_checksum_ok;
-    out->dht_type = g_dht_type;
-    out->dht_last_status = g_dht_last_status;
-    if (g_dht_detected != 0U) {
-        out->dht_vdd = g_dht_pinout.vdd;
-        out->dht_data = g_dht_pinout.data;
-        out->dht_gnd = g_dht_pinout.gnd;
+    if (g_mode == (uint8_t)MANUAL_MODE_POT) {
+        uint8_t flags = 0U;
+        if (g_pot_mapped != 0U) {
+            flags |= 0x01U;
+        }
+        if (g_pot_valid != 0U) {
+            flags |= 0x02U;
+        }
+        if (g_pot_bad_active != 0U) {
+            flags |= 0x04U;
+        }
+        if (g_pot_stable >= POT_STABLE_CYCLES) {
+            flags |= 0x08U;
+        }
+        *p++ = flags;
+        *p++ = g_pot_track_status;
+        *p++ = g_pot_wiper;
+        *p++ = g_pot_end_a;
+        *p++ = g_pot_end_b;
+        *p++ = g_pot_pos;
+        *p++ = (g_pot_min_pos == 0xffU) ? 0U : g_pot_min_pos;
+        *p++ = g_pot_max_pos;
+        *p++ = g_pot_mismatch;
+        *p++ = (uint8_t)g_pot_faults;
+        *p++ = g_pot_wear_score;
+        *p++ = g_pot_signal_miss;
+        p = mp_le(p, (uint32_t)g_pot_total, (uint32_t)(g_pot_total >> 32), 8U);
+        p = mp_le(p, (uint32_t)g_pot_leg_l, (uint32_t)(g_pot_leg_l >> 32), 8U);
+        p = mp_le(p, (uint32_t)g_pot_leg_r, (uint32_t)(g_pot_leg_r >> 32), 8U);
+        for (uint8_t i = 0U; i < PAIR_COUNT; ++i) {
+            p = mp_le(p, (uint32_t)g_pot_pair_value[i], (uint32_t)(g_pot_pair_value[i] >> 32), 8U);
+        }
+        return (uint8_t)(p - out);
     }
-    out->dht_humidity_tenths = (uint16_t)g_dht_humi_tenths;
-    out->dht_temp_tenths = (int16_t)g_dht_temp_tenths;
-    for (uint8_t i = 0U; i < 5U; ++i) {
-        out->dht_raw[i] = g_dht_raw[i];
+    uint8_t flags = 0U;
+    if (g_res_valid != 0U) {
+        flags |= 0x01U;
     }
-    out->dht_frames = g_dht_frames;
-    out->dht_errors = g_dht_errors;
+    if (g_hold != 0U) {
+        flags |= 0x02U;
+    }
+    *p++ = flags;
+    *p++ = (g_res_valid != 0U) ? g_res_ra : 0U;
+    *p++ = (g_res_valid != 0U) ? g_res_rb : 0U;
+    uint64_t res_deci = (g_res_valid != 0U) ? g_res_deci : 0ULL;
+    p = mp_le(p, (uint32_t)res_deci, (uint32_t)(res_deci >> 32), 8U);
+    *p++ = (uint8_t)settings_continuity_ohms();
+    return (uint8_t)(p - out);
 }
 
 bool manual_mode_active(void)

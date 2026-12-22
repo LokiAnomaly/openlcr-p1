@@ -3,10 +3,10 @@
 > **Status 2026-12-22:** UART/companion work is **active**. The hardware link
 > is verified: USART1 PA9 TX and PA10 RX work at 115200 8N1 through the CH341
 > USB bridge, including sustained full-duplex traffic. This document defines
-> the compact binary protocol for the explicit **PC Mode**; it is a design
-> contract for firmware and host implementations, not yet wired into the
-> default standalone build. The old `OpenLCR/1` JSON-lines proposal is
-> superseded and kept only as historical context at the end of this file.
+> the compact binary protocol for the explicit **PC Mode**, implemented behind
+> `OPENLCR_FEATURE_PC_LINK` (default-on) and inactive in normal standalone
+> operation. The old `OpenLCR/1` JSON-lines proposal is superseded and kept
+> only as historical context at the end of this file.
 
 ## Verified link (2026-12-22)
 
@@ -88,8 +88,11 @@ the separate stock bootloader path documented in
    host reopens the port and sends `HELLO` again; active function and result
    state are preserved. Long TEST always remains the local escape.
 7. Idle auto-off is paused while PC mode is active so a live host session is
-   not powered down mid-run; low-battery supervision remains active and can
-   still power the device off. Standalone auto-off timing resumes on exit.
+   not powered down mid-run. Low-battery supervision (sampling, countdown and
+   automatic power-off) is completely suppressed for the whole session while
+   connected in PC mode: `STATUS_GET` reports `low_battery = 0` and `DIAG_GET`
+   reports `low_seconds = 0` with its low-battery-active flag clear. Standalone
+   auto-off timing and low-battery supervision resume on exit.
 
 While a component or Zener acquisition runs there is no cancellation path:
 TEST never aborts it, and `FUNCTION_START`/`FUNCTION_STOP` are refused with
@@ -238,8 +241,9 @@ Function IDs used by `STATUS_GET` and `FUNCTION_START`:
 - `function`: current `FUNCTION_*` ID. One-shot functions remain selected
   after completion until replaced or `FUNCTION_STOP`.
 - `flags`: bit 0 `pc_mode` (always 1 here), bit 1 `busy`, bit 2
-  `result_ready`, bit 3 manual `hold`, bit 4 `low_battery`, bit 5
-  `cal_record_valid` (`g_cal_valid`), bit 6 `ir_capture_active`, bit 7
+  `result_ready`, bit 3 manual `hold`, bit 4 `low_battery` (always 0 here
+  because low-battery supervision is suppressed while connected in PC mode),
+  bit 5 `cal_record_valid` (`g_cal_valid`), bit 6 `ir_capture_active`, bit 7
   reserved zero.
 - `uptime_ms`: 32-bit millisecond tick since boot; wraps modulo 2^32.
 
@@ -504,10 +508,11 @@ write and no firmware-update path.
   live ADC scale (default 4940). `cal_t10`, `cal_t20`, `cal_t21` are
   `g_cal_payload[6]`, `[7]`, `[8]` (the values shown in Diagnostics).
   `low_seconds` is the active low-battery countdown remainder (`0` when not
-  counting down). `flags`: bit 0 `cal_record_valid` (`g_cal_valid`), bit 1
+  counting down, and always `0` in PC mode because supervision is suppressed
+  while connected). `flags`: bit 0 `cal_record_valid` (`g_cal_valid`), bit 1
   `cal_timing_nonzero` (the standalone Calibration screen shows "Calibrated"
-  when any timing byte is nonzero), bit 2 low-battery countdown active,
-  bit 3 physical IR switch high; bits 4..7 zero.
+  when any timing byte is nonzero), bit 2 low-battery countdown active (always
+  clear in PC mode), bit 3 physical IR switch high; bits 4..7 zero.
 - **Calibration read:** `CAL_GET` flags use bits 0/1 as above and returns the
   complete 16-byte `g_cal_payload` (zero bytes included; ADC scale is
   little-endian at bytes 12..13, timed paths at 6..8). Calibration write/run

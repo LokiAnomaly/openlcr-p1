@@ -39,6 +39,8 @@ static ir_capture_t g_ir;
 static ir_info_t g_info;
 static ir_history_t g_history;
 static ir_last_frame_t g_last_frame;
+static ir_decoded_t g_last_decoded;
+static uint8_t g_last_decoded_valid;
 
 static bool same_frame(const ir_decoded_t *decoded)
 {
@@ -119,6 +121,7 @@ void ir_reset_info(void)
     g_info.frames = 0UL;
     g_info.errors = 0UL;
     g_last_frame.valid = 0U;
+    g_last_decoded_valid = 0U;
     g_history.count = 0U;
     for (uint32_t i = 0U; i < IR_HISTORY_DEPTH; ++i) {
         g_history.entries[i].protocol = 0U;
@@ -148,23 +151,11 @@ bool ir_capture_active(void)
 
 bool ir_get_last(ir_decoded_t *out)
 {
-    if (g_last_frame.valid == 0U) {
+    if (g_last_decoded_valid == 0U) {
         return false;
     }
     if (out != 0) {
-        out->protocol = g_last_frame.protocol;
-        out->bits = g_last_frame.bits;
-        out->repeat = g_last_frame.repeat;
-        out->toggle = g_last_frame.toggle;
-        for (uint32_t i = 0U; i < 4U; ++i) {
-            out->data[i] = g_last_frame.data[i];
-        }
-        out->address = g_last_frame.address;
-        out->command = g_last_frame.command;
-        out->lead_mark = g_info.lead_mark;
-        out->lead_space = g_info.lead_space;
-        out->bit_mark = g_info.bit_mark;
-        out->bit_space = g_info.bit_space;
+        *out = g_last_decoded;
     }
     return true;
 }
@@ -174,6 +165,7 @@ void ir_disable(void)
     g_ir.flags = 0;
     g_ir.count = 0;
     g_last_frame.valid = 0U;
+    g_last_decoded_valid = 0U;
 
     TIM4_CR1 &= ~1UL;
     uint32_t sr = TIM4_SR;
@@ -230,6 +222,8 @@ ir_poll_result_t ir_poll(ir_decoded_t *out)
             if (duplicate) {
                 return IR_POLL_DUPLICATE;
             }
+            g_last_decoded = decoded;
+            g_last_decoded_valid = 1U;
             /* Keep the last valid protocol/timings/fields; a later rejected
              * capture only updates the error counter and have state. */
             g_info.have = 1U;
