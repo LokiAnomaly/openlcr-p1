@@ -83,7 +83,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: dist/flasher/openlcr-flasher*
-          key: flasher-${{ runner.os }}-${{ hashFiles('tools/flasher_gui.py', 'tools/flasher.py', 'tools/openlcr.py', 'tools/__init__.py', 'tools/build_flasher_gui.py', 'APP_LCR-P1-EN_V1.2.0_261111.bin') }}
+          key: flasher-${{ runner.os }}-${{ hashFiles('tools/*.py', 'APP_LCR-P1-EN_V1.2.0_261111.bin') }}
 
       - name: Install Tk libraries (Linux)
         if: runner.os == 'Linux' && steps.flasher-cache.outputs.cache-hit != 'true'
