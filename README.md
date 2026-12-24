@@ -1,109 +1,99 @@
-# OpenLCR-P1
+<h1 align="center">OpenLCR-P1</h1>
 
-Open-source replacement firmware and tooling for the **FNIRSI LCR-P1** component
-tester (NSING N32G032, Cortex-M0, 128×128 LCD).
+<p align="center">
+  <strong>Open-source replacement firmware and tooling for the FNIRSI LCR-P1 component tester</strong><br>
+  <sub>NSING N32G032 · Cortex-M0 · 128×128 LCD</sub>
+</p>
 
-OpenLCR is a standalone C11 firmware that replaces the stock application with
-stock-style measurements and adds a Tools menu, Continuity / Live R /
-Potentiometer / DHT manual modes, Zener Diode mode, multi-protocol IR decoding,
-and an optional **PC Mode** with a compact binary USB serial protocol. The
-included Python tooling runs on Linux and Windows.
+<p align="center">
+  <img src="docs/images/boot.webp" alt="FNIRSI LCR-P1 booting OpenLCR v1.0.0" width="560">
+</p>
+
+<p align="center"><sub><em>OpenLCR running on the original FNIRSI LCR-P1 hardware.</em></sub></p>
+
+<p align="center">
+  <a href="#read-this-before-flashing"><strong>Read before flashing</strong></a> ·
+  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="docs/gallery.md"><strong>Photo gallery</strong></a>
+</p>
 
 > **Independent community project.** OpenLCR is not affiliated with, sponsored
 > by, or endorsed by FNIRSI. The project is provided under the [MIT License](LICENSE).
 > Flashing modifies your tester and is done entirely at your own risk.
 
-<p align="center">
-  <img src="docs/images/boot.webp" alt="FNIRSI LCR-P1 booting OpenLCR v1.0.0" width="600">
-</p>
-<p align="center"><em>OpenLCR running on the original FNIRSI LCR-P1 hardware.</em></p>
+OpenLCR is a standalone C11 firmware for the FNIRSI LCR-P1 that keeps stock-style
+component measurements and adds a Tools menu, Continuity / Live R / Potentiometer /
+DHT manual modes, Zener Diode mode, multi-protocol IR decoding, and an optional
+**PC Mode** with a compact binary USB serial protocol. Linux and Windows CLI and
+flasher GUI tools are included.
 
-**[Read before flashing](#read-this-before-flashing)** · [Quick start](#quick-start) · [Photo gallery](docs/gallery.md)
+## What OpenLCR improves
 
-## What OpenLCR improves, and why it is worth using
-
-- **Open and inspectable:** the application, linker script, calibration and
+- **Open and inspectable:** the C11 application, linker script, calibration and
   PC-link protocol are source-available and covered by host/firmware tests.
-  You can audit behavior, rebuild the image, or adapt it instead of treating
-  the tester as a closed black box.
-- **More useful on the bench:** live Continuity, Live R, Potentiometer and DHT
-  modes, a dedicated Zener screen, clearer calibration feedback and organized
-  Tools menu turn the tester into a more practical bench companion while
-  keeping stock-style component measurements.
-- **Faster manual checks:** Continuity/Live R use an active-pair fast path with
-  periodic full-pair rescans and skip unused probe samples on the
-  low-resistance path; the persistent/result pages use compact partial
-  redraws so readings update smoothly.
-- **Real PC connectivity when requested:** PC Mode is explicit and inert in
-  standalone use, but when enabled it exposes a bounded binary protocol for
-  automation, diagnostics, live manual values, IR history and raw engine
-  snapshots. The included Linux/Windows CLI and flasher GUI make firmware
-  updates reproducible and less error-prone.
-- **Clear recovery and safety rules:** stock recovery image support, explicit
-  port/device confirmation, dry-run inspection, open-socket calibration,
-  persistence behavior and risk warnings are documented rather than implicit.
-- **Better diagnostics:** readable build/version metadata, image layout and
-  vector checks, carrier packaging, hardware regression scripts and CI ensure
-  changes are testable before they reach a tester.
+- **More bench modes:** live Continuity, Live R, Potentiometer and DHT modes, a
+  dedicated Zener screen, multi-protocol IR decoding and an organized Tools menu
+  alongside stock-style component measurements.
+- **Faster manual checks:** active-pair fast paths, periodic full-pair rescans
+  and compact partial redraws keep live readings responsive.
+- **Optional PC connectivity:** an explicit, bounded binary USB protocol (inert
+  in standalone use) for automation, diagnostics, live values, IR history and
+  raw engine snapshots, with Linux/Windows CLI and flasher GUI support.
+- **Safer, clearer flashing:** dry-run inspection, stock recovery image support,
+  explicit CH341 port selection, device confirmation and open-socket calibration
+  rules are documented and enforced.
+- **Better diagnostics:** readable build/version metadata, image layout/vector
+  checks, carrier packaging, hardware regression scripts and CI keep changes
+  testable before they reach a tester.
 
-Known scope boundaries are documented in the [roadmap](docs/project/roadmap.md):
-this remains a community firmware project, not a certified metrology
-instrument, and analog accuracy, external fixtures, recovery read-back and
-several optional modes still require hardware characterization or remain
-deferred.
-
-**Only intentionally omitted stock function:** external battery-voltage
-measurement was removed after the safety/benefit audit. Internal low-battery
-supervision remains active, and PC Mode diagnostics expose only the internal
-battery estimate.
+Scope boundaries and deferred hardware work are tracked in the
+[roadmap](docs/project/roadmap.md). **Only intentionally omitted stock function:**
+external battery-voltage measurement was removed after the safety/benefit audit;
+internal low-battery supervision and the PC Mode internal battery estimate remain.
 
 ## OpenLCR in action
 
-Photographs from the real device running OpenLCR. The displays show actual
-firmware output, not simulated screenshots.
+Real photographs of OpenLCR running on the original FNIRSI LCR-P1. The displays
+show actual firmware output, not simulated screenshots.
 
-| Component identification | DHT22 sensor connected |
+| Component identification | DHT22 sensor |
 | :---: | :---: |
 | <img src="docs/images/mosfet.webp" alt="P-channel MOSFET identification on OpenLCR" width="360"> | <img src="docs/images/dht22-sensor.webp" alt="DHT22 sensor module connected to the tester" width="360"> |
-| Stock-style component testing | Live environmental sensor support |
-
-| Manual measurements | DHT22 live readings |
-| :---: | :---: |
-| <img src="docs/images/measurements-menu.webp" alt="Measurements menu showing Continuity, Live R, DHT and Potentiometer" width="300"> | <img src="docs/images/dht22-reading.webp" alt="DHT22 display showing humidity and temperature" width="300"> |
-| Expanded measurement modes | Actual temperature and humidity readout |
+| P-channel MOSFET measurement | DHT22 module in the tester socket |
+| <img src="docs/images/measurements-menu.webp" alt="Measurements menu showing Continuity, Live R, DHT and Potentiometer" width="360"> | <img src="docs/images/dht22-reading.webp" alt="DHT22 display showing humidity and temperature" width="360"> |
+| Manual measurement modes | Live temperature and humidity |
 
 [More device photos, diagnostics and the first custom firmware milestone →](docs/gallery.md)
 
 ## Read this before flashing
 
-**Please read these risks first.** OpenLCR is a community firmware replacement,
-not an official FNIRSI update. By flashing, you accept the following:
+**OpenLCR is a community firmware replacement, not an official FNIRSI update. By
+flashing, you accept these risks:**
 
-- **Flashing can brick your tester.** If a transfer is interrupted, power is
-  lost, the wrong port or device is selected, or an error occurs, the tester
-  may not boot normally. Recovery depends on the stock bootloader and a
-  known-good stock image, and recovery is **not guaranteed**. Only flash a
-  tester you are prepared to recover or replace.
-- **Every flash erases calibration and settings.** The final flash page holds
-  both the calibration data and saved settings. After flashing, the first boot
-  runs open-socket calibration again. Keep **all three sockets empty** during
-  calibration, or short-press **ZENER/MODE** to skip it and save safe defaults.
+- **Flashing can brick your tester.** An interrupted transfer, power loss, wrong
+  port, or error may prevent normal boot. Recovery depends on the stock bootloader
+  and a known-good stock image, and is **not guaranteed**. Only flash a tester you
+  are prepared to recover or replace.
+- **Every flash erases calibration and settings.** The final flash page holds both.
+  After flashing, first boot runs open-socket calibration: keep all three sockets
+  empty, or short-press **ZENER/MODE** to skip it and save safe defaults.
 - **There is no firmware read-back or verified checksum in the stock updater
-  protocol.** The bootloader acknowledgement only confirms its narrow vendor
-  reply rule; it does **not** prove that the firmware was written correctly.
-- **Do not disconnect USB during a transfer.** If a transfer fails or stalls,
-  do not repeatedly retry or power-cycle in a loop. Inspect the tester and
-  follow the [recovery guide](docs/recovery.md).
-- **The CH341 USB bridge is generic.** It cannot identify the tester model.
-  Verify the exact serial port yourself and use `--port` and
-  `--confirm-test-device`; never flash an unrelated device.
+  protocol.** The bootloader acknowledgement only confirms its narrow vendor reply
+  rule; it does **not** prove the firmware was written correctly.
+- **Do not disconnect USB during a transfer.** If a transfer fails or stalls, do
+  not retry in a loop or immediately power-cycle the tester; inspect it and follow
+  the [recovery guide](docs/recovery.md).
+- **The CH341 USB bridge is generic.** It cannot identify the tester model. Verify
+  the exact serial port yourself and use `--port` and `--confirm-test-device`;
+  never flash an unrelated device.
 - **Measurements are not a certified instrument reference.** Calibration,
-  component classification, manual modes, DHT/Potentiometer support, IR
-  decoding, and PC Mode behavior can contain limitations or inaccuracies. Test
-  against known components before relying on results. Do not use OpenLCR for
+  component classification, manual modes, DHT/Potentiometer support, IR decoding
+  and PC Mode can contain limitations or inaccuracies. Test against known
+  components before relying on results, and do not use OpenLCR for
   safety-critical, medical, or other high-risk decisions.
-- **No warranty.** The firmware and tooling are provided “as is” under the MIT
-  License, without warranty of any kind. Flash and use them at your own risk.
+- **No warranty.** The firmware and tooling are provided “as is” under the
+  [MIT License](LICENSE), without warranty of any kind. Flash and use them at your
+  own risk.
 
 Before flashing, keep a known-good copy of the bundled stock image
 `APP_LCR-P1-EN_V1.2.0_261111.bin` somewhere safe and read
@@ -119,6 +109,7 @@ Windows (also available as `tools/openlcr.py gui`). See the
 <p align="center">
   <img src="docs/images/flasher-gui.png" alt="OpenLCR Flasher GUI showing image validation and CH341 port selection" width="520">
 </p>
+<p align="center"><sub><em>OpenLCR Flasher: local image validation, CH341 port selection and confirmed flashing.</em></sub></p>
 
 ### Option A — Flash a prebuilt release (no compiler needed)
 
@@ -273,34 +264,26 @@ Tools includes **Measurements**, Threshold, Buzzer, Auto-off, **Calibration**,
 
 ## PC Mode (optional USB companion link)
 
-PC Mode is an explicit mode entered from **Tools → PC Mode**. It is never
-automatic, and standalone serial is silent. Normal standalone use does not
-need PC Mode.
+PC Mode is never automatic and standalone serial is silent. Enter it from
+**Tools → PC Mode** on the tester:
 
-1. On the tester, open **Tools** (hold **ZENER/MODE**), move to **PC Mode**, and
-   press **TEST**. The LCD shows the framed `PC Mode` screen.
-2. Use [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion)
-   or another host implementing the compact binary v1 protocol in
-   [docs/protocols/usb-companion.md](docs/protocols/usb-companion.md). Open
-   the CH341 serial port at **115200 8N1**, start with `HELLO`, and verify the
-   `OLCR` magic.
-3. The host can request component/Zener acquisitions, manual/DHT/Pot values,
-   IR snapshots/history, diagnostics, calibration read, settings read/write,
-   and bounded raw engine chunks.
+1. Open **Tools** (hold **ZENER/MODE**), move to **PC Mode**, and press **TEST**.
+   The LCD shows the framed `PC Mode` screen.
+2. Connect with [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion)
+   or another host implementing [PC-link v1](docs/protocols/usb-companion.md) at
+   **115200 8N1**, start with `HELLO`, and verify the `OLCR` magic.
+3. The host can request component/Zener acquisitions, manual/DHT/Pot values, IR
+   snapshots/history, diagnostics, calibration read, settings read/write and
+   bounded raw engine chunks.
 4. Leave PC Mode with `SESSION_END`, or hold **TEST** for about 1.5 seconds.
    Long TEST returns to standalone idle instead of powering off.
 
-While PC Mode is active, buttons other than long TEST are ignored; normal
-button-press feedback still follows the Buzzer setting. LCD updates and
-result/IR/manual beeps are suppressed, auto-off is paused, and low-battery
-supervision is disabled because the tester is USB-powered. USART1, its RX
-ring, and the PA9/PA10 pin mux are enabled only in PC Mode and shut down on
-exit.
-
-The PC-side host implementation lives in the separate
-[OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion)
-repository, a desktop application built on this protocol. The wire contract is
-documented in the [protocol guide](docs/protocols/usb-companion.md).
+While PC Mode is active, normal standalone button handling, LCD updates, beeps,
+auto-off and low-battery supervision are paused, and USART1 is enabled only for
+the session. The wire contract is documented in the
+[protocol guide](docs/protocols/usb-companion.md); the desktop host lives in the
+separate [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion)
+repository.
 
 ## Recover or restore stock firmware
 
@@ -320,21 +303,12 @@ walkthrough, permission help, calibration behavior, and recovery limitations.
 
 | Path | Contents |
 | --- | --- |
-| `firmware/c/` | C11 firmware sources: `include/` and `src/` for `board/`, `measure/`, `storage/`, `ui/`, `ir/`, `pc/` and `system/`, plus the linker script. English UI strings are centralized in `include/ui/ui_strings.h`. |
+| `firmware/c/` | C11 firmware sources (`board/`, `measure/`, `storage/`, `ui/`, `ir/`, `pc/`, `system/`) and linker script. |
 | `firmware/README.md` | Firmware developer guide: layout, configuration, runtime and safety rules. |
-| `tools/openlcr.py` | Unified CLI: `build`, `inspect`, `package`, `ports`, `gui`, `flash`. |
-| `tools/flasher_gui.py` | Lightweight Tkinter flasher GUI sharing the CLI validation and transfer code. |
-| `tools/build_flasher_gui.py` | PyInstaller build helper for standalone Linux/Windows flasher executables. |
-| `tools/builder.py` | Clang + LLD firmware builder backend. |
-| `tools/flasher.py` | Image validation, FNIRSI updater framing, carrier packaging and USB transfer. |
-| `tools/win32serial.py` | Windows COM-port discovery and serial transport (standard-library `ctypes`). |
-| `tools/pc_mode_hw_test.py` | Optional hardware regression script for PC Mode. |
-| `tools/README.md` | Tooling guide and flashing walkthrough. |
+| `tools/` | Unified CLI, flasher GUI, build helper, validation/transfer modules and optional PC Mode hardware test; see [tools/README.md](tools/README.md). |
+| `docs/` | Firmware, hardware, protocol, recovery and release documentation; see the [documentation index](docs/README.md). |
+| `tests/` | Host logic, PC-link, build reproducibility, updater, packaging, GUI and docs tests. |
 | `Makefile` | Shortcuts: `build`, `package`, `test`, `clean`. |
-| `docs/` | Firmware, hardware, protocol and project documentation. |
-| `docs/README.md` | Documentation index by topic. |
-| `docs/releases/` | Versioned release notes rendered on GitHub Releases. |
-| `tests/` | Host logic, PC-link, build reproducibility, updater, packaging and docs tests. |
 | `artifacts/` | Generated build output (git-ignored). |
 | `APP_LCR-P1-EN_V1.2.0_261111.bin` | Official FNIRSI stock v1.2.0 image used as carrier baseline and recovery image. |
 
@@ -354,5 +328,5 @@ constraints, release steps, and commit guidelines.
 
 `APP_LCR-P1-EN_V1.2.0_261111.bin` is the official FNIRSI LCR-P1 v1.2.0 update
 image, included unchanged as the carrier baseline and recovery image. It
-remains vendor firmware. OpenLCR-P1 itself is available under the
+remains vendor firmware; OpenLCR-P1 itself is available under the
 [MIT License](LICENSE).
