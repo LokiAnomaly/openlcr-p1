@@ -283,8 +283,8 @@ component mode (low) or IR mode (high).
 | Manual modes | **Tools → Measurements** opens Continuity, Live R, DHT, or Potentiometer. **TEST** toggles Hold/Resume; **long MODE/ZENER** opens Tools and stops the function. |
 | IR mode | Flip the side switch to IR. Short **MODE/ZENER** cycles waveform → IR Info → IR History. Short **TEST** on IR History clears history. |
 
-Tools includes **Measurements**, Threshold, Buzzer, Auto-off, **Calibration**,
-**Diagnostics**, **PC Mode**, **Restore defaults**, and **About**.
+Tools includes **Measurements**, **PC Mode**, **Calibration**, Threshold, Buzzer,
+Auto-off, **Diagnostics**, **Restore defaults**, and **About**.
 
 ## PC Mode (optional USB companion link)
 

@@ -3,9 +3,9 @@
  * (Continuity, Live R, DHT and Potentiometer) live in the Measurements
  * submenu; they have no On/Off state and are never stored in settings.
  *
- * Layout is a single vertical list with six visible rows per page (8 items ->
- * two pages), plus the four-row Measurements submenu.  Moving within a page
- * repaints only the two affected rows; a page change repaints only the list
+ * Layout is a single vertical list with six visible rows per page (9 items ->
+ * two pages: 6 + 3), plus the four-row Measurements submenu.  Moving within a
+ * page repaints only the two affected rows; a page change repaints only the list
  * rows and the page badge.  Tools <-> Measurements switches repaint only the
  * title/badge/rows, leaving the divider and shared footer untouched.  Full
  * redraws are used only for detail pages.
@@ -43,12 +43,12 @@
 /* List order; must match kMenuItems[]. */
 enum {
     ITEM_MEASUREMENTS = 0,
+    ITEM_PC_MODE,
+    ITEM_CALIBRATION,
     ITEM_CONT_THRESH,
     ITEM_BUZZER,
     ITEM_AUTO_OFF,
-    ITEM_CALIBRATION,
     ITEM_DIAGNOSTICS,
-    ITEM_PC_MODE,
     ITEM_DEFAULTS,
     ITEM_ABOUT,
     ITEM_COUNT
@@ -65,12 +65,12 @@ typedef enum {
 
 static const char *const kMenuItems[ITEM_COUNT] = {
     STR_MENU_MEASUREMENTS,
+    STR_PC_MODE,
+    STR_MENU_CALIBRATION,
     STR_MANUAL_THRESH,
     STR_MENU_BUZZER,
     STR_MENU_AUTO_OFF,
-    STR_MENU_CALIBRATION,
     STR_MENU_DIAGNOSTICS,
-    STR_PC_MODE,
     STR_MENU_DEFAULTS,
     STR_MENU_ABOUT,
 };

@@ -265,8 +265,8 @@ supported.
   Identical non-repeat frames within 150 ms are treated as one button press,
   suppressing duplicate beeps, frame counts and history entries.
 - **Tools menu:** paged overlay with the Measurements submenu (Continuity,
-  Live R, DHT, Potentiometer), Threshold, Buzzer, Auto-off, Calibration,
-  Diagnostics, PC Mode, Restore defaults and About. Manual functions are opened
+  Live R, DHT, Potentiometer), PC Mode, Calibration, Threshold, Buzzer,
+  Auto-off, Diagnostics, Restore defaults and About. Manual functions are opened
   directly from Measurements, not toggled On/Off. Calibration shows
   `Calibrated` or `Using defaults` status plus the recalculate action;
   Diagnostics shows the battery and numeric calibration values (Scale, T21,

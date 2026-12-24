@@ -1,9 +1,10 @@
 /* Flat Tools overlay opened by holding MODE/ZENER while idle.
  *
- * Implemented entries: Measurements submenu (Continuity / Live R / DHT /
- * Potentiometer, transient manual functions with no On/Off state), Threshold
- * (5/10/50/100 OHM), Buzzer, Auto-off, Calibration (status and recalibrate
- * action), Diagnostics, Restore defaults and About.
+ * Implemented entries in order: Measurements submenu (Continuity / Live R /
+ * DHT / Potentiometer, transient manual functions with no On/Off state),
+ * PC Mode, Calibration (status and recalibrate action), Threshold
+ * (5/10/50/100 OHM), Buzzer, Auto-off, Diagnostics, Restore defaults and
+ * About.
  *
  * Controls:
  *   list / Measurements : TEST short = OK/edit/open, ZENER short = next item,

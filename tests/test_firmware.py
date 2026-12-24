@@ -356,6 +356,22 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("STR_MENU_HINT", menu)
         self.assertIn("text_at(4U, 4U, title, MENU_FG, MENU_BG);", menu)
         self.assertIn("case ITEM_MEASUREMENTS:", menu)
+        enum_block = menu.split("/* List order; must match kMenuItems[]. */", 1)[1].split("};", 1)[0]
+        self.assertEqual(
+            re.findall(r"\bITEM_[A-Z_]+\b", enum_block),
+            ["ITEM_MEASUREMENTS", "ITEM_PC_MODE", "ITEM_CALIBRATION",
+             "ITEM_CONT_THRESH", "ITEM_BUZZER", "ITEM_AUTO_OFF",
+             "ITEM_DIAGNOSTICS", "ITEM_DEFAULTS", "ITEM_ABOUT", "ITEM_COUNT"],
+        )
+        items_block = menu.split(
+            "static const char *const kMenuItems[ITEM_COUNT] = {", 1
+        )[1].split("};", 1)[0]
+        self.assertEqual(
+            re.findall(r"STR_[A-Z0-9_]+", items_block),
+            ["STR_MENU_MEASUREMENTS", "STR_PC_MODE", "STR_MENU_CALIBRATION",
+             "STR_MANUAL_THRESH", "STR_MENU_BUZZER", "STR_MENU_AUTO_OFF",
+             "STR_MENU_DIAGNOSTICS", "STR_MENU_DEFAULTS", "STR_MENU_ABOUT"],
+        )
         self.assertIn("g_open_mode = kManualModes[g_sub_sel];", menu)
         self.assertIn("if (input_ir_switch_high()) {\n                return MENU_RESULT_EXIT;", menu)
         self.assertIn("draw_title_only(STR_MENU_MEASUREMENTS);", menu)
