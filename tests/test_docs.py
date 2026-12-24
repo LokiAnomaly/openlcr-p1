@@ -22,6 +22,11 @@ def relative_links(path):
             yield target, (path.parent / target_path).resolve()
 
 
+def heading_slug(heading):
+    slug = re.sub(r"[^\w\s-]", "", heading.strip().lower(), flags=re.UNICODE)
+    return slug.replace(" ", "-")
+
+
 class DocumentationTests(unittest.TestCase):
     def test_relative_markdown_links_resolve(self):
         for doc in markdown_files():
@@ -44,6 +49,27 @@ class DocumentationTests(unittest.TestCase):
                      "firmware/README.md", "tools/README.md",
                      "docs/recovery.md"):
             self.assertIn((ROOT / path).resolve(), linked)
+
+    def test_relative_markdown_anchors_resolve(self):
+        for doc in markdown_files():
+            for raw in LINK.findall(doc.read_text(encoding="utf-8")):
+                target = raw.strip()
+                if target.startswith(("http://", "https://", "mailto:")):
+                    continue
+                path_part, sep, anchor = target.partition("#")
+                if not sep or not anchor:
+                    continue
+                target_doc = doc if not path_part else (doc.parent / path_part).resolve()
+                if not target_doc.is_file() or target_doc.suffix.lower() != ".md":
+                    continue
+                headings = re.findall(
+                    r"^#{1,6}\s+(.+?)\s*$",
+                    target_doc.read_text(encoding="utf-8"),
+                    re.M,
+                )
+                slugs = {heading_slug(heading) for heading in headings}
+                with self.subTest(doc=str(doc.relative_to(ROOT)), target=target):
+                    self.assertIn(anchor, slugs)
 
     def test_no_old_tooling_paths_in_markdown(self):
         stale = ("docs/tooling.md", "firmware/flash.py", "firmware/build.py",

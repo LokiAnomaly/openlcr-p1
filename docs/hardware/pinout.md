@@ -89,4 +89,4 @@ init and leaves it low (display is the only device on those GPIO lines),
 clocks bytes with an unrolled loop, and uses fast single-window writes for
 horizontal/vertical lines.
 
-**Relay note:** PB3 is the only unexplained output toggled once per measurement/calibration (high active, low idle); it is the most plausible relay/frontend control. See [input-and-power](input-and-power.md#8-current-firmware-behavior).
+**Relay note:** PB3 is the only unexplained output toggled once per measurement/calibration (high active, low idle); it is the most plausible relay/frontend control. See [input-and-power](input-and-power.md#8-openlcr-runtime-behavior).
