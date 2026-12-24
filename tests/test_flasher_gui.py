@@ -122,6 +122,18 @@ class FlasherGuiTkTests(unittest.TestCase):
         self.assertTrue(self.app.flash_btn.instate(["disabled"]))
         self.assertFalse(self.app._confirm.get())
 
+    def test_port_enumeration_error_is_preserved(self):
+        with patch.object(
+            flasher, "discover_ports", side_effect=OSError("scan failed")
+        ):
+            self.app.refresh_ports()
+        self.assertIn(
+            "Could not enumerate serial ports: scan failed",
+            self.app._port_status.get(),
+        )
+        self.assertIsNone(self.app._selected_port)
+        self.assertTrue(self.app.flash_btn.instate(["disabled"]))
+
     def test_load_image_enables_flash_only_after_confirmation(self):
         self.assertTrue(self.app.load_image(flasher.DEFAULT_STOCK))
         info = self.app.info_text.get("1.0", "end")

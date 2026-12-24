@@ -118,6 +118,7 @@ if tk is not None:
             self._queue: queue.Queue[tuple] = queue.Queue()
             self._ports: list[flasher.Port] = []
             self._port_labels: dict[str, flasher.Port] = {}
+            self._port_error: str | None = None
             self._selected_port: flasher.Port | None = None
             self._image: flasher.Image | None = None
             self._carrier: flasher.Carrier | None = None
@@ -318,11 +319,12 @@ if tk is not None:
         # ------------------------------------------------------------ port list
         def refresh_ports(self) -> None:
             previous = str(self._selected_port.path) if self._selected_port else None
+            self._port_error = None
             try:
                 found = flasher.discover_ports()
             except OSError as exc:
                 found = []
-                self._port_status.set(f"Could not enumerate serial ports: {exc}")
+                self._port_error = str(exc)
             ports = [port for port in found if port.candidate]
             self._ports = ports
             self._port_labels = {}
@@ -358,6 +360,11 @@ if tk is not None:
             self._update_controls()
 
         def _update_port_status(self) -> None:
+            if self._port_error is not None:
+                self._port_status.set(
+                    f"Could not enumerate serial ports: {self._port_error}"
+                )
+                return
             if not self._ports:
                 self._port_status.set(
                     "No CH341 candidate detected. Put the tester in upgrade mode "
