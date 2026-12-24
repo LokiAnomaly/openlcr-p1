@@ -185,7 +185,9 @@ became an independent application.
   toolchain (including Tk GUI tests under Xvfb), a Windows tooling smoke job,
   and Linux/Windows PyInstaller builds of the flasher executable with its
   bundled-resource `--self-test` on pushes to `main`, pull requests and manual
-  dispatch.
+  dispatch. Documentation-only changes (`**/*.md`, `docs/**`) skip CI unless
+  dispatched manually; superseded branch runs are cancelled, and flasher
+  executables are restored from a cache keyed on their source inputs.
 - `.github/workflows/release.yml` runs when a `vX.Y.Z` tag is pushed (or via
   manual dispatch with an existing tag). It validates the tag message and
   source versions, runs the tests (under Xvfb for Tk coverage), builds the
