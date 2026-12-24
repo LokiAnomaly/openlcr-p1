@@ -12,6 +12,10 @@ in the [Firmware developer guide](../firmware/README.md).
   Clang/LLD packages, or use LLVM 16; `OPENLCR_CLANG` / `OPENLCR_LLD` override
   `PATH`)
 - `gcc` optional for the host C logic test
+- Tkinter for the flasher GUI (`python3-tk` on Debian/Ubuntu,
+  `python3-tkinter` on Fedora; included with the official Windows Python
+  installer)
+- PyInstaller optional for building standalone flasher executables
 
 Run the baseline checks:
 
@@ -102,15 +106,16 @@ live in `firmware/c/include/config.h`; the firmware version string, About
 display and PC-link `HELLO` version bytes derive from them. Firmware releases
 use semantic versioning (`MAJOR.MINOR.PATCH`); 1.x is the stable series, while
 the separate PC-link wire protocol keeps its own `HELLO` protocol major (`1`).
-Tooling has its own `tools/__init__.py` version and may be aligned on a
-project release. Build outputs use the fixed `artifacts/` directory and are
-overwritten on each build; there is no separate build-label directory to bump.
+Tooling and the flasher GUI version lives in `tools/__init__.py` and is
+aligned with every project release tag. Build outputs use the fixed
+`artifacts/` directory and are overwritten on each build; there is no separate
+build-label directory to bump.
 
 When cutting a new release:
 
-1. Update `OPENLCR_VERSION_MAJOR/MINOR/PATCH`, `tools/__init__.py` if tooling is
-   part of the release, and version/feature assertions in
-   `tests/test_firmware.py`.
+1. Update `OPENLCR_VERSION_MAJOR/MINOR/PATCH`, `tools/__init__.py`, and
+   version/feature assertions in `tests/test_firmware.py` to the release
+   version.
 2. Build the raw image with a pinned date via
    `python3 tools/openlcr.py build artifacts --build-date "..."` (using the
    `__DATE__` format) with LLVM 16, and verify the resulting size and hash.
@@ -149,26 +154,43 @@ Each firmware GitHub Release publishes:
 - `openlcr.bin` — raw firmware image for flashing.
 - `openlcr-usb.bin` — stock-format USB update carrier.
 - `openlcr-tools-vX.Y.Z.zip` — Python builder/updater bundle containing
-  `tools/`, `firmware/`, the bundled stock recovery image, documentation,
-  `Makefile`, `README.md` and `LICENSE`.
+  `tools/` (including the flasher GUI), `firmware/`, the bundled stock
+  recovery image, documentation, `Makefile`, `README.md` and `LICENSE`.
+- `openlcr-flasher-linux-x86_64.tar.gz` — standalone Linux flasher GUI.
+- `openlcr-flasher-windows-x86_64.exe` — standalone Windows flasher GUI.
 - `SHA256SUMS` — checksums covering every attached file.
 
 Artifacts are built directly from the tagged source in the release workflow
 and uploaded to the GitHub Release; no separate binary-storage branch is used.
-When the flasher GUI is added, attach its platform builds to the same release
-and include them in `SHA256SUMS`. The separate OpenLCR Companion desktop
-application keeps its own repository and release cadence.
+The standalone flasher executables are built with PyInstaller from the same
+`tools/flasher_gui.py` source and run their bundled-resource `--self-test` in
+CI before upload. The separate OpenLCR Companion desktop application keeps its
+own repository and release cadence.
+
+### Tooling and flasher versioning
+
+The flasher GUI has no separate version or release stream. Its version comes
+from `tools/__init__.py`, is displayed by `--version` and the window title, and
+is aligned with the firmware release tag (`vX.Y.Z`). Each tagged release builds
+fresh Linux/Windows flasher assets alongside the firmware and tooling bundle.
+A GUI-only fix is shipped in the next patch release with normal version
+alignment; a separate release cadence would only make sense if the flasher
+became an independent application.
 
 ## Continuous integration and releases
 
 - `.github/workflows/ci.yml` runs the test suite on Linux with the LLVM 16
-  toolchain and runs a Windows tooling smoke job on pushes to `main`, pull
-  requests and manual dispatch.
+  toolchain (including Tk GUI tests under Xvfb), a Windows tooling smoke job,
+  and Linux/Windows PyInstaller builds of the flasher executable with its
+  bundled-resource `--self-test` on pushes to `main`, pull requests and manual
+  dispatch.
 - `.github/workflows/release.yml` runs when a `vX.Y.Z` tag is pushed (or via
   manual dispatch with an existing tag). It validates the tag message and
-  source versions, runs the tests, builds the pinned raw image with LLVM 16,
-  packages the USB carrier and tooling bundle, checks both expected SHA-256
-  values and publishes the assets and formatted release notes.
+  source versions, runs the tests (under Xvfb for Tk coverage), builds the
+  pinned raw image with LLVM 16, packages the USB carrier and tooling bundle,
+  checks expected firmware hashes, builds and self-tests the standalone flasher
+  executables on Linux and Windows, and publishes all assets and formatted
+  release notes from the final publish job.
 - `.github/workflows/release-notes.yml` updates existing GitHub Releases from
   `docs/releases/vX.Y.Z.md` whenever release notes change on `main`.
 
@@ -192,7 +214,7 @@ application keeps its own repository and release cadence.
 - A version commit uses exactly the subject `OpenLCR vX.Y.Z`, for example
   `OpenLCR v0.15.0`.
 - A version commit contains **only** release metadata and version bumps:
-  `OPENLCR_VERSION_MAJOR/MINOR/PATCH`, tooling version when aligned, and
+  `OPENLCR_VERSION_MAJOR/MINOR/PATCH`, the `tools/__init__.py` version, and
   version/feature assertions in tests. It must not contain feature work, bug
   fixes, refactors or unrelated docs/tests.
 - If a release needs follow-up fixes or documentation polish, make those as

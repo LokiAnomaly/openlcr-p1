@@ -50,6 +50,11 @@ Before flashing, keep a known-good copy of the bundled stock image
 
 ## Quick start
 
+Prefer a graphical flasher? The repository includes a small Tkinter utility:
+`python3 tools/flasher_gui.py` on Linux, or `py tools\flasher_gui.py` on
+Windows (also available as `tools/openlcr.py gui`). See the
+[Flasher GUI](tools/README.md#flasher-gui) section for details.
+
 ### Option A — Flash a prebuilt release (no compiler needed)
 
 Ready-to-flash builds are available on the
@@ -168,6 +173,8 @@ The main quick-start commands are written for Linux. On Windows:
 
 - The tester appears as a `COM` port such as `COM3` (or `COM10` and higher).
   If `ports` finds nothing, install the WCH **CH341SER** driver.
+- The GUI is also available on Windows as `py tools\flasher_gui.py` (or the
+  standalone release executable when attached to a release).
 - `make` is usually unavailable. Use:
 
   ```powershell
@@ -250,7 +257,9 @@ walkthrough, permission help, calibration behavior, and recovery limitations.
 | --- | --- |
 | `firmware/c/` | C11 firmware sources: `include/` and `src/` for `board/`, `measure/`, `storage/`, `ui/`, `ir/`, `pc/` and `system/`, plus the linker script. English UI strings are centralized in `include/ui/ui_strings.h`. |
 | `firmware/README.md` | Firmware developer guide: layout, configuration, runtime and safety rules. |
-| `tools/openlcr.py` | Unified CLI: `build`, `inspect`, `package`, `ports`, `flash`. |
+| `tools/openlcr.py` | Unified CLI: `build`, `inspect`, `package`, `ports`, `gui`, `flash`. |
+| `tools/flasher_gui.py` | Lightweight Tkinter flasher GUI sharing the CLI validation and transfer code. |
+| `tools/build_flasher_gui.py` | PyInstaller build helper for standalone Linux/Windows flasher executables. |
 | `tools/builder.py` | Clang + LLD firmware builder backend. |
 | `tools/flasher.py` | Image validation, FNIRSI updater framing, carrier packaging and USB transfer. |
 | `tools/win32serial.py` | Windows COM-port discovery and serial transport (standard-library `ctypes`). |

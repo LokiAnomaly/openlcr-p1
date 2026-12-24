@@ -14,12 +14,13 @@ on:
 permissions:
   contents: write
 
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
 jobs:
-  release:
-    name: Test, build and publish release
+  firmware:
+    name: Test and build firmware release
     runs-on: ubuntu-24.04
-    env:
-      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +34,7 @@ jobs:
       - name: Install LLVM 16 toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-16 lld-16 gcc
+          sudo apt-get install -y clang-16 lld-16 gcc xvfb xauth tk8.6
           clang-16 --version
           ld.lld-16 --version
 
@@ -109,7 +110,7 @@ jobs:
           OPENLCR_CLANG: /usr/bin/clang-16
           OPENLCR_LLD: /usr/bin/ld.lld-16
         run: |
-          python3 -m unittest discover -s tests -v
+          xvfb-run -a python3 -m unittest discover -s tests -v
           git diff --check
 
       - name: Build pinned release artifacts
@@ -133,7 +134,7 @@ jobs:
             README.md LICENSE Makefile firmware tools docs \
             APP_LCR-P1-EN_V1.2.0_261111.bin
 
-      - name: Verify release artifacts
+      - name: Verify firmware artifacts
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -161,36 +162,143 @@ jobs:
                   print(f"::error::{failure}")
               raise SystemExit(1)
           PY
-          bundle="openlcr-tools-${RELEASE_TAG}.zip"
-          test -s "artifacts/$bundle"
-          (cd artifacts && sha256sum openlcr.bin openlcr-usb.bin "$bundle" > SHA256SUMS)
-          cat artifacts/SHA256SUMS
+          test -s "artifacts/openlcr-tools-${RELEASE_TAG}.zip"
 
-      - name: Load release notes
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-artifacts
+          path: |
+            artifacts/openlcr.bin
+            artifacts/openlcr-usb.bin
+            artifacts/openlcr-tools-*.zip
+
+  flasher:
+    name: Build flasher GUI (${{ matrix.name }})
+    needs: firmware
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            name: linux
+            output: dist/openlcr-flasher-linux-x86_64.tar.gz
+          - os: windows-latest
+            name: windows
+            output: dist/openlcr-flasher-windows-x86_64.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Tk libraries (Linux)
+        if: runner.os == 'Linux'
         run: |
-          set -euo pipefail
-          git fetch --force origin main:refs/remotes/origin/main
-          notes_path="docs/releases/${RELEASE_TAG}.md"
-          if git cat-file -e "refs/remotes/origin/main:${notes_path}"; then
-            git show "refs/remotes/origin/main:${notes_path}" > release-notes.md
-          else
-            cp tag-message.txt release-notes.md
-          fi
+          sudo apt-get update
+          sudo apt-get install -y tk8.6
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller
+
+      - name: Build standalone flasher and run self-test
+        run: python tools/build_flasher_gui.py --output-dir dist/flasher --self-test
+
+      - name: Package Linux executable
+        if: runner.os == 'Linux'
+        run: tar -czf "${{ matrix.output }}" -C dist/flasher openlcr-flasher
+
+      - name: Package Windows executable
+        if: runner.os == 'Windows'
+        run: Copy-Item dist/flasher/openlcr-flasher.exe "${{ matrix.output }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flasher-${{ matrix.name }}
+          path: ${{ matrix.output }}
+
+  publish:
+    name: Publish GitHub Release
+    needs:
+      - firmware
+      - flasher
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware-artifacts
+          path: release-assets
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: flasher-linux
+          path: release-assets
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: flasher-windows
+          path: release-assets
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          tag="$RELEASE_TAG"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "Invalid version tag: $tag"
+            exit 1
+          }
+          git fetch --force --tags origin
+          git for-each-ref "refs/tags/$tag" --format='%(contents)' > tag-message.txt
+          test -s tag-message.txt || {
+            echo "Missing annotated tag: $tag"
+            exit 1
+          }
+          expected_raw="$(sed -n 's/^Raw SHA-256: //p' tag-message.txt | tail -n 1)"
+          expected_carrier="$(sed -n 's/^Carrier SHA-256: //p' tag-message.txt | tail -n 1)"
+          test -n "$expected_raw"
+          test -n "$expected_carrier"
+          for file in openlcr.bin openlcr-usb.bin "openlcr-tools-${tag}.zip" \
+                      openlcr-flasher-linux-x86_64.tar.gz \
+                      openlcr-flasher-windows-x86_64.exe; do
+            test -s "release-assets/$file"
+          done
+          [ "$(sha256sum release-assets/openlcr.bin | awk '{print $1}')" = "$expected_raw" ]
+          [ "$(sha256sum release-assets/openlcr-usb.bin | awk '{print $1}')" = "$expected_carrier" ]
+          (
+            cd release-assets
+            sha256sum openlcr.bin openlcr-usb.bin "openlcr-tools-${tag}.zip" \
+              openlcr-flasher-linux-x86_64.tar.gz \
+              openlcr-flasher-windows-x86_64.exe > SHA256SUMS
+          )
+          cat release-assets/SHA256SUMS
           title="$(head -n 1 tag-message.txt)"
-          bundle="artifacts/openlcr-tools-${RELEASE_TAG}.zip"
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" \
-              artifacts/openlcr.bin artifacts/openlcr-usb.bin "$bundle" artifacts/SHA256SUMS \
-              --clobber
-            gh release edit "$RELEASE_TAG" --title "$title" --notes-file release-notes.md
+          notes="docs/releases/${tag}.md"
+          if [ ! -f "$notes" ]; then
+            notes="tag-message.txt"
+          fi
+          assets=(
+            release-assets/openlcr.bin
+            release-assets/openlcr-usb.bin
+            "release-assets/openlcr-tools-${tag}.zip"
+            release-assets/openlcr-flasher-linux-x86_64.tar.gz
+            release-assets/openlcr-flasher-windows-x86_64.exe
+            release-assets/SHA256SUMS
+          )
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${assets[@]}" --clobber
+            gh release edit "$tag" --title "$title" --notes-file "$notes"
           else
-            gh release create "$RELEASE_TAG" \
-              artifacts/openlcr.bin artifacts/openlcr-usb.bin "$bundle" artifacts/SHA256SUMS \
-              --title "$title" --notes-file release-notes.md --verify-tag
+            gh release create "$tag" "${assets[@]}" \
+              --title "$title" --notes-file "$notes" --verify-tag
           fi

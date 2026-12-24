@@ -56,7 +56,10 @@ port with `--port`.
 ## 3. Flash OpenLCR
 
 Always inspect and dry-run first. Neither command opens the serial port or
-changes the tester:
+changes the tester. The optional GUI (`python3 tools/flasher_gui.py` or
+`tools/openlcr.py gui`) performs the same validation and requires the same
+explicit port selection and confirmation; the manual steps below remain the
+reference sequence.
 
 ```bash
 python3 tools/openlcr.py inspect artifacts/openlcr.bin

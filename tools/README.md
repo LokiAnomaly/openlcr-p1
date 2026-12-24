@@ -1,8 +1,8 @@
 # Tooling
 
-All OpenLCR-P1 tooling goes through one command-line entry point:
+All OpenLCR-P1 command-line tooling goes through one entry point:
 `tools/openlcr.py`. It builds the firmware, inspects images, packages USB
-carriers, lists serial ports and transfers firmware.
+carriers, lists serial ports, launches the flasher GUI and transfers firmware.
 
 The desktop host implementation for the optional PC-link protocol lives in the
 separate [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion)
@@ -16,7 +16,9 @@ The internal modules are kept separate by responsibility:
 
 | Path | Role |
 | --- | --- |
-| `tools/openlcr.py` | User-facing CLI (`build`, `inspect`, `package`, `ports`, `flash`). |
+| `tools/openlcr.py` | User-facing CLI (`build`, `inspect`, `package`, `ports`, `gui`, `flash`). |
+| `tools/flasher_gui.py` | Lightweight Tkinter GUI for validation, port selection, confirmation, progress and flashing. |
+| `tools/build_flasher_gui.py` | PyInstaller build helper for standalone Linux/Windows GUI executables. |
 | `tools/builder.py` | Clang + LLD firmware builder backend. |
 | `tools/flasher.py` | Image validation, FNIRSI update framing, carrier packaging, serial transport and ACK handling. |
 | `tools/win32serial.py` | Windows COM port discovery (SetupAPI) and serial transport, via `ctypes`. |
@@ -34,7 +36,10 @@ The internal modules are kept separate by responsibility:
 - Clang (LLVM 16 is the CI baseline; newer releases also build) and
   `ld.lld` targeting `thumbv6m-none-eabi` for `build` (install the LLVM/Clang
   package, or set `OPENLCR_CLANG` and `OPENLCR_LLD`); other commands do not
-  need the compiler toolchain
+  need the compiler toolchain.
+- Tkinter for the flasher GUI (`python3-tk` on Debian/Ubuntu,
+  `python3-tkinter` on Fedora; the official Windows Python installer includes
+  Tk). PyInstaller is optional and only needed to build standalone executables.
 
 ## First-time flashing walkthrough
 
@@ -70,6 +75,51 @@ If you just want to run the firmware on a tester, follow this order:
 
 If flashing fails, stop and follow the troubleshooting steps below and the
 [recovery guide](../docs/recovery.md); do not retry in an uncontrolled loop.
+
+## Flasher GUI
+
+`tools/flasher_gui.py` is a small cross-platform Tkinter front-end over the
+same validation, carrier packaging, CH341 discovery and confirmed transfer
+code used by the CLI. Launch it from Linux or Windows:
+
+```bash
+python3 tools/flasher_gui.py          # Linux
+python3 tools/openlcr.py gui          # Linux
+py toolslasher_gui.py               # Windows
+```
+
+Optional arguments: pass an image path to preload it, or use `--version` and
+`--self-test` (useful for packaged executables).
+
+Workflow:
+
+1. **Browse** for an OpenLCR raw `.bin`, the stock recovery `.bin`, or the
+   stock `.zip`. The image is validated locally and the GUI displays its type,
+   size, SHA-256, vector table, carrier size/packets/hash and whether the
+   persistence page will be erased. No serial port is opened during validation.
+2. Put the tester in upgrade mode, click **Refresh**, and select the detected
+   CH341 port. Only `1a86:7523` ports are accepted for flashing.
+3. Tick the explicit device-confirmation box, click **Flash firmware**, and
+   approve the final confirmation dialog. The transfer runs on a worker thread
+   with block progress; the window cannot be closed while flashing is active.
+4. On success the GUI displays the bootloader acknowledgement, the no-read-back
+   limitation and the first-boot calibration reminder. Errors show the failure
+   detail, including the Linux permission hint when relevant.
+
+Standalone executables are built from tagged releases with PyInstaller and
+published as `openlcr-flasher-linux-x86_64.tar.gz` and
+`openlcr-flasher-windows-x86_64.exe`. To build locally:
+
+```bash
+python -m pip install pyinstaller
+python tools/build_flasher_gui.py --self-test
+# output: dist/flasher/openlcr-flasher (Linux) or openlcr-flasher.exe (Windows)
+```
+
+The flasher GUI shares the project/tooling version (`tools/__init__.py`) and
+release cadence; there is no separate GUI version or release stream. The
+standalone executables are unsigned; Windows may show a SmartScreen prompt and
+some antivirus tools may inspect the PyInstaller wrapper before first launch.
 
 ## Commands
 
@@ -204,5 +254,6 @@ and is intentionally separate from `make test`.
 `make test` runs `python3 -B -m unittest discover -s tests -v`, covering C host
 logic, PC-link handler/compact-result serialization tests, reproducible
 firmware builds, framing across all remainders, ACK matching, dry-run behavior,
-carrier packaging, CLI validation, Markdown link checks and the documentation
-index.
+carrier packaging, CLI validation, Markdown link checks, the documentation
+index, flasher GUI validation/state/worker tests (Tk tests run when a display is
+available; Linux CI uses Xvfb) and PyInstaller build self-tests in CI.

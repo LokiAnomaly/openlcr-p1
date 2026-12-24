@@ -24,7 +24,7 @@ jobs:
       - name: Install LLVM 16 toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-16 lld-16 gcc
+          sudo apt-get install -y clang-16 lld-16 gcc xvfb xauth tk8.6
           clang-16 --version
           ld.lld-16 --version
 
@@ -33,7 +33,7 @@ jobs:
           OPENLCR_CLANG: /usr/bin/clang-16
           OPENLCR_LLD: /usr/bin/ld.lld-16
         run: |
-          python3 -m unittest discover -s tests -v
+          xvfb-run -a python3 -m unittest discover -s tests -v
           git diff --check
 
   windows-smoke:
@@ -48,3 +48,31 @@ jobs:
 
       - name: Run platform-independent tests
         run: python -m unittest discover -s tests -v
+
+  flasher-build:
+    name: Flasher executable (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-22.04
+          - windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Tk libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tk8.6
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller
+
+      - name: Build and self-test flasher executable
+        run: python tools/build_flasher_gui.py --output-dir dist/flasher --self-test

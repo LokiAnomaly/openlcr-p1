@@ -72,10 +72,12 @@ remains silent.
 
 ## Flasher GUI
 
-A small cross-platform flasher GUI is planned around the existing
-`tools/openlcr.py` inspect/ports/flash workflow. When available, its platform
-builds will be attached to the same firmware GitHub Release and included in
-`SHA256SUMS`; it is separate from the OpenLCR Companion desktop application.
+The lightweight cross-platform flasher GUI is implemented as
+`tools/flasher_gui.py` using Tkinter and the shared `tools/flasher.py` /
+`tools/openlcr.py` validation, CH341 port and transfer code. It is included in
+the tooling bundle and built as standalone Linux/Windows executables on each
+project release using the same version and tag; see
+[the tooling guide](../../tools/README.md#flasher-gui).
 
 ## Recovery and hardware verification gates
 
