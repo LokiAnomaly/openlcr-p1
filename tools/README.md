@@ -27,9 +27,10 @@ The internal modules are kept separate by responsibility:
   SetupAPI and Win32 serial calls. See
   [Windows notes](../README.md#windows).
 - Python 3.11+
-- Clang (16 is the reference; 23 also builds) and `ld.lld` targeting `thumbv6m-none-eabi` for `build`
-  (Xilinx Vivado 2025.2 is auto-detected, or set `OPENLCR_CLANG` and
-  `OPENLCR_LLD`); other commands do not need the compiler toolchain
+- Clang (LLVM 16 is the CI baseline; newer releases also build) and
+  `ld.lld` targeting `thumbv6m-none-eabi` for `build` (install the LLVM/Clang
+  package, or set `OPENLCR_CLANG` and `OPENLCR_LLD`); other commands do not
+  need the compiler toolchain
 
 ## First-time flashing walkthrough
 

@@ -1,0 +1,35 @@
+name: Sync release notes
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "docs/releases/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    name: Update release notes
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update existing GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for file in docs/releases/*.md; do
+            tag="$(basename "$file" .md)"
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "Updating release notes for $tag"
+              gh release edit "$tag" --notes-file "$file"
+            else
+              echo "Skipping $tag (no published release)"
+            fi
+          done

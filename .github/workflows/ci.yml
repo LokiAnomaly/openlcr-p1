@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install reference toolchain
+      - name: Install LLVM 16 toolchain
         run: |
           sudo apt-get update
           sudo apt-get install -y clang-16 lld-16 gcc

@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install reference toolchain
+      - name: Install LLVM 16 toolchain
         run: |
           sudo apt-get update
           sudo apt-get install -y clang-16 lld-16 gcc
@@ -112,22 +112,26 @@ jobs:
           python3 -m unittest discover -s tests -v
           git diff --check
 
-      - name: Stage pinned reference artifact
+      - name: Build pinned release artifacts
+        env:
+          OPENLCR_CLANG: /usr/bin/clang-16
+          OPENLCR_LLD: /usr/bin/ld.lld-16
         run: |
           set -euo pipefail
-          git fetch --force origin \
-            release-artifacts:refs/remotes/origin/release-artifacts
-          source_ref="refs/remotes/origin/release-artifacts:${RELEASE_TAG}/openlcr.bin"
-          git cat-file -e "$source_ref" || {
-            echo "Missing reference artifact: release-artifacts:${RELEASE_TAG}/openlcr.bin"
-            exit 1
-          }
-          mkdir -p artifacts
-          git show "$source_ref" > artifacts/openlcr.bin
+          python3 -B tools/openlcr.py build artifacts --build-date "$BUILD_DATE"
           python3 -B tools/openlcr.py inspect artifacts/openlcr.bin
           python3 -B tools/openlcr.py package artifacts/openlcr.bin \
             --stock APP_LCR-P1-EN_V1.2.0_261111.bin \
             --output artifacts/openlcr-usb.bin
+
+      - name: Create tooling bundle
+        run: |
+          set -euo pipefail
+          git archive --format=zip \
+            --prefix="openlcr-tools-${RELEASE_TAG}/" \
+            -o "artifacts/openlcr-tools-${RELEASE_TAG}.zip" HEAD -- \
+            README.md LICENSE Makefile firmware tools docs \
+            APP_LCR-P1-EN_V1.2.0_261111.bin
 
       - name: Verify release artifacts
         run: |
@@ -157,8 +161,21 @@ jobs:
                   print(f"::error::{failure}")
               raise SystemExit(1)
           PY
-          (cd artifacts && sha256sum openlcr.bin openlcr-usb.bin > SHA256SUMS)
+          bundle="openlcr-tools-${RELEASE_TAG}.zip"
+          test -s "artifacts/$bundle"
+          (cd artifacts && sha256sum openlcr.bin openlcr-usb.bin "$bundle" > SHA256SUMS)
           cat artifacts/SHA256SUMS
+
+      - name: Load release notes
+        run: |
+          set -euo pipefail
+          git fetch --force origin main:refs/remotes/origin/main
+          notes_path="docs/releases/${RELEASE_TAG}.md"
+          if git cat-file -e "refs/remotes/origin/main:${notes_path}"; then
+            git show "refs/remotes/origin/main:${notes_path}" > release-notes.md
+          else
+            cp tag-message.txt release-notes.md
+          fi
 
       - name: Publish GitHub Release
         env:
@@ -166,13 +183,14 @@ jobs:
         run: |
           set -euo pipefail
           title="$(head -n 1 tag-message.txt)"
+          bundle="artifacts/openlcr-tools-${RELEASE_TAG}.zip"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" \
-              artifacts/openlcr.bin artifacts/openlcr-usb.bin artifacts/SHA256SUMS \
+              artifacts/openlcr.bin artifacts/openlcr-usb.bin "$bundle" artifacts/SHA256SUMS \
               --clobber
-            gh release edit "$RELEASE_TAG" --title "$title" --notes-file tag-message.txt
+            gh release edit "$RELEASE_TAG" --title "$title" --notes-file release-notes.md
           else
             gh release create "$RELEASE_TAG" \
-              artifacts/openlcr.bin artifacts/openlcr-usb.bin artifacts/SHA256SUMS \
-              --title "$title" --notes-file tag-message.txt --verify-tag
+              artifacts/openlcr.bin artifacts/openlcr-usb.bin "$bundle" artifacts/SHA256SUMS \
+              --title "$title" --notes-file release-notes.md --verify-tag
           fi

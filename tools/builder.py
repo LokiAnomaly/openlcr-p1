@@ -24,16 +24,12 @@ INCLUDE_DIR = C_DIR / "include"
 LD_SCRIPT = C_DIR / "lcrp1.ld"
 
 
-def _candidate_xilinx():
-    xilinx = Path.home() / "Xilinx" / "2025.2"
-    bin_dir = xilinx / "lnx64" / "tools" / "clang-16" / "bin"
-    return bin_dir / "clang", bin_dir / "ld.lld", xilinx / "Vivado" / "lib" / "lnx64.o"
-
-
 def find_toolchain():
-    """Return (clang_path, lld_path, extra_env). Supports env overrides and
-    the locally installed Xilinx Clang 16/LLD fallback."""
-    x_clang, x_lld, x_lib = _candidate_xilinx()
+    """Return (clang_path, lld_path, extra_env).
+
+    Environment overrides take priority, followed by tools on PATH and the
+    standard LLVM installation directory on Windows.
+    """
     env_clang = os.environ.get("OPENLCR_CLANG")
     env_lld = os.environ.get("OPENLCR_LLD")
 
@@ -42,8 +38,6 @@ def find_toolchain():
         which = shutil.which("clang")
         if which:
             clang = Path(which)
-    if clang is None and x_clang.is_file():
-        clang = x_clang
     if clang is None and os.name == "nt":
         # The LLVM installer does not add itself to PATH by default.
         llvm = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "LLVM" / "bin" / "clang.exe"
@@ -59,8 +53,6 @@ def find_toolchain():
         sibling = clang.with_name("ld.lld" + clang.suffix)
         if sibling.is_file():
             lld = sibling
-    if lld is None and x_lld.is_file():
-        lld = x_lld
 
     if clang is None or not clang.is_file():
         raise RuntimeError("Clang not found; set OPENLCR_CLANG or install Clang")
@@ -74,13 +66,6 @@ def find_toolchain():
     if env.get("PATH"):
         path_parts.append(env["PATH"])
     env["PATH"] = os.pathsep.join(path_parts)
-
-    # Xilinx's sibling LLVM binaries need its bundled Boost/SQLite libraries.
-    if x_lib.is_dir() and (clang == x_clang or lld == x_lld):
-        ld_paths = [str(x_lib)]
-        if env.get("LD_LIBRARY_PATH"):
-            ld_paths.append(env["LD_LIBRARY_PATH"])
-        env["LD_LIBRARY_PATH"] = os.pathsep.join(ld_paths)
     return clang, lld, env
 
 

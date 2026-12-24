@@ -8,8 +8,8 @@ in the [Firmware developer guide](../firmware/README.md).
 
 - Linux or Windows host (see [Windows notes](../README.md#windows))
 - Python 3.11+
-- Clang (16 is the reference; 23 also builds) and `ld.lld` for `thumbv6m-none-eabi` (`OPENLCR_CLANG` /
-  `OPENLCR_LLD` overrides; Xilinx Vivado 2025.2 is auto-detected)
+- Clang and `ld.lld` for `thumbv6m-none-eabi` (LLVM 16 is the CI baseline;
+  newer releases also build; `OPENLCR_CLANG` / `OPENLCR_LLD` override `PATH`)
 - `gcc` optional for the host C logic test
 
 Run the baseline checks:
@@ -110,14 +110,16 @@ When cutting a new release:
 1. Update `OPENLCR_VERSION_MAJOR/MINOR/PATCH`, `tools/__init__.py` if tooling is
    part of the release, and version/feature assertions in
    `tests/test_firmware.py`.
-2. Reproduce the raw image with a pinned date via
+2. Build the raw image with a pinned date via
    `python3 tools/openlcr.py build artifacts --build-date "..."` (using the
-   `__DATE__` format), using the reference toolchain, and verify the resulting
-   hash and size.
-3. Add the verified raw image to the `release-artifacts` branch at
-   `vX.Y.Z/openlcr.bin`. The release workflow consumes that verified binary;
-   it does not assume a distro Clang build reproduces the reference image
-   byte-for-byte.
+   `__DATE__` format) with LLVM 16, and verify the resulting size and hash.
+   CI uses Ubuntu 24.04 `clang-16`/`lld-16` as the canonical release
+   toolchain.
+3. Add release notes at `docs/releases/vX.Y.Z.md` and link them from
+   `docs/README.md`. Include the release summary, included artifacts, flashing
+   and first-boot notes, validation scope and credits. Keep artifact-specific
+   values in the release notes and tag metadata rather than hand-maintained
+   README tables.
 4. Create an annotated tag whose message starts with `OpenLCR vX.Y.Z` and
    includes the release summary plus these machine-readable fields:
 
@@ -128,32 +130,46 @@ When cutting a new release:
    ```
 
    Also record raw size, reset address, free space and `.bss` size in the tag
-   message/release notes. Keep artifact-specific values out of hand-maintained
-   README and documentation tables; the release workflow attaches the
-   generated artifacts and a `SHA256SUMS` file.
-5. Push the release tag. The release workflow verifies the raw image hash,
-   packages the USB carrier from the bundled stock baseline, checks both
-   expected hashes and publishes the assets.
-6. Update `docs/project/roadmap.md` only if implementation status or deferred
-   features change.
-7. For PC Mode changes, run
+   message/release notes.
+5. Run `make test`; for PC Mode changes, also run
    `tools/pc_mode_hw_test.py --port /dev/ttyUSB0` on a confirmed test unit and
    report the validation scope in the release notes.
+6. Push the release tag. The release workflow validates tag/source versions,
+   runs the tests, rebuilds the raw image with the pinned date, packages the
+   USB carrier and tooling bundle, checks the expected hashes and publishes the
+   release assets and notes.
+7. Update `docs/project/roadmap.md` only if implementation status or deferred
+   features change.
+
+## Release assets
+
+Each firmware GitHub Release publishes:
+
+- `openlcr.bin` — raw firmware image for flashing.
+- `openlcr-usb.bin` — stock-format USB update carrier.
+- `openlcr-tools-vX.Y.Z.zip` — Python builder/updater bundle containing
+  `tools/`, `firmware/`, the bundled stock recovery image, documentation,
+  `Makefile`, `README.md` and `LICENSE`.
+- `SHA256SUMS` — checksums covering every attached file.
+
+Artifacts are built directly from the tagged source in the release workflow
+and uploaded to the GitHub Release; no separate binary-storage branch is used.
+When the flasher GUI is added, attach its platform builds to the same release
+and include them in `SHA256SUMS`. The separate OpenLCR Companion desktop
+application keeps its own repository and release cadence.
 
 ## Continuous integration and releases
 
-- `.github/workflows/ci.yml` runs the test suite on Linux with the reference
-  Clang 16/LLD 16 toolchain and runs a Windows tooling smoke job on pushes to
-  `main`, pull requests and manual dispatch.
+- `.github/workflows/ci.yml` runs the test suite on Linux with the LLVM 16
+  toolchain and runs a Windows tooling smoke job on pushes to `main`, pull
+  requests and manual dispatch.
 - `.github/workflows/release.yml` runs when a `vX.Y.Z` tag is pushed (or via
   manual dispatch with an existing tag). It validates the tag message and
-  source versions, runs the tests, stages the verified reference raw image
-  from `release-artifacts:vX.Y.Z/openlcr.bin`, packages the carrier from the
-  bundled stock baseline, checks both expected SHA-256 values, and publishes
-  `openlcr.bin`, `openlcr-usb.bin` and `SHA256SUMS` to the GitHub Release.
-  Keeping the reference raw image on the dedicated branch preserves the exact
-  validated artifact even when CI's distro Clang produces different code size
-  or hash.
+  source versions, runs the tests, builds the pinned raw image with LLVM 16,
+  packages the USB carrier and tooling bundle, checks both expected SHA-256
+  values and publishes the assets and formatted release notes.
+- `.github/workflows/release-notes.yml` updates existing GitHub Releases from
+  `docs/releases/vX.Y.Z.md` whenever release notes change on `main`.
 
 ## Commit naming and scope
 

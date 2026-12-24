@@ -126,10 +126,10 @@ Keep **all three sockets empty** and let the tester settle:
 ### Option B — Build from source
 
 Building requires Linux or Windows, Python 3.11+, Clang and `ld.lld` for
-`thumbv6m-none-eabi` (Clang 16 is the reference; Xilinx Vivado 2025.2 is
-auto-detected, or set `OPENLCR_CLANG` / `OPENLCR_LLD`). Flashing a prebuilt
-image does not need the compiler. See the [Windows notes](#windows) for
-Windows-specific setup.
+`thumbv6m-none-eabi` (LLVM 16 is the CI baseline; newer releases also build,
+or set `OPENLCR_CLANG` / `OPENLCR_LLD`). Flashing a prebuilt image does not
+need the compiler. See the [Windows notes](#windows) for Windows-specific
+setup.
 
 ```bash
 git clone https://github.com/lefterisgar/openlcr-p1.git

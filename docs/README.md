@@ -34,3 +34,7 @@ live with their code:
 
 - [Roadmap](project/roadmap.md) — implemented architecture, deferred work and verification gates.
 - [Feature feasibility](project/feature-feasibility.md) — prioritized feature assessment.
+
+## Releases
+
+- [v1.1.0](releases/v1.1.0.md) — manual-mode performance, Windows CLI support and toolchain portability.

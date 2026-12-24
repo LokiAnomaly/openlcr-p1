@@ -49,8 +49,8 @@ python3 tools/openlcr.py package artifacts/openlcr.bin \
     --output artifacts/openlcr-usb.bin
 ```
 
-The build uses Clang (Xilinx Vivado 2025.2 Clang 16 auto-detected, or
-`OPENLCR_CLANG`) and `ld.lld` (`OPENLCR_LLD`). The image links at
+The build uses Clang (`OPENLCR_CLANG` or `clang` on `PATH`) and `ld.lld`
+(`OPENLCR_LLD`, on `PATH`, or beside `clang`). The image links at
 `0x08001800`; the linker and `tools/openlcr.py` reject any standard image
 reaching the persistence page `0x0800FE00` or changing the vector-table
 contract. Writable statics must be zero-initialized (`.bss` only); the linker
