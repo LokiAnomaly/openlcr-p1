@@ -39,5 +39,5 @@ potentiometer value.
   <img src="images/hello-world.jpg" alt="First custom Hello World firmware running on the FNIRSI LCR-P1" width="380">
 </p>
 
-The early December 2026 Hello World milestone: custom firmware displayed text
-on the device's LCD, before the expanded measurement interface was developed.
+The December 2026 Hello World milestone: custom firmware displayed text on the
+device's LCD, before the expanded measurement interface was developed.

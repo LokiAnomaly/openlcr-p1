@@ -1,7 +1,7 @@
 <h1 align="center">OpenLCR-P1</h1>
 
 <p align="center">
-  <strong>Open-source C firmware implementation and tooling for the FNIRSI LCR-P1 component tester</strong><br>
+  <strong>Open-source C firmware implementation and tooling for the FNIRSI LCR-P1 component tester</strong>
 </p>
 
 <p align="center">
@@ -22,11 +22,15 @@
 
 ## What is OpenLCR?
 
-OpenLCR replaces the original firmware, keeps the familiar component testing experience while adding new measurement modes, USB connectivity and more control over your device.
+OpenLCR replaces the original firmware, keeps the familiar component testing
+experience while adding new measurement modes, USB connectivity and more
+control over your device.
 
-This project started with a simple question: what else could this little tester do with its own open-source firmware?
+This project started with a simple question: what else could this little tester
+do with its own open-source firmware?
 
-After reverse-engineering the hardware and firmware update protocol, OpenLCR was born.
+After reverse-engineering the hardware and firmware update protocol, OpenLCR
+was born.
 
 ## What OpenLCR improves
 
@@ -59,7 +63,8 @@ After reverse-engineering the hardware and firmware update protocol, OpenLCR was
 - Firmware validation and dry-run support
 - Automated testing and reproducible builds
 
-**Note:** External battery voltage measurement has been intentionally removed for safety reasons. Internal battery monitoring remains available.
+**Note:** External battery voltage measurement has been intentionally removed for
+safety reasons. Internal battery monitoring remains available.
 
 Scope boundaries and deferred hardware work are tracked in the
 [roadmap](docs/project/roadmap.md).
@@ -88,8 +93,8 @@ flashing, you accept these risks:**
   and a known-good stock image, and is **not guaranteed**. Only flash a tester you
   are prepared to recover or replace.
 - **Flashing overwrites the stock calibration region.** Due to the limited flash on
-  the device and the different calibration sceheme OpenLCR uses, the stock calibration
-  region is overwritten. The effects of doing so, remain unknown. **Proceed at your own risk.**
+  the device and the different calibration scheme OpenLCR uses, the stock calibration
+  region is overwritten. The effects of doing so remain unknown. **Proceed at your own risk.**
 - **There is no firmware read-back or verified checksum in the stock updater
   protocol.** The bootloader acknowledgement only confirms its narrow vendor reply
   rule; it does **not** prove the firmware was written correctly.
@@ -108,10 +113,10 @@ flashing, you accept these risks:**
   [MIT License](LICENSE), without warranty of any kind. Flash and use them at your
   own risk.
 
-If you lack the technical knowledge to understand any of the above, then do **NOT** proceed
-with modifying your tester. Doing so may void your warranty and even render your tester useless!
-By proceeding, you acknowledge the risks associated with flashing a custom firmware and accept
-you are 100% on your own. **You have been warned!**
+If you lack the technical knowledge to understand any of the above, then do **NOT**
+proceed with modifying your tester. Doing so may void your warranty and even render
+your tester useless! By proceeding, you acknowledge the risks associated with flashing
+a custom firmware and accept you are 100% on your own. **You have been warned!**
 
 Before flashing, keep a known-good copy of the bundled stock image
 `APP_LCR-P1-EN_V1.2.0_261111.bin` somewhere safe and read
@@ -122,7 +127,8 @@ Before flashing, keep a known-good copy of the bundled stock image
 Prefer a graphical flasher? The repository includes a small Tkinter utility:
 `python3 tools/flasher_gui.py` on Linux, or `py tools\flasher_gui.py` on
 Windows (also available as `tools/openlcr.py gui`). See the
-[Flasher GUI](tools/README.md#flasher-gui) section for details.
+[Flasher GUI](tools/README.md#flasher-gui) section for details. Standalone
+Linux and Windows flasher executables are also published with tagged releases.
 
 <p align="center">
   <img src="docs/images/flasher-gui.png" alt="OpenLCR Flasher GUI showing image validation and CH341 port selection" width="520">
