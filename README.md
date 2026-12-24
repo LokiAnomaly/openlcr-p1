@@ -13,6 +13,64 @@ included Python tooling runs on Linux and Windows.
 > by, or endorsed by FNIRSI. The project is provided under the [MIT License](LICENSE).
 > Flashing modifies your tester and is done entirely at your own risk.
 
+## OpenLCR vs. stock firmware
+
+OpenLCR is not a different analog front end: it keeps the stock measurement
+flow, ZIF/pinout result presentation where practical, and hardware timing
+baseline. It replaces the closed stock application with an open, auditable C11
+implementation and adds bench, connectivity and recovery capabilities around
+that measurement core.
+
+| Area | Stock FNIRSI v1.2.0 firmware | OpenLCR |
+| --- | --- | --- |
+| Source and build | Closed vendor binary | Open-source C11 firmware built with standard Clang/LLD; reproducible pinned-date builds and automated tests |
+| Component measurements | Stock automatic classification and result screens | Reuses the recovered stock measurement order, calibration path and result layout where practical; keeps a single standard firmware profile |
+| Manual bench modes | No dedicated live Continuity / Live R / Potentiometer / DHT tools | Transient Continuity, Live R, Potentiometer and DHT11/DHT22 modes with Hold/Resume, dedicated Info pages and active-pair fast sampling for Continuity/Live R |
+| Zener testing | Stock Zener path | Dedicated Zener Diode mode with explicit idle/measure/result screens, saturation handling and reverse-insertion warning |
+| IR | Stock IR decode screens | Multi-protocol IR decoding (including NEC, Samsung, Sony, RC5 and RC6) with waveform, Info, History, duplicate-frame suppression and reset |
+| Menus and settings | Limited stock menu workflow | Tools menu with Measurements, Threshold, Buzzer, Auto-off, Calibration, Diagnostics, PC Mode, Restore defaults and About; saved settings share the protected persistence page with calibration |
+| Calibration | Stock short-connector calibration flow | Open-socket calibration flow with validation, defaults fallback and safer retention of a previous valid calibration on failed recalibration |
+| USB / PC integration | Stock diagnostic serial path | Explicit opt-in **PC Mode** using USART1 and an IRQ28 RX ring: compact binary v1 protocol for control, results, manual/DHT/Pot values, IR snapshots/history, diagnostics, read-only calibration and bounded raw engine snapshots |
+| Host tooling | Vendor updater workflow | Cross-platform Python CLI and lightweight Tkinter flasher GUI: validation, dry-run, carrier packaging, explicit port/device confirmation and stock recovery |
+| Safety and power behavior | Stock power latch, backlight and low-battery handling | Retains PA8 power latch and PB9 backlight behavior; adds two-sample low-battery filtering, Hold handling, bounded serial RX and clearly documented calibration/settings persistence |
+
+Both firmwares use the same physical acquisition hardware and share the
+vendor bootloader/update protocol; OpenLCR does not add flash read-back or
+independent checksum verification. See [docs/protocols/bootloader.md](docs/protocols/bootloader.md)
+and the [recovery guide](docs/recovery.md) for those boundaries.
+
+## What OpenLCR improves, and why it is worth using
+
+- **Open and inspectable:** the application, linker script, calibration and
+  PC-link protocol are source-available and covered by host/firmware tests.
+  You can audit behavior, rebuild the image, or adapt it instead of treating
+  the tester as a closed black box.
+- **More useful on the bench:** live Continuity, Live R, Potentiometer and DHT
+  modes, a dedicated Zener screen, clearer calibration feedback and organized
+  Tools menu turn the tester into a more practical bench companion while
+  keeping stock-style component measurements.
+- **Faster manual checks:** Continuity/Live R use an active-pair fast path with
+  periodic full-pair rescans and skip unused probe samples on the
+  low-resistance path; the persistent/result pages use compact partial
+  redraws so readings update smoothly.
+- **Real PC connectivity when requested:** PC Mode is explicit and inert in
+  standalone use, but when enabled it exposes a bounded binary protocol for
+  automation, diagnostics, live manual values, IR history and raw engine
+  snapshots. The included Linux/Windows CLI and flasher GUI make firmware
+  updates reproducible and less error-prone.
+- **Clear recovery and safety rules:** stock recovery image support, explicit
+  port/device confirmation, dry-run inspection, open-socket calibration,
+  persistence behavior and risk warnings are documented rather than implicit.
+- **Better diagnostics:** readable build/version metadata, image layout and
+  vector checks, carrier packaging, hardware regression scripts and CI ensure
+  changes are testable before they reach a tester.
+
+Known scope boundaries are documented in the [roadmap](docs/project/roadmap.md):
+this remains a community firmware project, not a certified metrology
+instrument, and analog accuracy, external fixtures, recovery read-back and
+several optional modes still require hardware characterization or remain
+deferred.
+
 ## Read this before flashing
 
 **Please read these risks first.** OpenLCR is a community firmware replacement,
