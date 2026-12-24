@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-notes
+  cancel-in-progress: false
+
 jobs:
   sync:
     name: Update release notes

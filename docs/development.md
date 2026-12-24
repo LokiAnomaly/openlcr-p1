@@ -197,6 +197,9 @@ became an independent application.
   release notes from the final publish job.
 - `.github/workflows/release-notes.yml` updates existing GitHub Releases from
   `docs/releases/vX.Y.Z.md` whenever release notes change on `main`.
+- CI cancels superseded branch runs; release and release-notes workflows use
+  non-cancelling concurrency groups so duplicate runs serialize instead of
+  overwriting each other.
 
 ## Commit naming and scope
 
