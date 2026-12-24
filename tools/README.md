@@ -4,6 +4,10 @@ All OpenLCR-P1 tooling goes through one command-line entry point:
 `tools/openlcr.py`. It builds the firmware, inspects images, packages USB
 carriers, lists serial ports and transfers firmware.
 
+The desktop host implementation for the optional PC-link protocol lives in the
+separate [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion)
+repository.
+
 The internal modules are kept separate by responsibility:
 
 | Path | Role |
@@ -54,7 +58,9 @@ If you just want to run the firmware on a tester, follow this order:
    calibration finish, or short-press **ZENER/MODE** to skip and save defaults.
    Every flash erases the calibration/settings page.
 6. **After first boot**, standalone mode is ready. For USB control, use
-   **Tools -> PC Mode** on the tester and the protocol in
+   **Tools -> PC Mode** on the tester with
+   [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion) or
+   another host implementing
    [docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md).
 
 If flashing fails, stop and follow the troubleshooting steps below and the
@@ -72,7 +78,8 @@ python3 tools/openlcr.py build
 
 The default output directory is `artifacts/`, producing `openlcr.bin`,
 `openlcr.elf` and `openlcr.map`. Pass a directory to write elsewhere, and
-`--build-date "Dec 21 2026"` to pin the build date for reproducible releases.
+`--build-date` (using the `__DATE__` format) to pin the build date for
+reproducible releases.
 
 ### Inspect
 
@@ -100,9 +107,10 @@ the input image path as the output path.
 
 - A stock v1.2.0 image is packaged unchanged for recovery; its final page is
   preserved.
-- An OpenLCR image is padded to the 59,324-byte stock carrier size with the
-  final persistence page erased (`0xFF`). The carrier contains 116 packets.
-  First boot after flashing therefore runs open-socket calibration once.
+- An OpenLCR image is padded to the stock v1.2.0 carrier size with the final
+  persistence page erased (`0xFF`). The carrier contains the stock updater
+  packet sequence. First boot after flashing therefore runs open-socket
+  calibration once.
 
 ### Ports
 
@@ -164,7 +172,7 @@ protocol check against the explicit serial port:
 python3 tools/pc_mode_hw_test.py --port /dev/ttyUSB0
 ```
 
-The script exercises the 216-check v1 regression (handshake, diagnostics,
+The script exercises the v1 protocol regression (handshake, diagnostics,
 calibration read, settings write/restore, raw chunks, component/Zener
 acquisitions, manual/DHT/Pot getters, IR getters, error cases and
 `SESSION_END`) and restores the original settings. It exits PC Mode at the end

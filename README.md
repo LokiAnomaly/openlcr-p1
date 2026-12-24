@@ -174,13 +174,11 @@ The main quick-start commands are written for Linux. On Windows:
   py -B -m unittest discover -s tests -v
   ```
 
-- To build on Windows, install LLVM (tested upstream with 16 and 23). The
-  builder checks `PATH` and `C:\Program Files\LLVM\bin`, or set
-  `OPENLCR_CLANG` and `OPENLCR_LLD` to the full `clang.exe` and `ld.lld.exe`
-  paths.
-- Different LLVM versions can produce different images. Published release
-  sizes/hashes and hardware verification apply to the reference Clang 16
-  build; an LLVM 23 build has not been validated on a physical tester.
+- To build on Windows, install LLVM. The builder checks `PATH` and
+  `C:\Program Files\LLVM\bin`, or set `OPENLCR_CLANG` and `OPENLCR_LLD` to the
+  full `clang.exe` and `ld.lld.exe` paths.
+- Different LLVM versions can produce different images. Use the same toolchain
+  and pinned build date as a release when byte-identical output is required.
 
 ## Using the tester
 
@@ -208,10 +206,11 @@ need PC Mode.
 
 1. On the tester, open **Tools** (hold **ZENER/MODE**), move to **PC Mode**, and
    press **TEST**. The LCD shows the framed `PC Mode` screen.
-2. On Linux, open the CH341 serial port at **115200 8N1** and use the compact
-   binary v1 protocol in
-   [docs/protocols/usb-companion.md](docs/protocols/usb-companion.md). Start
-   with `HELLO` and verify the `OLCR` magic.
+2. Use [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion)
+   or another host implementing the compact binary v1 protocol in
+   [docs/protocols/usb-companion.md](docs/protocols/usb-companion.md). Open
+   the CH341 serial port at **115200 8N1**, start with `HELLO`, and verify the
+   `OLCR` magic.
 3. The host can request component/Zener acquisitions, manual/DHT/Pot values,
    IR snapshots/history, diagnostics, calibration read, settings read/write,
    and bounded raw engine chunks.
@@ -225,9 +224,10 @@ supervision is disabled because the tester is USB-powered. USART1, its RX
 ring, and the PA9/PA10 pin mux are enabled only in PC Mode and shut down on
 exit.
 
-A separate PC-side GUI/CLI companion application is **not included** in this
-repository. The protocol contract and firmware side are implemented and
-hardware-tested; see the [protocol guide](docs/protocols/usb-companion.md).
+The PC-side host implementation lives in the separate
+[OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion)
+repository, a desktop application built on this protocol. The wire contract is
+documented in the [protocol guide](docs/protocols/usb-companion.md).
 
 ## Recover or restore stock firmware
 
@@ -271,7 +271,8 @@ constraints, release steps, and commit guidelines.
 - [Recovery and calibration safety](docs/recovery.md) — flashing, first boot, stock restore
 - [Firmware developer guide](firmware/README.md) — architecture, configuration and runtime
 - [Tooling guide](tools/README.md) — CLI reference and troubleshooting
-- [PC-link companion protocol](docs/protocols/usb-companion.md) — binary wire contract
+- [PC-link protocol](docs/protocols/usb-companion.md) — binary wire contract
+- [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion) — desktop PC companion implementing PC-link v1
 
 ## Stock firmware sample and license
 

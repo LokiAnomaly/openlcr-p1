@@ -27,9 +27,10 @@ live with their code:
 ## Protocols
 
 - [Bootloader protocol](protocols/bootloader.md) — stock updater framing, reply rule and Linux implementation.
-- [PC-link companion protocol](protocols/usb-companion.md) — compact binary v1 contract for PC Mode measurements, control, diagnostics, settings and bounded raw snapshots; implemented, host-tested and hardware-verified on v1.1.0.
+- [PC-link protocol](protocols/usb-companion.md) — compact binary v1 contract for PC Mode measurements, control, diagnostics, settings and bounded raw snapshots.
+- [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion) (separate repository) — desktop PC companion implementing PC-link v1.
 
 ## Project
 
-- [Roadmap](project/roadmap.md) — current state (including PC Mode), deferred work and verification gates.
+- [Roadmap](project/roadmap.md) — implemented architecture, deferred work and verification gates.
 - [Feature feasibility](project/feature-feasibility.md) — prioritized feature assessment.

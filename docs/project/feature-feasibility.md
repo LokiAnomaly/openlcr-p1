@@ -1,25 +1,25 @@
 # Prioritized feature feasibility
 
-> **Current direction (2026-12-22):** standalone functionality plus explicit
-> **PC Mode** are implemented and hardware-tested on v1.1.0. USART1 PA9 TX/PA10 RX
-> (115200 8N1 through the CH341 bridge) is opened only while PC Mode is active;
-> RX uses the IRQ28 interrupt and a 128-byte ring, and the port is shut down on
-> exit. The v1 compact binary protocol and all baseline commands are
-> implemented and exercised on hardware (see
-> [usb-companion.md](../protocols/usb-companion.md)). **OpenLCR v1.1.0** is
-> the single standard profile. The firmware includes fast automatic-scan probe
-> discharge, open-socket calibration, no external battery voltage reading
-> (removed after safety/benefit audit; internal low-battery ADC supervision
-> remains in standalone mode and is suppressed in PC Mode), Zener `Vz:`
-> handling, DHT/Potentiometer Info pages, Tools menu including PC Mode, IR
-> History reset, auto-off hold protection, two-sample low-battery filtering,
-> calibration validation, manual Continuity/Live-R/DHT/Potentiometer modes,
-> shared headers and partial-glyph display refresh. Removed unused strings and
-> compile-time test/menu switches; English font is a 75-glyph subset.
+> **Current direction:** standalone functionality plus explicit **PC Mode**
+> are implemented. USART1 PA9 TX/PA10 RX (115200 8N1 through the CH341
+> bridge) is opened only while PC Mode is active; RX uses the IRQ28 interrupt
+> and a 128-byte ring, and the port is shut down on exit. The compact binary v1
+> protocol and baseline commands are implemented and documented in
+> [usb-companion.md](../protocols/usb-companion.md); the PC-side host is
+> implemented separately as
+> [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion). The
+> firmware uses one standard profile with fast automatic-scan probe discharge,
+> open-socket calibration, no external battery voltage reading (removed after
+> safety/benefit audit; internal low-battery ADC supervision remains in
+> standalone mode and is suppressed in PC Mode), Zener `Vz:` handling,
+> DHT/Potentiometer Info pages, Tools menu including PC Mode, IR History reset,
+> auto-off hold protection, two-sample low-battery filtering, calibration
+> validation, manual Continuity/Live-R/DHT/Potentiometer modes, shared headers
+> and partial-glyph display refresh. Removed unused strings and compile-time
+> test/menu switches; English font is a 75-glyph subset.
 >
 > Remaining deferred work: forced classes, curve/discharge graphs, pot taper
-> auto-recognition, a separate PC-side companion
-> application, reserved optional raw IR/waveform/event streams, further IR
+> auto-recognition, reserved optional raw IR/waveform/event streams, further IR
 > protocols/RC6 modes, 433 MHz, auto-scan multi-pass averaging and bench
 > accuracy verification with known fixtures. The estimates below are planning
 > guidance for unimplemented/optional features, not a commitment to implement
@@ -34,9 +34,9 @@ boot/calibration constraints.
 
 | Priority and feature | Feasibility and firmware work | Dependency | Est. flash / RAM | Risk and validation | Practical benefit |
 | --- | --- | --- | ---: | --- | --- |
-| High · USB serial result output | **Implemented and hardware-tested.** Explicit PC Mode, IRQ28 RX ring, bounded compact binary v1 protocol, component/Zener compact results, manual/DHT/Pot getters, IR snapshots and raw engine chunks. A separate host companion app remains future work. | PC-side companion application (separate repo/optional). | Implemented (128-byte RX ring; current build has 1,354 B free flash) | Re-run protocol regression after firmware changes; bench-test connected components and external IR/DHT/potentiometer fixtures. | Programmatic logging and companion control. |
+| High · USB serial result output | **Implemented.** Explicit PC Mode, IRQ28 RX ring, bounded compact binary v1 protocol, component/Zener compact results, manual/DHT/Pot getters, IR snapshots and raw engine chunks. Host implementation: [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion). | PC-side companion application (separate repository). | Implemented (128-byte RX ring) | Re-run protocol regression after firmware changes; bench-test connected components and external IR/DHT/potentiometer fixtures. | Programmatic logging and companion control. |
 | High · Continuous measurement | Conditional. Requeue a completed cycle through the stock state machine and wait for idle/discharge. | Verified analog drive/discharge and duty limits. | 100–450 / 8–32 | Retest charge accumulation, sustained load, battery draw and hot swapping. | Observe intermittent or drifting components. |
-| High · Power-off timeout | Promising. Stock `TIM6` (~5 ms tick) compares `u32[0x200006F0]` against `0x2EE0` (12,000 ticks ≈ 60 s) at `0x0800613A`; the early bring-up image verified `PA8` latch & `PB9` backlight off. | Persistent setting UI & low-battery coordination. | 120–500 / 8–32 | Confirm timeout, long/short presses, low battery and discharge before off. | Bench sessions and battery life. |
+| High · Power-off timeout | Promising. Stock `TIM6` (~5 ms tick) compares `u32[0x200006F0]` against `0x2EE0` (12,000 ticks ≈ 60 s) at `0x0800613A`; OpenLCR already implements the PA8 power latch and PB9 backlight control. | Persistent setting UI & low-battery coordination. | 120–500 / 8–32 | Confirm timeout, long/short presses, low battery and discharge before off. | Bench sessions and battery life. |
 | High · Result formatting | Promising. Patch reviewed format/digit handlers after offline field mapping. | Display font and stock scales. | 80–450 / 0–32 | Golden values at all unit thresholds and clipping limits. | Fewer ambiguous readings. |
 | High · English localization | **English-only UI implemented.** Strings centralized as `STR_*` macros in `ui_strings.h`; runtime i18n/UTF-8 table removed to save flash; font is a 75-glyph subset with ASCII index map. Further languages are not deferred. | None. | Implemented | Font-coverage test and hardware UI smoke. | Clearer labels. |
 | High · Battery indication | Internal ADC8 low-battery supervision is implemented with two-sample filtering. External battery voltage reading was removed as unsafe/low-value. | True divider/reference for internal pack only. | Implemented / 0 | Hardware-verify internal divider thresholds only. | Low-battery warning. |

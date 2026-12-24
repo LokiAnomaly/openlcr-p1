@@ -72,7 +72,7 @@ python3 tools/openlcr.py flash artifacts/openlcr.bin \
 
 What happens:
 
-- The tool checks the image layout/vectors, builds the 59,324-byte update
+- The tool checks the image layout/vectors, builds the stock-format update
   carrier in memory and erases the final persistence page in that carrier.
 - It sends the stock start command, waits, reopens the port and sends all 116
   blocks of 512 bytes with progress output.

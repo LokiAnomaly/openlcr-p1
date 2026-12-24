@@ -136,7 +136,7 @@ All four orientations configure `128 × 128` logical dimensions, column cmd `0x2
 `init_lcd` (`0x08005A20`) selects orientation **`1`** with `MADCTL = 0x68` and `clear_window = {1, 128, 2, 129}`, matching stock orientation 1 byte-for-byte.
 
 
-## 7. Stock LCD Init Timing & Boot Backlight Flicker (v10)
+## 7. Stock LCD Init Timing & Boot Backlight Flicker
 
 Static evidence from stock `init_lcd` (`0x080057E0-0x08005A44`):
 
@@ -155,13 +155,12 @@ Static evidence from stock `init_lcd` (`0x080057E0-0x08005A44`):
    then a **200 ms settle delay**, and only then `backlight_pwm_set(10)` turns
    the backlight on (`0x08005A40`).
 
-The v9 firmware never explicitly blanked PB9 before LCD setup, kept PB9 in its
-reset/bootloader state through reset and the full bit-banged init, and switched
-the backlight on before the startup splash was ready. On a warm boot after
-flashing, the bootloader can leave PB9 lit, so the old GRAM contents and
-reset/clear transients were briefly visible as a boot flicker.
+OpenLCR explicitly blanks PB9 before LCD setup and keeps it off through reset,
+display initialization and GRAM clearing. This avoids leaving the backlight lit
+on a warm boot after flashing, when residual GRAM contents and reset/clear
+transients could otherwise be visible as a boot flicker.
 
-v10 fixes this in clean C:
+OpenLCR handles this in clean C:
 
 - `lcr_init` enables the GPIOB clock and calls `lcr_lcd_backlight(false)` as its
   very first action (after setting the pad latch low before switching mode to
@@ -179,7 +178,7 @@ v10 fixes this in clean C:
 ---
 
 
-## 8. Current firmware behavior
+## 8. OpenLCR runtime behavior
 
 - **PB3 / relay:** PB3 is the likely measurement relay/frontend control. It is
   driven low/config-output at the top of `lcr_init()` before timers/LCD, raised
@@ -241,37 +240,31 @@ v10 fixes this in clean C:
   calibration and settings; the rest of the page stays erased. See
   [recovery.md](../recovery.md).
 
-## 9. USART1 link (hardware-verified 2026-12-22)
+## 9. USART1 link
 
 - **Pins:** PA9 TX and PA10 RX, both AF4. OpenLCR configures PA10 as an
   alternate-function input with pull-up so an unplugged or idle line does not
   float. USART1 runs at **115200 8N1** with `UE | TE | RE`.
 - **Path:** the MCU USART1 pins reach the CH341 USB bridge
   (`1a86:7523`). The bridge is generic, so it cannot identify the tester by
-  VID/PID; the companion must use an explicit port and protocol handshake.
-- **Measured:** a temporary echo build (playground branch, not the default
-  firmware) passed banner, short-line, printable-ASCII and binary-burst echo,
-  including a **16 KiB sustained full-duplex transfer at 11.33 KB/s with an
-  exact byte-for-byte match** and `0x00–0xFF` coverage. Idle heartbeats were
-  also received correctly across repeated host reconnects.
-- **Observed:** the CH341 port occasionally re-enumerated between host runs,
-  but no bytes were lost during transfers. A companion should reopen the port
-  and re-handshake after a disconnect instead of assuming the first open lasts.
-- **PC Mode transport (hardware-verified 2026-12-22):** USART1 and its APB2
-  clock are enabled only when entering Tools -> PC Mode. `lcr_uart_init()`
-  enables the clock, re-applies the PA9/PA10 AF4/pull-up mux, enables `UE | TE | RE | RXNEIE`, configures IRQ28
+  VID/PID; hosts must select an explicit port and perform the protocol
+  handshake.
+- **Transport:** the CH341 port can re-enumerate between host runs. Hosts must
+  reopen the port and re-handshake rather than assume one open lasts; active
+  PC Mode state is preserved on the device.
+- **PC Mode transport:** USART1 and its APB2 clock are enabled only when
+  entering Tools -> PC Mode. `lcr_uart_init()` enables the clock, re-applies the
+  PA9/PA10 AF4/pull-up mux, enables `UE | TE | RE | RXNEIE`, configures IRQ28
   (`USART1/2`, preserving the shared priority word) and clears a 128-byte RX
   ring. RX is interrupt-driven into that ring: the 5 ms main loop is much
-  slower than a 115200-baud byte, and a polling loop lost multi-byte frames
-  while manual scans held the loop. On exit the firmware waits for TX complete,
-  disables USART1 and IRQ28, clears the ring, restores PA9/PA10 to reset inputs
-  and gates the USART1 APB2 clock off. Outside PC Mode incoming bytes are
-  therefore ignored with no output.
-- **Current firmware:** `OPENLCR_FEATURE_PC_LINK` is default-on for explicit PC
-  Mode; `OPENLCR_FEATURE_SERIAL_DIAG` remains off, so standalone serial is
-  silent and boot does not touch PA9/PA10. The 57,378-byte v1.0.0 image passed
-  the full v1 protocol (216 checks) including SESSION_END using
-  [`tools/pc_mode_hw_test.py`](../../tools/pc_mode_hw_test.py); the v1.1.0
-  timing candidate added hardware checks with a 100 kOhm resistor (Live R
-  100.6–100.7 kOhm at ~6.8 Hz). Long-TEST exit was verified in the v0.17.0
-  series.
+  slower than a 115200-baud byte, and a polling loop could lose multi-byte
+  frames while manual scans held the loop. On exit the firmware waits for TX
+  complete, disables USART1 and IRQ28, clears the ring, restores PA9/PA10 to
+  reset inputs and gates the USART1 APB2 clock off. Outside PC Mode incoming
+  bytes are therefore ignored with no output.
+- **OpenLCR firmware:** `OPENLCR_FEATURE_PC_LINK` is default-on for explicit
+  PC Mode; `OPENLCR_FEATURE_SERIAL_DIAG` remains off, so standalone serial is
+  silent and boot does not touch PA9/PA10. The host implementation is
+  [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion);
+  [`tools/pc_mode_hw_test.py`](../../tools/pc_mode_hw_test.py) provides an
+  optional protocol regression script.

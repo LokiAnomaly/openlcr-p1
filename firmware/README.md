@@ -1,15 +1,19 @@
 # Firmware developer guide
 
 This directory contains the OpenLCR-P1 C11 firmware sources and linker script.
-The active firmware lives under [c/](c/) (OpenLCR v1.1.0). The
-builder, packager and flasher live in [../tools/](../tools/) and are documented
-in [tools/README.md](../tools/README.md).
+The active firmware lives under [c/](c/). The builder, packager and flasher
+live in [../tools/](../tools/) and are documented in
+[tools/README.md](../tools/README.md).
+
+The PC-side host implementation for the optional PC-link protocol lives in the
+separate [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion)
+repository.
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
-| `c/include/config.h` | Firmware version components (`1.1.0`), `__DATE__`-based build date, compile-time feature switches (`PC_LINK`, `SERIAL_DIAG`) and factory defaults. |
+| `c/include/config.h` | Firmware version components, `__DATE__`-based build date, compile-time feature switches (`PC_LINK`, `SERIAL_DIAG`) and factory defaults. |
 | `c/include/board/` | N32G032 register/board headers, ADC, inputs, LCD, probe and timing interfaces. |
 | `c/include/measure/` | Measurement, calibration, inductance tables, manual modes and DHT interfaces. |
 | `c/include/storage/` | Settings and flash persistence interfaces. |
@@ -53,19 +57,13 @@ contract. Writable statics must be zero-initialized (`.bss` only); the linker
 asserts that `.data` is empty because the raw binary has no separate RAM load
 segment.
 
-Current release artifact (reproducible with `OPENLCR_BUILD_DATE="Dec 22 2026"`):
-raw `artifacts/openlcr.bin` is 57,526 bytes, reset `0x0800DFF5`, SHA-256
-`6bc24589c867b4bc0d84bd2f655faefcf5e7966e72127f494e06302013fe57b0`;
-carrier `artifacts/openlcr-usb.bin` is 59,324 bytes, SHA-256
-`f3538e720f2231cba00f67e863287fc14742594363765f973ba92bd806eb4ae0`.
-Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 1,354
-bytes free before the persistence page; `.bss` is 1,952 bytes. Without a
-pinned build date the `__DATE__` string changes the hash and can change the
-exact image size by a few bytes due compiler constant folding/layout, so pin
-the date for reproducible release artifacts. Build options include
-`-fomit-frame-pointer`; timing-critical
-acquisition/capture drivers stay at `-Os` while UI/logic and the
-SysTick-delayed LCD use `-Oz`.
+The application window is `58,880` bytes (`0x08001800–0x0800FE00`); build
+outputs report the actual image size, `.bss` and remaining free space. Pin the
+build date with `OPENLCR_BUILD_DATE` for reproducible release artifacts:
+without a pinned date the `__DATE__` string changes the hash and can change the
+exact image size by a few bytes due compiler constant folding/layout. Build
+options include `-fomit-frame-pointer`; timing-critical acquisition/capture
+drivers stay at `-Os` while UI/logic and the SysTick-delayed LCD use `-Oz`.
 
 ## Safety boundaries and persistent storage
 
@@ -101,21 +99,19 @@ SysTick-delayed LCD use `-Oz`.
   valid OpenLCR image, writes the final persistence page erased (`0xFF`),
   requires `--port` and `--confirm-test-device` and validates the CH341 bridge
   (`1a86:7523`). Never transfer firmware without fresh explicit confirmation
-  and port selection. The v1.0.0 release and v1.1.0 timing candidate were
-  flashed and exercised through the 216-check PC-link v1 hardware regression
-  via `tools/pc_mode_hw_test.py`, including SESSION_END; v1.1.0 hardware
-  validation additionally measured a 100 kOhm resistor at 100.6–100.7 kOhm
-  with Live R updating at ~6.8 Hz. Long-TEST exit was verified on hardware in
-  the earlier v0.17.0 series. Updater acknowledgement remains only the stock
-  vendor rule.
+  and port selection. Updater acknowledgement remains only the stock vendor
+  rule; `tools/pc_mode_hw_test.py` provides the optional PC-link protocol
+  regression script.
 - **USART1 / PC Mode:** `OPENLCR_FEATURE_PC_LINK` is default-on but USART1,
   the PA9/PA10 AF4/pull mux, the IRQ28 RX ring and interrupts are initialized
   only when entering **Tools -> PC Mode** and shut down (waiting for TX
   complete, disabling the RX IRQ and returning PA9/PA10 to inputs) on exit.
   Standalone serial remains silent (`OPENLCR_FEATURE_SERIAL_DIAG` stays off).
-  USART1 PA9 TX/PA10 RX at 115200 8N1 are hardware-verified through the CH341
-  bridge; the PC protocol is documented in
+  USART1 PA9 TX/PA10 RX are used at 115200 8N1 through the CH341 bridge; the
+  protocol contract is documented in
   [../docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md).
+  The host implementation is
+  [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion).
 
 ## Configuration and UI strings
 
@@ -147,8 +143,8 @@ supported.
 
 - **Boot:** settings defaults, board/clock/timers, inputs, ADC, read-only
   calibration load, settings load from the persistence record, splash (FNIRSI
-  logo + centered `OpenLCR v1.1.0`), then open-socket calibration if no valid
-  record.
+  logo + centered OpenLCR version string), then open-socket calibration if no
+  valid record.
 - **Main loop:** TIM6-paced 5 ms ticks, 20 ms debounced button events, battery
   supervision (two consecutive low samples, then the 5 s low-battery
   countdown), configurable auto-off (30s / 60s / 120s / 300s / Off, applied
@@ -226,11 +222,11 @@ supported.
   match the automatic resistance path. Continuity/Live R use an active-pair
   fast path: after the initial three-pair scan they sample the active pair,
   rescan all pairs every 2 s, and rescan immediately if the active pair becomes
-  invalid. All manual modes use a 10 ms post-scan pace; measured hardware
-  Live R cadence is ~150 ms (~6.5–7 Hz) and three-pair Potentiometer cadence
-  is ~400 ms (~2.5 Hz), bounded by the shared settling primitive. Backdrops
-  use stock-style green diagrams + colored numbered pads and value-only
-  updates; static labels are drawn once per backdrop. Continuity displays
+  invalid. All manual modes use a 10 ms post-scan pace; typical fresh-update
+  intervals are roughly 150 ms (~6.5–7 Hz) for Live R and 400 ms (~2.5 Hz)
+  for three-pair Potentiometer, bounded by the shared settling primitive.
+  Backdrops use stock-style green diagrams + colored numbered pads and
+  value-only updates; static labels are drawn once per backdrop. Continuity displays
   resistance/threshold/`Continuity`/`OPEN` and sounds a continuous tone in
   range with Buzzer on.
   Potentiometer detects the wiper/end mapping from fresh raw pair readings
@@ -285,8 +281,10 @@ supported.
   exits; long TEST also exits to standalone idle. The compact v1 protocol covers
   handshake/status, diagnostics, calibration read, settings read/write,
   function control/results, manual/DHT/Pot getters and hold, IR
-  get/history/reset, and bounded raw `g_measure` chunks. `tools/pc_mode_hw_test.py`
-  provides the optional 216-check hardware regression script.
+  get/history/reset, and bounded raw `g_measure` chunks. The host
+  implementation is
+  [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion);
+  `tools/pc_mode_hw_test.py` provides the optional protocol regression script.
 - **Display refresh:** result screens use the shared title + divider header
   and reuse their title/diagram, clearing only value rows when the
   component/role layout is unchanged; non-Zener identification/idle/unknown/
@@ -315,12 +313,17 @@ supported.
 - Forced component-class Test modes, curve tracer/capacitor discharge graphs,
   potentiometer linear/log taper auto-recognition.
 - Further IR protocols/RC6 modes, 433 MHz.
-- A separate PC-side CLI/GUI companion application (the firmware protocol v1
-  and contract in [../docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md)
-  are implemented and hardware-tested; reserved `RAW_IR`/`RAW_CAPTURE` streams
-  and event subscriptions remain future work behind capability bits).
 - Auto-scan multi-pass averaging and bench accuracy verification with known
   external components/DHT/remote/potentiometer fixtures.
+
+## PC companion
+
+The PC-link v1 protocol is implemented in firmware and documented in
+[../docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md). The
+desktop host application is maintained separately as
+[OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion).
+Reserved `RAW_IR`/`RAW_CAPTURE` streams and event subscriptions remain future
+work behind capability bits.
 
 See [../docs/firmware/architecture.md](../docs/firmware/architecture.md) for the module and
 memory overview and [../docs/recovery.md](../docs/recovery.md) for flashing

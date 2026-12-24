@@ -159,7 +159,9 @@ UART register during the 5 ms main loop. Exiting PC Mode waits for TX complete,
 disables USART1 and IRQ28, restores PA9/PA10 to inputs and gates the USART1
 APB2 clock off again. The bounded frame
 codec, CRC-8/ATM parser and v1 command handlers live under `src/pc/`; the wire
-contract is [usb-companion.md](../protocols/usb-companion.md).
+contract is [usb-companion.md](../protocols/usb-companion.md). The host
+implementation is
+[OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion).
 
 See [firmware/README.md](../../firmware/README.md) for build commands, runtime
 details and safety boundaries, and [roadmap.md](../project/roadmap.md) for deferred work.

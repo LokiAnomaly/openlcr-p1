@@ -4,7 +4,7 @@
 peripheral and interrupt profile. **Probable** that the assembled unit has an
 N32G032 64 KiB part. The package, ordering code, silicon revision and physical
 SRAM size are **unknown**. This assessment applies to the stock firmware
-and still needs confirmation for my board revision.
+and still needs confirmation for the target board revision.
 
 | Firmware evidence | Reference comparison | Confidence |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ is available. [STM32 RM0008 memory map and interrupt table](https://www.st.com/r
 [N32G031 bus architecture](https://www.nsingtech.com/uploads/Microcontrollers/N32G031xx_V2.5.0/3-User_Manual/CN_UM_N32G031_Series_User_Manual_V2.5.0.pdf#page=26)
 
 The strongest source comparisons are the exact RCC reset logic and the IRQ
-ordering. The EWARM source labels IRQ9 TSC while the v2.5.0 manual reserves that slot. The application uses the shared default loop there. The current trace yielded no verified application call to read
+ordering. The EWARM source labels IRQ9 TSC while the v2.5.0 manual reserves that slot. The application uses the shared default loop there. The static trace found no verified application call to read
 the vendor UID, UCID or DBGMCU identity registers. Section 28 of the
 candidate manual describes those registers and the release pack lists
 device variants. The official pack archive and Keil startup source could

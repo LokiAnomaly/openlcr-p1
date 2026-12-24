@@ -1,8 +1,8 @@
 # Updater protocol review
 
-I unpacked `BootTool.exe` statically as a .NET single-file apphost; I did
-not execute it. The embedded `BootTool.dll`
-is 146,432 bytes at host file offset `0x34000` and has SHA-256
+`BootTool.exe` was analyzed statically as a .NET single-file apphost; it was
+not executed. The embedded `BootTool.dll` is 146,432 bytes at host file offset
+`0x34000` and has SHA-256
 `f9e7081ae838f7afce3b24a3dcce92bf97cdd416e3ae3918952b7afc1d90d89d`.
 The parser recovered the bundle marker at `0x21C70` and manifest at
 `0x4446A0`, version 6.0 with 63 entries. It decodes the PE CLR directory,
@@ -24,8 +24,8 @@ receive event. The Linux receive loop accumulates fragments. Linux lowers
 DTR/RTS and clears buffers on open to configure its transport. Actual
 modem-line transients, effective reopen time, first reply byte, total reply
 length, ACK meaning and response timing still need a USB or logic capture.
-The Linux updater has communicated with the device before, though I have
-not captured that exchange myself.
+The Linux updater has communicated with the device; that exchange has not
+been captured at the protocol level.
 
 For the known binary, data blocks are 115 full blocks plus a final block
 of 444 firmware bytes, 64 FF bytes and a 4-byte marker. The outbound stream
@@ -50,9 +50,8 @@ OpenLCR images. See [Tooling](../../tools/README.md) and
 ---
 
 
-The calibration-record observation from 2026-12-19 still applies: after a
-whole-image update, the stock record at `0x0800FFD0` reads back as erased
-(`magic=FFFFFFFF`, payload zeros), consistent with final 512-byte page
+After a whole-image update, the stock record at `0x0800FFD0` reads back as
+erased (`magic=FFFFFFFF`, payload zeros), consistent with final 512-byte page
 padding. Stock responds with its calibration wizard; OpenLCR performs its own
 open-socket calibration and stores its combined calibration/settings record on
 its own persistence page at `0x0800FE00`.

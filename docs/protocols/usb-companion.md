@@ -1,51 +1,32 @@
-# PC-link companion protocol
+# PC-link protocol
 
-> **Status 2026-12-22:** PC-link v1 is implemented, host-tested and
-> hardware-verified. The v1.0.0 image (57,378 bytes) passed the tracked
-> 216-check hardware regression; v1.1.0 keeps the wire contract unchanged and
-> was hardware-verified for its manual timing update (Live R with 100 kOhm:
-> 100.6–100.7 kOhm, ~6.8 Hz).
-> USART1 PA9 TX and PA10 RX work at 115200 8N1 through the CH341 USB bridge,
-> including sustained full-duplex traffic. This document defines the compact
-> binary protocol for the explicit **PC Mode**, implemented behind
+> **Status:** PC-link v1 is implemented in the firmware and supported by
+> [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion), the
+> PC-side desktop application. This document defines the compact binary
+> protocol for the explicit **PC Mode**, implemented behind
 > `OPENLCR_FEATURE_PC_LINK` (default-on) and inactive in normal standalone
-> operation. The PC-side companion application remains future work. The old
-> `OpenLCR/1` JSON-lines proposal was superseded and its prototype parser was
-> removed; only historical context remains at the end of this file.
+> operation. The old `OpenLCR/1` JSON-lines proposal was superseded and its
+> prototype parser was removed; historical context remains at the end of this
+> file.
 
-## Verified link (2026-12-22)
+## Transport notes
 
-A temporary echo build proved the complete normal-mode path:
+PC Mode uses USART1 on PA9 (TX) and PA10 (RX) at **115200 8N1**, exposed
+through the CH341 USB bridge. PA10 is configured as AF4 input with pull-up
+(details in [input-and-power.md](../hardware/input-and-power.md)). The CH341
+bridge is generic and cannot identify the attached tester, so the host must
+open an explicit port, send `HELLO`, and verify the `OLCR` magic.
 
-- boot banner received;
-- short-line, printable-ASCII and binary-burst echo byte-exact;
-- a 16 KiB sustained echo passed with an exact match at **11.33 KB/s**;
-- all byte values `0x00–0xFF` passed;
-- idle heartbeats arrived across repeated host reconnects.
+The CH341 port can re-enumerate between host runs. A host must reopen the port
+and re-handshake rather than assume one open lasts; active PC Mode function and
+result state are preserved on the device.
 
-PA10 is configured as AF4 input with pull-up (details in
-[input-and-power.md](../hardware/input-and-power.md)). The CH341 port
-occasionally re-enumerated between host runs; the companion must reopen the
-port and re-handshake rather than assume one open lasts. Because the CH341 is
-a generic bridge, port selection must be explicit and the device must
-identify itself through the protocol.
-
-Full PC Mode protocol hardware verification (2026-12-22): the 57,378-byte
-v1.0.0 image passed the 216-check regression; the v1.1.0 candidate repeated
-the manual-mode hardware check with a 100 kOhm resistor. `PING`, `HELLO`,
-`STATUS_GET`, `DIAG_GET`, `CAL_GET`, settings write/restore, raw
-`READ_CHUNK` snapshots, open-socket component/Zener acquisitions and latched
-result packets, manual/DHT/Pot getters and hold, IR get/history/reset,
-error/CRC cases and `SESSION_END` all passed on the tester (216 checks);
-long-TEST exit was also verified on hardware in the v0.17.0 series. The
-tracked, reusable hardware script is
+The tracked protocol regression script is
 [`tools/pc_mode_hw_test.py`](../../tools/pc_mode_hw_test.py). RX uses USART1
 IRQ28 with a 128-byte ring so frames are not lost during the 5 ms main-loop
 work. Entering PC Mode re-applies the PA9/PA10 pin mux and initializes
 USART1/IRQ28; exit waits for TX complete, disables USART1 and IRQ28 and
-restores PA9/PA10 to inputs. Known external-fixture gap: an actual decoded IR
-remote frame, connected DHT/potentiometer and known-value component were not
-attached during the hardware protocol pass.
+restores PA9/PA10 to inputs.
 
 Normal-mode serial carries **no** upgrade protocol. Firmware update remains on
 the separate stock bootloader path documented in
@@ -218,11 +199,11 @@ offset  type        field
 0       u8          status = 0x00
 1..4    u8[4]       magic = "OLCR" (4F 4C 43 52)
 5       u8          protocol_major = 1
-6..8    u8[3]       firmware version major, minor, patch (currently 1, 1, 0)
+6..8    u8[3]       firmware version major, minor, patch
 9       u8          max_payload = 64
 10..13  u32         capability bitmap
-14..15  u16         engine_layout (1 for the current g_measure schema)
-16..17  u16         engine_size = sizeof(measure_state_t) (236 bytes at v1.1.0)
+14..15  u16         engine_layout (layout identifier for the g_measure schema)
+16..17  u16         engine_size = sizeof(measure_state_t)
 ```
 
 Capability bits (firmware sets only implemented features; hosts must ignore
@@ -265,11 +246,11 @@ Function IDs used by `STATUS_GET` and `FUNCTION_START`:
 - `app_state`: wire field retained for compatibility (`0` idle, `1`
   busy-check, `2` measure, `3` Zener measure, `4` dispatch). Synchronous PC
   service completes each acquisition before processing the next request, so
-  the current firmware always reports `0`.
+  the firmware always reports `0`.
 - `function`: current `FUNCTION_*` ID. One-shot functions remain selected
   after completion until replaced or `FUNCTION_STOP`.
 - `flags`: bit 0 `pc_mode` (always 1 here), bit 1 `busy` (always 0 in the
-  current synchronous build), bit 2 `result_ready`, bit 3 manual `hold`,
+  synchronous v1 service), bit 2 `result_ready`, bit 3 manual `hold`,
   bit 4 `low_battery` (always 0 here because low-battery supervision is
   suppressed while connected in PC mode), bit 5 `cal_record_valid`
   (`g_cal_valid`), bit 6 `ir_capture_active`, bit 7 reserved zero.
@@ -394,10 +375,10 @@ the raw engine snapshot below. Compact packets are the stable host contract.
 Manual functions are started with `FUNCTION_START` (`3..7`) and serviced
 cooperatively by the PC-mode main loop with LCD output suppressed. The host
 polls the relevant getter; the device returns `BAD_STATE` if that function is
-not active. Firmware v1.1.0 uses an active-pair fast path for Continuity/Live R
-(after a full three-pair scan it samples the active pair and rescans all pairs
-every ~2 s or on failure), with a 10 ms post-scan pace. Measured hardware
-cadence is ~150 ms (~6.8 Hz) for Live R and ~400 ms (~2.5 Hz) for the
+not active. Firmware uses an active-pair fast path for Continuity/Live R (after
+a full three-pair scan it samples the active pair and rescans all pairs every
+~2 s or on failure), with a 10 ms post-scan pace. Typical fresh-update
+intervals are ~150 ms (~6.5–6.8 Hz) for Live R and ~400 ms (~2.5 Hz) for the
 three-pair Potentiometer update; host polling intervals do not create new
 device samples. Because manual acquisition blocks the main loop, a
 `MANUAL_GET` round trip can itself take ~145–150 ms while a manual function is
@@ -582,10 +563,10 @@ compact result packet. It is on-demand and not a streaming/waveform API.
   offset). Response header is 7 bytes, so 7 + 56 = 63 bytes payload, within
   `MAX_PAYLOAD`.
 - Region `0x01` = `ENGINE_RAW`: a verbatim little-endian snapshot of
-  `measure_state_t g_measure` in the current firmware, `total = engine_size`.
-  `HELLO` reports `engine_layout`; layout `1` is the schema in
-  `firmware/c/include/measure/measure.h` (current size **236 bytes**, natural
-  ARM alignment, no packing). It exposes all engine fields: classification and
+  `measure_state_t g_measure` on the device, `total = engine_size`.
+  `HELLO` reports `engine_layout` and `engine_size`; layout `1` is the schema
+  in `firmware/c/include/measure/measure.h` (natural ARM alignment, no
+  packing). It exposes all engine fields: classification and
   flags, timing/capture fields, `cg_value`/exponent, `res754`/`res770` and
   roles, diode candidate arrays, RL arrays and roles, scratch words, inductance
   timing, and `dispatch_kind`/`dispatch_arg0/1`.
@@ -600,24 +581,21 @@ compact result packet. It is on-demand and not a streaming/waveform API.
   Unknown or unadvertised regions return `BAD_ARG`. There is no arbitrary
   address read/write command.
 
-## Firmware footprint plan
+## Firmware footprint constraints
 
-- Use one bounded frame buffer of at most 70 bytes (reusable between completed
+- Keep one bounded frame buffer of at most 70 bytes (reusable between completed
   RX and TX when no concurrent receive is needed; otherwise a small RX ring).
   No dynamic allocation, no float formatting, no locale strings and no
   `printf` in the protocol path.
 - Reuse the existing `measure_dispatch_acquire()` result switch for result
   packets; reuse `measure_dispatch_render()` only for standalone display.
-  Manual/DHT/Pot and IR poll paths need an acquisition-only/rendering-gated
-  PC service mode so LCD output stays on the **PC Mode** screen.
+  Manual/DHT/Pot and IR poll paths use an acquisition-only/rendering-gated PC
+  service mode so LCD output stays on the **PC Mode** screen.
 - Raw engine chunks are `memcpy`-style reads over `g_measure`; manual compact
-  packets read existing static state through small getters. No new shadow copy
-  of the 236-byte engine state is required.
-- Budget target is the low end of the existing PC-link feasibility estimate
-  (roughly 1.3–2.5 KiB flash and 32–160 B static RAM including the frame
-  buffer), while keeping a healthy flash reserve; verify with the map file
-  after each protocol slice. The current v1.1.0 build has 1,354 B free
-  below `0x0800FE00` and `g_measure` occupies 236 B of `.bss`.
+  packets read existing static state through small getters. No shadow copy of
+  the engine state is required.
+- Keep a healthy flash reserve and verify image size, `.bss` and free space
+  with the linker map after each protocol change.
 
 ## Future-proofing rules
 
@@ -664,6 +642,8 @@ compact result packet. It is on-demand and not a streaming/waveform API.
 - For continuous/live data (manual, DHT, IR), poll at a calm rate (for example
   10–20 Hz) and update only on changed values/counters. The device has no
   history queue beyond the 5-entry IR history; host owns session history.
+- The reference desktop host is
+  [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion).
 - This binary protocol is the only host wire contract. The superseded
   `OpenLCR/1` text prototype parser was removed from the repository.
 
@@ -674,8 +654,8 @@ line limit) and a saved-capture CSV/JSON parser. That record was never emitted
 by firmware and was superseded by the compact binary framing above because it
 costs bounded formatting flash, is not a natural fit for fixed-point engine
 state, and cannot expose live control/data efficiently. The prototype parser
-was removed in v1.0.0; the historical record shape is retained here only as
-design context:
+was removed from the repository; the historical record shape is retained here
+only as design context:
 
 ```text
 OpenLCR/1 {"seq":7,"kind":"resistor","pins":{"1":"terminal","3":"terminal"},"readings":{"resistance":{"value":4702,"exp":-1,"unit":"ohm"}}}

@@ -66,13 +66,13 @@ ESR and loss pseudocode
 The loss producer reads ADC samples on both sides of its timing loop at
 `0x08004598` and `0x080046DC` and clips each baseline subtraction at
 zero. A return value of zero can represent a measurement outside the
-renderer’s positive display branch. The current trace establishes the
-arithmetic and result fields. It leaves physical accuracy open.
+renderer’s positive display branch. The trace establishes the arithmetic
+and result fields. It leaves physical accuracy open.
 
-## Acquisition and classification stages (static pass, extended 2026-12-19)
+## Acquisition and classification stages
 
-Offline passes on 2026-12-18 and 2026-12-19 decoded the control flow and
-arithmetic of the shared probe-role setup (`0x08004174`), the two
+Static analysis decoded the control flow and arithmetic of the shared
+probe-role setup (`0x08004174`), the two
 timing-candidate stages (`0x08002928`, `0x08007FA4`), the R/L candidate
 writer (`0x08006E24`), the ratio/quality stage (`0x08008524`), path A
 (`0x08004E5C`), path B (`0x08003818`), class dispatch (`0x08007824`), and
@@ -277,8 +277,7 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   selectors, direct scaled ADC averages, one pair per main-loop tick.
   Continuity/Live R use an active-pair fast path after their initial
   three-pair scan (full rescan every ~2 s or on active-pair failure), and the
-  low-resistance branch skips the unused B probe sample; measured hardware
-  cadence is ~150 ms (~6.8 Hz) for Live R and ~400 ms for three-pair pot. Short
+  low-resistance branch skips the unused B probe sample. Short
   MODE/ZENER toggles the Info page for DHT
   and Potentiometer only; Continuity/Live-R ignore it because their main
   screen already shows value, threshold (Continuity) and status. Potentiometer Info/main value patches clear and redraw only

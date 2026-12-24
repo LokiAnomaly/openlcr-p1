@@ -46,17 +46,16 @@ available, and the firmware build/packaging tests when Clang/LLD are available.
 6. Update docs when commands, memory layout, record format or behavior change.
    `make test` also checks relative Markdown links and that every document
    under `docs/` is listed in [docs/README.md](README.md).
-7. Validate on a confirmed test unit using the
-   [recovery instructions](recovery.md) before describing a hardware-dependent
-   change as verified. For PC Mode changes, flash the candidate image, enter
-   **Tools -> PC Mode** with all sockets open, and run:
+7. Validate hardware-dependent changes on a confirmed test unit using the
+   [recovery instructions](recovery.md). For PC Mode changes, flash the updated
+   image, enter **Tools -> PC Mode** with all sockets open, and run:
 
    ```bash
    python3 tools/pc_mode_hw_test.py --port /dev/ttyUSB0
    ```
 
    The script restores settings, exits PC Mode at `SESSION_END`, and reports
-   the 216-check regression result. It is separate from `make test`.
+   the protocol regression result. It is separate from `make test`.
 
 Flashing is never automatic and never part of `make`; it always requires an
 explicit `--port` and `--confirm-test-device`.
@@ -111,16 +110,20 @@ When cutting a new release:
 1. Update `OPENLCR_VERSION_MAJOR/MINOR/PATCH`, `tools/__init__.py` if tooling is
    part of the release, and version/feature assertions in
    `tests/test_firmware.py`.
-2. Reproduce with a pinned date, for example:
-   `python3 tools/openlcr.py build artifacts --build-date "Dec 22 2026"`.
+2. Reproduce with a pinned date via
+   `python3 tools/openlcr.py build artifacts --build-date "..."` (using the
+   `__DATE__` format) and verify the resulting hash.
 3. Record raw size, reset address, SHA-256, free space, carrier size/SHA-256
-   and `.bss` size in `README.md`, `firmware/README.md`,
-   `docs/project/roadmap.md` and `docs/firmware/memory-map.md` where stated.
+   and `.bss` size in the release tag message and GitHub Release notes, and
+   attach the generated artifacts. Keep these values out of hand-maintained
+   README and documentation tables.
 4. Run `make test`, then
    `python3 tools/openlcr.py flash artifacts/openlcr.bin --dry-run`.
-5. Update `docs/project/roadmap.md` deferred and verified items as appropriate.
-6. Flash and run `tools/pc_mode_hw_test.py --port /dev/ttyUSB0` on a confirmed
-   test unit before claiming the new firmware image is hardware-verified.
+5. Update `docs/project/roadmap.md` only if implementation status or deferred
+   features change.
+6. For PC Mode changes, run
+   `tools/pc_mode_hw_test.py --port /dev/ttyUSB0` on a confirmed test unit and
+   report the validation scope in the release notes.
 
 ## Commit naming and scope
 
@@ -142,10 +145,9 @@ When cutting a new release:
 - A version commit uses exactly the subject `OpenLCR vX.Y.Z`, for example
   `OpenLCR v0.15.0`.
 - A version commit contains **only** release metadata and version bumps:
-  `OPENLCR_VERSION_MAJOR/MINOR/PATCH`, tooling version when aligned, version
-  assertions, current artifact size/reset/SHA-256/free-space/`.bss`/carrier
-  values and current-state documentation. It must not
-  contain feature work, bug fixes, refactors or unrelated docs/tests.
+  `OPENLCR_VERSION_MAJOR/MINOR/PATCH`, tooling version when aligned, and
+  version/feature assertions in tests. It must not contain feature work, bug
+  fixes, refactors or unrelated docs/tests.
 - If a release needs follow-up fixes or documentation polish, make those as
   separate normal commits with descriptive imperative subjects; do not hide
   them inside the `OpenLCR vX.Y.Z` commit.
