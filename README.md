@@ -329,9 +329,9 @@ walkthrough, permission help, calibration behavior, and recovery limitations.
 | --- | --- |
 | `firmware/c/` | C11 firmware sources (`board/`, `measure/`, `storage/`, `ui/`, `ir/`, `pc/`, `system/`) and linker script. |
 | `firmware/README.md` | Firmware developer guide: layout, configuration, runtime and safety rules. |
-| `tools/` | Unified CLI, flasher GUI, build helper, validation/transfer modules and optional PC Mode hardware test; see [tools/README.md](tools/README.md). |
+| `tools/` | Unified CLI, flasher GUI, build helper, validation/transfer modules, optional PC Mode hardware test and release-note renderer; see [tools/README.md](tools/README.md). |
 | `docs/` | Firmware, hardware, protocol, recovery and release documentation; see the [documentation index](docs/README.md). |
-| `tests/` | Host logic, PC-link, build reproducibility, updater, packaging, GUI and docs tests. |
+| `tests/` | Host logic, PC-link, build reproducibility, updater, packaging, GUI, release-note rendering and docs tests. |
 | `Makefile` | Shortcuts: `build`, `package`, `test`, `clean`. |
 | `artifacts/` | Generated build output (git-ignored). |
 | `APP_LCR-P1-EN_V1.2.0_261111.bin` | Official FNIRSI stock v1.2.0 image used as carrier baseline and recovery image. |

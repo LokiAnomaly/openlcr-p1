@@ -155,12 +155,13 @@ Each firmware GitHub Release publishes:
 
 Artifacts are built directly from the tagged source in the release workflow
 and uploaded to the GitHub Release; no separate binary-storage branch is used.
-The publish job computes sizes and SHA-256 digests for every built asset,
-writes `SHA256SUMS`, and appends the `## Included artifacts` section (and build
-date) to the release body. The standalone flasher executables are built with
-PyInstaller from the same `tools/flasher_gui.py` source and run their
-bundled-resource `--self-test` in CI before upload. The separate OpenLCR
-Companion desktop application keeps its own repository and release cadence.
+The publish job runs `tools/release_notes.py` to compute sizes and SHA-256
+digests for every built asset, write `SHA256SUMS`, and append the generated
+`## Included artifacts` section (with build date and toolchain) to the release
+body. The standalone flasher executables are built with PyInstaller from the
+same `tools/flasher_gui.py` source and run their bundled-resource `--self-test`
+in CI before upload. The separate OpenLCR Companion desktop application keeps
+its own repository and release cadence.
 
 ### Tooling and flasher versioning
 
@@ -186,12 +187,14 @@ became an independent application.
   source versions, derives the build date from the tagger timestamp, runs the
   tests (under Xvfb for Tk coverage), builds the raw image, packages the USB
   carrier and tooling bundle, builds and self-tests the standalone flasher
-  executables on Linux and Windows, then computes all asset sizes and SHA-256
-  values, writes `SHA256SUMS`, appends the generated artifact section to the
-  notes and publishes the release from the final publish job.
+  executables on Linux and Windows, then runs `tools/release_notes.py` to
+  compute all asset sizes and SHA-256 values, write `SHA256SUMS` and append the
+  generated artifact section to the notes, and publishes the release from the
+  final publish job.
 - `.github/workflows/release-notes.yml` updates existing GitHub Releases from
-  `docs/releases/vX.Y.Z.md` whenever release notes change on `main`, preserving
-  the workflow-generated `## Included artifacts` section.
+  `docs/releases/vX.Y.Z.md` whenever release notes change on `main`, using
+  `tools/release_notes.py` to preserve the workflow-generated
+  `## Included artifacts` section.
 - CI cancels superseded branch runs; release and release-notes workflows use
   non-cancelling concurrency groups so duplicate runs serialize instead of
   overwriting each other.

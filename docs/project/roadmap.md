@@ -17,9 +17,10 @@
   the carrier and does not pin OpenLCR firmware hashes; the stock recovery
   image remains pinned by length and SHA-256.
 - **Tests:** host logic, PC-link handler and compact-result serialization,
-  build reproducibility, updater framing, packaging, frame codec/parser and
-  documentation checks run through `make test`. The optional PC-mode regression
-  script is `tools/pc_mode_hw_test.py`.
+  build reproducibility, updater framing, packaging, frame codec/parser,
+  flasher GUI, release-note rendering and documentation checks run through
+  `make test`. The optional PC-mode regression script is
+  `tools/pc_mode_hw_test.py`.
 - **PC Mode:** explicit **Tools -> PC Mode** screen and dedicated main-loop
   branch. It suppresses LCD and result/IR/manual beeps, ignores buttons except
   long TEST while normal press feedback follows the Buzzer setting, pauses
