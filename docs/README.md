@@ -38,4 +38,5 @@ live with their code:
 
 ## Releases
 
+- [v1.2.0](releases/v1.2.0.md) — first public release: flasher GUI, real-hardware gallery, Tools menu refresh and source-built releases.
 - [Release notes template](release-notes-template.md) — structure for per-module release notes (`firmware`, `flasher GUI`, `tooling/updater/build`).
