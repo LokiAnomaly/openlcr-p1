@@ -156,8 +156,8 @@ Each firmware GitHub Release publishes:
 - `openlcr.bin` — raw firmware image for flashing.
 - `openlcr-usb.bin` — stock-format USB update carrier.
 - `openlcr-tools-vX.Y.Z.zip` — Python builder/updater bundle containing
-  `tools/` (including the flasher GUI), `firmware/`, the bundled stock
-  recovery image, documentation, `Makefile`, `README.md` and `LICENSE`.
+  `tools/` (including the flasher GUI), `firmware/`, `tests/`, the bundled
+  stock recovery image, documentation, `Makefile`, `README.md` and `LICENSE`.
 - `openlcr-flasher-linux-x86_64.tar.gz` — standalone Linux flasher GUI.
 - `openlcr-flasher-windows-x86_64.exe` — standalone Windows flasher GUI.
 - `SHA256SUMS` — checksums covering every attached file.

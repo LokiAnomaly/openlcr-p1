@@ -135,7 +135,7 @@ jobs:
           git archive --format=zip \
             --prefix="openlcr-tools-${RELEASE_TAG}/" \
             -o "artifacts/openlcr-tools-${RELEASE_TAG}.zip" HEAD -- \
-            README.md LICENSE Makefile firmware tools docs \
+            README.md LICENSE Makefile firmware tools docs tests \
             APP_LCR-P1-EN_V1.2.0_261111.bin
 
       - name: Verify firmware artifacts
