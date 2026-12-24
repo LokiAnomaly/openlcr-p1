@@ -116,37 +116,28 @@ When cutting a new release:
 1. Update `OPENLCR_VERSION_MAJOR/MINOR/PATCH`, `tools/__init__.py`, and
    version/feature assertions in `tests/test_firmware.py` to the release
    version.
-2. Build the raw image with a pinned date via
-   `python3 tools/openlcr.py build artifacts --build-date "..."` (using the
-   `__DATE__` format) with LLVM 16, and verify the resulting size and hash.
-   CI uses Ubuntu 24.04 `clang-16`/`lld-16` as the canonical release
-   toolchain.
+2. Run `make test`; for PC Mode changes, also run
+   `tools/pc_mode_hw_test.py --port /dev/ttyUSB0` on a confirmed test unit and
+   report the validation scope in the release notes. The release workflow
+   builds the raw image with a pinned date derived from the annotated tag's
+   UTC timestamp using Ubuntu 24.04 `clang-16`/`lld-16` as the canonical
+   release toolchain.
 3. Copy `docs/release-notes-template.md` to `docs/releases/vX.Y.Z.md`, fill it
    in and link it from `docs/README.md`. Start with `## Highlights` (no H1
-   release title), list user-visible fixes under `OpenLCR firmware`, `Flasher
-   GUI` and `Tooling, updater and build`, and include the artifact table with
-   sizes/SHA-256, flashing/first-boot notes, verification scope and credits.
-   Keep artifact-specific values in the release notes and tag metadata rather
-   than hand-maintained README tables.
-4. Create an annotated tag whose message starts with `OpenLCR vX.Y.Z` and
-   includes the release summary plus these machine-readable fields:
-
-   ```text
-   Build date: Mmm DD YYYY
-   Raw SHA-256: <64 lowercase hex digits>
-   Carrier SHA-256: <64 lowercase hex digits>
-   ```
-
-   Also record raw size, reset address, free space and `.bss` size in the tag
-   message/release notes.
-5. Run `make test`; for PC Mode changes, also run
-   `tools/pc_mode_hw_test.py --port /dev/ttyUSB0` on a confirmed test unit and
-   report the validation scope in the release notes.
-6. Push the release tag. The release workflow validates tag/source versions,
-   runs the tests, rebuilds the raw image with the pinned date, packages the
-   USB carrier and tooling bundle, checks the expected hashes and publishes the
-   release assets and notes.
-7. Update `docs/project/roadmap.md` only if implementation status or deferred
+   release title) and list user-visible fixes under `OpenLCR firmware`,
+   `Flasher GUI` and `Tooling, updater and build`, plus flashing/first-boot
+   notes, verification scope and credits. Do not add artifact sizes, hashes or
+   an artifact table; the release workflow generates those automatically.
+4. Create an annotated tag whose message starts with `OpenLCR vX.Y.Z` followed
+   by the release summary. Tags do not need machine-readable hash or build-date
+   fields: the workflow derives the build date from the tagger timestamp and
+   computes all artifact metadata itself. Tag the verified release commit.
+5. Push the release tag. The release workflow validates the annotated tag and
+   source versions, runs the tests, builds the raw image with the derived build
+   date, packages the USB carrier, tooling bundle and standalone flasher
+   executables, writes `SHA256SUMS`, appends the generated artifact table to
+   the release notes, and publishes the release assets and notes.
+6. Update `docs/project/roadmap.md` only if implementation status or deferred
    features change.
 
 ## Release assets
@@ -160,14 +151,16 @@ Each firmware GitHub Release publishes:
   stock recovery image, documentation, `Makefile`, `README.md` and `LICENSE`.
 - `openlcr-flasher-linux-x86_64.tar.gz` — standalone Linux flasher GUI.
 - `openlcr-flasher-windows-x86_64.exe` — standalone Windows flasher GUI.
-- `SHA256SUMS` — checksums covering every attached file.
+- `SHA256SUMS` — checksums covering the five built assets above.
 
 Artifacts are built directly from the tagged source in the release workflow
 and uploaded to the GitHub Release; no separate binary-storage branch is used.
-The standalone flasher executables are built with PyInstaller from the same
-`tools/flasher_gui.py` source and run their bundled-resource `--self-test` in
-CI before upload. The separate OpenLCR Companion desktop application keeps its
-own repository and release cadence.
+The publish job computes sizes and SHA-256 digests for every built asset,
+writes `SHA256SUMS`, and appends the `## Included artifacts` section (and build
+date) to the release body. The standalone flasher executables are built with
+PyInstaller from the same `tools/flasher_gui.py` source and run their
+bundled-resource `--self-test` in CI before upload. The separate OpenLCR
+Companion desktop application keeps its own repository and release cadence.
 
 ### Tooling and flasher versioning
 
@@ -189,14 +182,16 @@ became an independent application.
   dispatched manually; superseded branch runs are cancelled, and flasher
   executables are restored from a cache keyed on their source inputs.
 - `.github/workflows/release.yml` runs when a `vX.Y.Z` tag is pushed (or via
-  manual dispatch with an existing tag). It validates the tag message and
-  source versions, runs the tests (under Xvfb for Tk coverage), builds the
-  pinned raw image with LLVM 16, packages the USB carrier and tooling bundle,
-  checks expected firmware hashes, builds and self-tests the standalone flasher
-  executables on Linux and Windows, and publishes all assets and formatted
-  release notes from the final publish job.
+  manual dispatch with an existing tag). It validates the annotated tag and
+  source versions, derives the build date from the tagger timestamp, runs the
+  tests (under Xvfb for Tk coverage), builds the raw image, packages the USB
+  carrier and tooling bundle, builds and self-tests the standalone flasher
+  executables on Linux and Windows, then computes all asset sizes and SHA-256
+  values, writes `SHA256SUMS`, appends the generated artifact section to the
+  notes and publishes the release from the final publish job.
 - `.github/workflows/release-notes.yml` updates existing GitHub Releases from
-  `docs/releases/vX.Y.Z.md` whenever release notes change on `main`.
+  `docs/releases/vX.Y.Z.md` whenever release notes change on `main`, preserving
+  the workflow-generated `## Included artifacts` section.
 - CI cancels superseded branch runs; release and release-notes workflows use
   non-cancelling concurrency groups so duplicate runs serialize instead of
   overwriting each other.
@@ -228,8 +223,9 @@ became an independent application.
   separate normal commits with descriptive imperative subjects; do not hide
   them inside the `OpenLCR vX.Y.Z` commit.
 - Create an annotated `vX.Y.Z` tag whose message starts with
-  `OpenLCR vX.Y.Z`, followed by the release summary, the machine-readable
-  fields required by the release workflow and the exact artifact metadata. Tag
-  the verified release commit.
+  `OpenLCR vX.Y.Z`, followed by the release summary. The release workflow
+  derives the build date from the tagger timestamp and generates artifact
+  metadata, checksums and notes from the built assets; hashes and build-date
+  fields are not stored in the tag. Tag the verified release commit.
 - Avoid rewriting already-published version commits or tags; if history must
   change, coordinate explicitly and force-push only with intent.

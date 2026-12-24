@@ -42,7 +42,7 @@ jobs:
           clang-16 --version
           ld.lld-16 --version
 
-      - name: Validate release tag and metadata
+      - name: Validate release tag and source versions
         run: |
           set -euo pipefail
           tag="$RELEASE_TAG"
@@ -51,13 +51,16 @@ jobs:
             exit 1
           }
           git fetch --force --tags origin
+          [ "$(git cat-file -t "refs/tags/$tag")" = "tag" ] || {
+            echo "Release tag must be annotated: $tag"
+            exit 1
+          }
           git for-each-ref "refs/tags/$tag" --format='%(contents)' > tag-message.txt
           test -s tag-message.txt || {
-            echo "Missing annotated tag: $tag"
+            echo "Missing annotated tag message: $tag"
             exit 1
           }
           python3 - "$tag" <<'PY'
-          import os
           import re
           import sys
           from pathlib import Path
@@ -91,23 +94,18 @@ jobs:
               raise SystemExit(
                   f"tag version {version} does not match tools/__init__.py {found}"
               )
-
-          fields = {
-              "BUILD_DATE": r"^Build date:\s*(.+?)\s*$",
-              "EXPECTED_RAW_SHA256": r"^Raw SHA-256:\s*([0-9a-f]{64})\s*$",
-              "EXPECTED_CARRIER_SHA256": r"^Carrier SHA-256:\s*([0-9a-f]{64})\s*$",
-          }
-          values = {}
-          for key, pattern in fields.items():
-              match = re.search(pattern, message, re.M)
-              if not match:
-                  raise SystemExit(f"tag message missing required field: {key}")
-              values[key] = match.group(1)
-
-          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
-              for key, value in values.items():
-                  env_file.write(f"{key}={value}\n")
           PY
+          tag_epoch="$(git for-each-ref "refs/tags/$tag" --format='%(taggerdate:unix)')"
+          [[ "$tag_epoch" =~ ^[0-9]+$ ]] || {
+            echo "Missing annotated tag timestamp: $tag"
+            exit 1
+          }
+          build_date="$(LC_ALL=C date -u -d "@$tag_epoch" '+%b %d %Y')"
+          test -n "$build_date" || {
+            echo "Could not derive build date from annotated tag: $tag"
+            exit 1
+          }
+          echo "BUILD_DATE=$build_date" >> "$GITHUB_ENV"
 
       - name: Run automated checks
         env:
@@ -138,34 +136,11 @@ jobs:
             README.md LICENSE Makefile firmware tools docs tests \
             APP_LCR-P1-EN_V1.2.0_261111.bin
 
-      - name: Verify firmware artifacts
+      - name: Verify release artifacts exist
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import hashlib
-          import os
-          from pathlib import Path
-
-          checks = (
-              ("openlcr.bin", Path("artifacts/openlcr.bin"), "EXPECTED_RAW_SHA256"),
-              ("openlcr-usb.bin", Path("artifacts/openlcr-usb.bin"), "EXPECTED_CARRIER_SHA256"),
-          )
-          failures = []
-          for name, path, expected_key in checks:
-              data = path.read_bytes()
-              actual = hashlib.sha256(data).hexdigest()
-              expected = os.environ[expected_key]
-              print(f"{name}: {len(data):,} bytes, SHA-256 {actual}")
-              if actual != expected:
-                  failures.append(
-                      f"{name}: built {len(data):,} bytes SHA-256 {actual}; "
-                      f"expected SHA-256 {expected}"
-                  )
-          if failures:
-              for failure in failures:
-                  print(f"::error::{failure}")
-              raise SystemExit(1)
-          PY
+          test -s artifacts/openlcr.bin
+          test -s artifacts/openlcr-usb.bin
           test -s "artifacts/openlcr-tools-${RELEASE_TAG}.zip"
 
       - uses: actions/upload-artifact@v4
@@ -254,9 +229,7 @@ jobs:
           name: flasher-windows
           path: release-assets
 
-      - name: Publish GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Prepare release assets and notes
         run: |
           set -euo pipefail
           tag="$RELEASE_TAG"
@@ -265,34 +238,46 @@ jobs:
             exit 1
           }
           git fetch --force --tags origin
-          git for-each-ref "refs/tags/$tag" --format='%(contents)' > tag-message.txt
-          test -s tag-message.txt || {
-            echo "Missing annotated tag: $tag"
+          [ "$(git cat-file -t "refs/tags/$tag")" = "tag" ] || {
+            echo "Release tag must be annotated: $tag"
             exit 1
           }
-          expected_raw="$(sed -n 's/^Raw SHA-256: //p' tag-message.txt | tail -n 1)"
-          expected_carrier="$(sed -n 's/^Carrier SHA-256: //p' tag-message.txt | tail -n 1)"
-          test -n "$expected_raw"
-          test -n "$expected_carrier"
+          git for-each-ref "refs/tags/$tag" --format='%(contents)' > tag-message.txt
+          test -s tag-message.txt || {
+            echo "Missing annotated tag message: $tag"
+            exit 1
+          }
+          head -n 1 tag-message.txt > release-title.txt
           for file in openlcr.bin openlcr-usb.bin "openlcr-tools-${tag}.zip" \
                       openlcr-flasher-linux-x86_64.tar.gz \
                       openlcr-flasher-windows-x86_64.exe; do
             test -s "release-assets/$file"
           done
-          [ "$(sha256sum release-assets/openlcr.bin | awk '{print $1}')" = "$expected_raw" ]
-          [ "$(sha256sum release-assets/openlcr-usb.bin | awk '{print $1}')" = "$expected_carrier" ]
-          (
-            cd release-assets
-            sha256sum openlcr.bin openlcr-usb.bin "openlcr-tools-${tag}.zip" \
-              openlcr-flasher-linux-x86_64.tar.gz \
-              openlcr-flasher-windows-x86_64.exe > SHA256SUMS
-          )
-          cat release-assets/SHA256SUMS
-          title="$(head -n 1 tag-message.txt)"
+          tag_epoch="$(git for-each-ref "refs/tags/$tag" --format='%(taggerdate:unix)')"
+          [[ "$tag_epoch" =~ ^[0-9]+$ ]] || {
+            echo "Missing annotated tag timestamp: $tag"
+            exit 1
+          }
+          build_date="$(LC_ALL=C date -u -d "@$tag_epoch" '+%b %d %Y')"
           notes="docs/releases/${tag}.md"
           if [ ! -f "$notes" ]; then
             notes="tag-message.txt"
           fi
+          python3 tools/release_notes.py \
+            --tag "$tag" \
+            --notes "$notes" \
+            --assets-dir release-assets \
+            --build-date "$build_date" \
+            --output final-notes.md
+          cat release-assets/SHA256SUMS
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$RELEASE_TAG"
+          title="$(cat release-title.txt)"
           assets=(
             release-assets/openlcr.bin
             release-assets/openlcr-usb.bin
@@ -303,8 +288,8 @@ jobs:
           )
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "${assets[@]}" --clobber
-            gh release edit "$tag" --title "$title" --notes-file "$notes"
+            gh release edit "$tag" --title "$title" --notes-file final-notes.md
           else
             gh release create "$tag" "${assets[@]}" \
-              --title "$title" --notes-file "$notes" --verify-tag
+              --title "$title" --notes-file final-notes.md --verify-tag
           fi

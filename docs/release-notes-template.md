@@ -4,7 +4,9 @@ Copy this file to `docs/releases/vX.Y.Z.md` before tagging and replace every
 placeholder. Do not add an H1 release title: GitHub renders the release title
 from the annotated tag. Start the file with `## Highlights`, remove sections
 that have no entries, and list user-visible fixes under the module that owns
-them.
+them. Do not hand-write artifact sizes, hashes or an artifact table: the
+release workflow builds every asset, writes `SHA256SUMS`, and appends the
+`## Included artifacts` section automatically.
 
 ## Highlights
 
@@ -43,19 +45,6 @@ them.
 - Changes to `tools/openlcr.py`, builder, carrier packaging/flasher, hardware
   test scripts, documentation or CI/release automation.
 
-## Included artifacts
-
-| File | Description | Size | SHA-256 |
-| --- | --- | ---: | --- |
-| `openlcr.bin` | Raw firmware image | `<size>` B | `<sha256>` |
-| `openlcr-usb.bin` | Stock-format USB carrier | `<size>` B | `<sha256>` |
-| `openlcr-tools-vX.Y.Z.zip` | Python builder/updater/flasher bundle | `<size>` B | `<sha256>` |
-| `openlcr-flasher-linux-x86_64.tar.gz` | Standalone Linux flasher GUI | `<size>` B | `<sha256>` |
-| `openlcr-flasher-windows-x86_64.exe` | Standalone Windows flasher GUI | `<size>` B | `<sha256>` |
-
-`SHA256SUMS` covers every attached file. All artifacts are built from the
-tagged source by the release workflow.
-
 ## Flashing and first boot
 
 - Inspect and dry-run the image before flashing.
@@ -69,7 +58,8 @@ tagged source by the release workflow.
 
 - Automated tests and CI results.
 - Hardware validation scope and any remaining caveats.
-- Build date and release toolchain.
+- Build date and release toolchain are filled into the generated artifact
+  section by the release workflow.
 
 ## Credits
 

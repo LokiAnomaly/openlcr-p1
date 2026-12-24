@@ -23,6 +23,7 @@ The internal modules are kept separate by responsibility:
 | `tools/flasher.py` | Image validation, FNIRSI update framing, carrier packaging, serial transport and ACK handling. |
 | `tools/win32serial.py` | Windows COM port discovery (SetupAPI) and serial transport, via `ctypes`. |
 | `tools/pc_mode_hw_test.py` | Optional hardware regression for the PC-link v1 protocol (requires the tester in PC Mode). |
+| `tools/release_notes.py` | Release note renderer that appends artifact sizes/SHA-256 values and writes `SHA256SUMS` for the release workflows. |
 | `Makefile` | Shortcuts for `build`, `package`, `test` and `clean`. |
 | `firmware/` | C firmware sources, linker script and firmware developer guide. |
 | `tests/` | Host logic, PC-link handler/serialization tests, build reproducibility, updater protocol and packaging tests. |
@@ -259,5 +260,6 @@ and is intentionally separate from `make test`.
 logic, PC-link handler/compact-result serialization tests, reproducible
 firmware builds, framing across all remainders, ACK matching, dry-run behavior,
 carrier packaging, CLI validation, Markdown link checks, the documentation
-index, flasher GUI validation/state/worker tests (Tk tests run when a display is
-available; Linux CI uses Xvfb) and PyInstaller build self-tests in CI.
+index, release-note checksum rendering, flasher GUI validation/state/worker
+tests (Tk tests run when a display is available; Linux CI uses Xvfb) and
+PyInstaller build self-tests in CI.

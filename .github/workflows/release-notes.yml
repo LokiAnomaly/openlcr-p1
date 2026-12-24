@@ -32,7 +32,20 @@ jobs:
             tag="$(basename "$file" .md)"
             if gh release view "$tag" >/dev/null 2>&1; then
               echo "Updating release notes for $tag"
-              gh release edit "$tag" --notes-file "$file"
+              gh release view "$tag" --json body > existing-release.json
+              python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          data = json.loads(Path("existing-release.json").read_text(encoding="utf-8"))
+          Path("existing-release.md").write_text(data.get("body") or "", encoding="utf-8")
+          PY
+              python3 tools/release_notes.py \
+                --tag "$tag" \
+                --notes "$file" \
+                --existing-body existing-release.md \
+                --output final-notes.md
+              gh release edit "$tag" --notes-file final-notes.md
             else
               echo "Skipping $tag (no published release)"
             fi

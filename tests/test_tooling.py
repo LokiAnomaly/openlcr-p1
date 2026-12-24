@@ -1,3 +1,4 @@
+import contextlib
 import hashlib
 import io
 import os
@@ -11,6 +12,7 @@ import zipfile
 
 from tools import flasher as u
 from tools import openlcr
+from tools import release_notes
 from tools import win32serial
 
 if sys.platform != "win32":
@@ -212,6 +214,91 @@ class WindowsPortTests(unittest.TestCase):
             pc_mode_hw_test.config_version(),
             tuple(int(part) for part in __version__.split(".")),
         )
+
+
+class ReleaseNotesTests(unittest.TestCase):
+    TAGS = (
+        ("openlcr.bin", b"raw"),
+        ("openlcr-usb.bin", b"carrier"),
+        ("openlcr-tools-v1.2.0.zip", b"tools"),
+        ("openlcr-flasher-linux-x86_64.tar.gz", b"linux"),
+        ("openlcr-flasher-windows-x86_64.exe", b"windows"),
+    )
+
+    def test_render_assets_checksums_and_notes(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            assets = root / "release-assets"
+            assets.mkdir()
+            for name, data in self.TAGS:
+                (assets / name).write_bytes(data)
+            notes = root / "notes.md"
+            notes.write_text("## Highlights\n\nFirst release.\n", encoding="utf-8")
+            output = root / "final.md"
+            rc = release_notes.main([
+                "--tag", "v1.2.0", "--notes", str(notes),
+                "--assets-dir", str(assets), "--build-date", "Dec 25 2026",
+                "--output", str(output),
+            ])
+            self.assertEqual(rc, 0)
+            expected = "".join(
+                f"{hashlib.sha256(data).hexdigest()}  {name}\n"
+                for name, data in self.TAGS
+            )
+            self.assertEqual((assets / "SHA256SUMS").read_text(encoding="utf-8"), expected)
+            body = output.read_text(encoding="utf-8")
+            self.assertTrue(body.startswith(
+                "## Highlights\n\nFirst release.\n\n" + release_notes.ARTIFACT_START
+            ))
+            self.assertIn("build date: `Dec 25 2026`", body)
+            self.assertIn("`SHA256SUMS` covers the five files above.", body)
+            for name, data in self.TAGS:
+                self.assertIn(f"| `{name}` |", body)
+                self.assertIn(hashlib.sha256(data).hexdigest(), body)
+
+    def test_sync_preserves_generated_section(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            notes = root / "notes.md"
+            notes.write_text("## Highlights\n\nUpdated prose.\n", encoding="utf-8")
+            existing = root / "existing.md"
+            existing.write_text(
+                "## Highlights\n\nOld prose.\n\n"
+                + release_notes.ARTIFACT_START
+                + "\n## Included artifacts\n\nold table\n"
+                + release_notes.ARTIFACT_END + "\n",
+                encoding="utf-8",
+            )
+            output = root / "final.md"
+            rc = release_notes.main([
+                "--tag", "v1.2.0", "--notes", str(notes),
+                "--existing-body", str(existing), "--output", str(output),
+            ])
+            self.assertEqual(rc, 0)
+            body = output.read_text(encoding="utf-8")
+            self.assertIn("Updated prose.", body)
+            self.assertNotIn("Old prose.", body)
+            self.assertIn("old table", body)
+            self.assertTrue(body.strip().endswith(release_notes.ARTIFACT_END))
+
+    def test_missing_asset_or_block_fails(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stderr(io.StringIO()):
+            root = Path(d)
+            notes = root / "notes.md"
+            notes.write_text("## Highlights\n", encoding="utf-8")
+            assets = root / "assets"
+            assets.mkdir()
+            output = root / "final.md"
+            self.assertEqual(release_notes.main([
+                "--tag", "v1.2.0", "--notes", str(notes),
+                "--assets-dir", str(assets), "--output", str(output),
+            ]), 1)
+            existing = root / "existing.md"
+            existing.write_text("no artifacts block", encoding="utf-8")
+            self.assertEqual(release_notes.main([
+                "--tag", "v1.2.0", "--notes", str(notes),
+                "--existing-body", str(existing), "--output", str(output),
+            ]), 1)
 
 
 @unittest.skipIf(sys.platform == "win32", "needs a POSIX pseudo-terminal")
