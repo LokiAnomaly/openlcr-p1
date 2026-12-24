@@ -60,12 +60,12 @@ class FlasherGuiHelperTests(unittest.TestCase):
 
     def test_port_description_and_validation(self):
         good = flasher.Port(
-            Path("/dev/ttyUSB0"), "1a86", "7523", "ch341-uart", "USB Serial"
+            Path("ttyUSB0"), "1a86", "7523", "ch341-uart", "USB Serial"
         )
         bad = flasher.Port(
-            Path("/dev/ttyUSB1"), "0403", "6001", "ftdi_sio", "Other serial"
+            Path("ttyUSB1"), "0403", "6001", "ftdi_sio", "Other serial"
         )
-        self.assertIn("/dev/ttyUSB0", flasher_gui.describe_port(good))
+        self.assertIn("ttyUSB0", flasher_gui.describe_port(good))
         self.assertIn("1a86:7523", flasher_gui.describe_port(good))
         self.assertIsNone(flasher_gui.port_validation_error(good))
         error = flasher_gui.port_validation_error(bad)
@@ -88,7 +88,7 @@ class FlasherGuiHelperTests(unittest.TestCase):
 class FlasherGuiTkTests(unittest.TestCase):
     def setUp(self):
         self.port = flasher.Port(
-            Path("/dev/ttyUSB0"), "1a86", "7523", "ch341-uart", "USB Serial"
+            Path("ttyUSB0"), "1a86", "7523", "ch341-uart", "USB Serial"
         )
         self.discover_patch = patch.object(
             flasher, "discover_ports", return_value=[self.port]
@@ -118,7 +118,7 @@ class FlasherGuiTkTests(unittest.TestCase):
     def test_initial_state_and_port_selection(self):
         self.assertEqual(len(self.app.port_combo["values"]), 1)
         self.assertIsNotNone(self.app._selected_port)
-        self.assertEqual(str(self.app._selected_port.path), "/dev/ttyUSB0")
+        self.assertEqual(str(self.app._selected_port.path), "ttyUSB0")
         self.assertTrue(self.app.flash_btn.instate(["disabled"]))
         self.assertFalse(self.app._confirm.get())
 
@@ -158,7 +158,7 @@ class FlasherGuiTkTests(unittest.TestCase):
             self.assertTrue(self.app._busy)
             self._wait_idle()
 
-        self.assertEqual(calls["port"], Path("/dev/ttyUSB0"))
+        self.assertEqual(calls["port"], Path("ttyUSB0"))
         self.assertEqual(calls["blocks"], 116)
         self.assertEqual(float(self.app.progress.cget("value")), 116.0)
         self.assertIn("complete", self.app._status.get().lower())
