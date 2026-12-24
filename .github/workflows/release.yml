@@ -136,15 +136,21 @@ jobs:
               ("openlcr.bin", Path("artifacts/openlcr.bin"), "EXPECTED_RAW_SHA256"),
               ("openlcr-usb.bin", Path("artifacts/openlcr-usb.bin"), "EXPECTED_CARRIER_SHA256"),
           )
+          failures = []
           for name, path, expected_key in checks:
               data = path.read_bytes()
               actual = hashlib.sha256(data).hexdigest()
               expected = os.environ[expected_key]
               print(f"{name}: {len(data):,} bytes, SHA-256 {actual}")
               if actual != expected:
-                  raise SystemExit(
-                      f"{name}: SHA-256 mismatch (expected {expected}, got {actual})"
+                  failures.append(
+                      f"{name}: built {len(data):,} bytes SHA-256 {actual}; "
+                      f"expected SHA-256 {expected}"
                   )
+          if failures:
+              for failure in failures:
+                  print(f"::error::{failure}")
+              raise SystemExit(1)
           PY
           (cd artifacts && sha256sum openlcr.bin openlcr-usb.bin > SHA256SUMS)
           cat artifacts/SHA256SUMS
