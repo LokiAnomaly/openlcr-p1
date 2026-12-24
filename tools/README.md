@@ -85,7 +85,7 @@ code used by the CLI. Launch it from Linux or Windows:
 ```bash
 python3 tools/flasher_gui.py          # Linux
 python3 tools/openlcr.py gui          # Linux
-py toolslasher_gui.py               # Windows
+py tools\flasher_gui.py               # Windows
 ```
 
 Optional arguments: pass an image path to preload it, or use `--version` and
