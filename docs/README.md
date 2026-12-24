@@ -37,4 +37,5 @@ live with their code:
 
 ## Releases
 
+- [Release notes template](release-notes-template.md) — structure for per-module release notes (`firmware`, `flasher GUI`, `tooling/updater/build`).
 - [v1.1.0](releases/v1.1.0.md) — manual-mode performance, Windows CLI support and toolchain portability.

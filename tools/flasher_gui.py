@@ -112,8 +112,8 @@ if tk is not None:
         def __init__(self, initial_image: Path | None = None):
             super().__init__()
             self.title(f"{APP_TITLE} {__version__}")
-            self.geometry("820x720")
-            self.minsize(700, 600)
+            self.geometry("900x760")
+            self.minsize(760, 640)
 
             self._queue: queue.Queue[tuple] = queue.Queue()
             self._ports: list[flasher.Port] = []
@@ -138,6 +138,16 @@ if tk is not None:
         def _build_ui(self) -> None:
             outer = ttk.Frame(self, padding=14)
             outer.pack(fill="both", expand=True)
+            outer.grid_columnconfigure(0, weight=1)
+            outer.grid_rowconfigure(1, weight=1)
+            self._wrap_labels: list[ttk.Label] = []
+
+            def reflow(event) -> None:
+                width = max(300, event.width - 30)
+                for widget in self._wrap_labels:
+                    widget.configure(wraplength=width)
+
+            outer.bind("<Configure>", reflow, add="+")
 
             self._warning = ttk.Label(
                 outer,
@@ -149,17 +159,13 @@ if tk is not None:
                 ),
                 justify="left",
             )
-            self._warning.pack(fill="x")
-            outer.bind(
-                "<Configure>",
-                lambda event: self._warning.configure(
-                    wraplength=max(300, event.width - 30)
-                ),
-                add="+",
-            )
+            self._warning.grid(row=0, column=0, sticky="ew")
+            self._wrap_labels.append(self._warning)
 
-            image_frame = ttk.LabelFrame(outer, text="1. Firmware image", padding=(10, 8))
-            image_frame.pack(fill="x", pady=(12, 0))
+            image_frame = ttk.LabelFrame(
+                outer, text="1. Firmware image", padding=(10, 8)
+            )
+            image_frame.grid(row=1, column=0, sticky="nsew", pady=(12, 0))
             image_row = ttk.Frame(image_frame)
             image_row.pack(fill="x")
             self.image_var = tk.StringVar(value="No image selected")
@@ -176,7 +182,7 @@ if tk is not None:
             info_holder.pack(fill="both", expand=True, pady=(8, 0))
             self.info_text = tk.Text(
                 info_holder,
-                height=10,
+                height=8,
                 wrap="word",
                 font="TkFixedFont",
                 state="disabled",
@@ -199,15 +205,17 @@ if tk is not None:
             port_frame = ttk.LabelFrame(
                 outer, text="2. Tester port (upgrade mode)", padding=(10, 8)
             )
-            port_frame.pack(fill="x", pady=(12, 0))
-            ttk.Label(
+            port_frame.grid(row=2, column=0, sticky="ew", pady=(12, 0))
+            port_instruction = ttk.Label(
                 port_frame,
                 text=(
                     "Power the tester off, hold ZENER/MODE, press TEST, connect USB, "
                     "then release the buttons. Select the detected CH341 port."
                 ),
                 justify="left",
-            ).pack(fill="x")
+            )
+            port_instruction.pack(fill="x")
+            self._wrap_labels.append(port_instruction)
             port_row = ttk.Frame(port_frame)
             port_row.pack(fill="x", pady=(8, 0))
             ttk.Label(port_row, text="Port:").pack(side="left")
@@ -224,6 +232,7 @@ if tk is not None:
                 port_frame, textvariable=self._port_status, justify="left"
             )
             self._port_status_label.pack(fill="x", pady=(6, 0))
+            self._wrap_labels.append(self._port_status_label)
 
             self.confirm_check = ttk.Checkbutton(
                 outer,
@@ -234,10 +243,10 @@ if tk is not None:
                 variable=self._confirm,
                 command=self._update_controls,
             )
-            self.confirm_check.pack(anchor="w", pady=(12, 0))
+            self.confirm_check.grid(row=3, column=0, sticky="w", pady=(12, 0))
 
             action_row = ttk.Frame(outer)
-            action_row.pack(fill="x", pady=(14, 0))
+            action_row.grid(row=4, column=0, sticky="ew", pady=(14, 0))
             self.flash_btn = ttk.Button(
                 action_row, text="Flash firmware", command=self.start_flash
             )
@@ -250,10 +259,12 @@ if tk is not None:
             self.progress = ttk.Progressbar(
                 outer, mode="determinate", maximum=1, value=0
             )
-            self.progress.pack(fill="x", pady=(12, 4))
-            ttk.Label(
+            self.progress.grid(row=5, column=0, sticky="ew", pady=(12, 4))
+            self._status_label = ttk.Label(
                 outer, textvariable=self._status, justify="left"
-            ).pack(fill="x")
+            )
+            self._status_label.grid(row=6, column=0, sticky="ew", pady=(0, 2))
+            self._wrap_labels.append(self._status_label)
             self._update_controls()
 
         # ------------------------------------------------------------- image/UI

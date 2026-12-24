@@ -121,11 +121,13 @@ When cutting a new release:
    `__DATE__` format) with LLVM 16, and verify the resulting size and hash.
    CI uses Ubuntu 24.04 `clang-16`/`lld-16` as the canonical release
    toolchain.
-3. Add release notes at `docs/releases/vX.Y.Z.md` and link them from
-   `docs/README.md`. Include the release summary, included artifacts, flashing
-   and first-boot notes, validation scope and credits. Keep artifact-specific
-   values in the release notes and tag metadata rather than hand-maintained
-   README tables.
+3. Copy `docs/release-notes-template.md` to `docs/releases/vX.Y.Z.md`, fill it
+   in and link it from `docs/README.md`. Start with `## Highlights` (no H1
+   release title), list user-visible fixes under `OpenLCR firmware`, `Flasher
+   GUI` and `Tooling, updater and build`, and include the artifact table with
+   sizes/SHA-256, flashing/first-boot notes, verification scope and credits.
+   Keep artifact-specific values in the release notes and tag metadata rather
+   than hand-maintained README tables.
 4. Create an annotated tag whose message starts with `OpenLCR vX.Y.Z` and
    includes the release summary plus these machine-readable fields:
 
