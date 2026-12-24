@@ -1,15 +1,14 @@
 <h1 align="center">OpenLCR-P1</h1>
 
 <p align="center">
-  <strong>Open-source replacement firmware and tooling for the FNIRSI LCR-P1 component tester</strong><br>
-  <sub>NSING N32G032 · Cortex-M0 · 128×128 LCD</sub>
+  <strong>Open-source C firmware implementation and tooling for the FNIRSI LCR-P1 component tester</strong><br>
 </p>
 
 <p align="center">
   <img src="docs/images/boot.webp" alt="FNIRSI LCR-P1 booting OpenLCR v1.0.0" width="560">
 </p>
 
-<p align="center"><sub><em>OpenLCR running on the original FNIRSI LCR-P1 hardware.</em></sub></p>
+<p align="center"><sub><em>FNIRSI LCR-P1 booting OpenLCR v1.0.0.</em></sub></p>
 
 <p align="center">
   <a href="#read-this-before-flashing"><strong>Read before flashing</strong></a> ·
@@ -17,39 +16,53 @@
   <a href="docs/gallery.md"><strong>Photo gallery</strong></a>
 </p>
 
-> **Independent community project.** OpenLCR is not affiliated with, sponsored
-> by, or endorsed by FNIRSI. The project is provided under the [MIT License](LICENSE).
+> **Disclaimer:** OpenLCR is not affiliated with, sponsored
+> by, or endorsed by FNIRSI. The project is provided as-is under the [MIT License](LICENSE).
 > Flashing modifies your tester and is done entirely at your own risk.
 
-OpenLCR is a standalone C11 firmware for the FNIRSI LCR-P1 that keeps stock-style
-component measurements and adds a Tools menu, Continuity / Live R / Potentiometer /
-DHT manual modes, Zener Diode mode, multi-protocol IR decoding, and an optional
-**PC Mode** with a compact binary USB serial protocol. Linux and Windows CLI and
-flasher GUI tools are included.
+## What is OpenLCR?
+
+OpenLCR replaces the original firmware, keeps the familiar component testing experience while adding new measurement modes, USB connectivity and more control over your device.
+
+This project started with a simple question: what else could this little tester do with its own open-source firmware?
+
+After reverse-engineering the hardware and firmware update protocol, OpenLCR was born.
 
 ## What OpenLCR improves
 
-- **Open and inspectable:** the C11 application, linker script, calibration and
-  PC-link protocol are source-available and covered by host/firmware tests.
-- **More bench modes:** live Continuity, Live R, Potentiometer and DHT modes, a
-  dedicated Zener screen, multi-protocol IR decoding and an organized Tools menu
-  alongside stock-style component measurements.
-- **Faster manual checks:** active-pair fast paths, periodic full-pair rescans
-  and compact partial redraws keep live readings responsive.
-- **Optional PC connectivity:** an explicit, bounded binary USB protocol (inert
-  in standalone use) for automation, diagnostics, live values, IR history and
-  raw engine snapshots, with Linux/Windows CLI and flasher GUI support.
-- **Safer, clearer flashing:** dry-run inspection, stock recovery image support,
-  explicit CH341 port selection, device confirmation and open-socket calibration
-  rules are documented and enforced.
-- **Better diagnostics:** readable build/version metadata, image layout/vector
-  checks, carrier packaging, hardware regression scripts and CI keep changes
-  testable before they reach a tester.
+### New features
+
+- **Continuity testing** with audible feedback and adjustable threshold
+- **Live resistance measurements** with real-time readings
+- **Potentiometer testing** and diagnostics
+- **DHT11/DHT22 sensor support** with automatic pinout and type detection
+- **Tools menu** with persistent settings
+- **USB PC Mode** with [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion) support
+
+### Improvements
+
+- Faster automatic component detection and probe discharge
+- Redesigned Zener diode measurement screen
+- Extended IR protocol support (Samsung, Sony SIRC, RC5 and RC6 mode 0)
+- IR repeat handling and duplicate frame suppression
+- Optimized LCD rendering with partial screen updates
+- Revised calibration workflow with result validation
+- Adjustable auto-off timeout and buzzer control
+- More reliable low-battery detection
+
+### Firmware and tooling
+
+- Open-source firmware written in C11
+- Documented USB communication protocol
+- Cross-platform command-line tools for Linux and Windows
+- Firmware flasher with Python Tkinter GUI
+- Firmware validation and dry-run support
+- Automated testing and reproducible builds
+
+**Note:** External battery voltage measurement has been intentionally removed for safety reasons. Internal battery monitoring remains available.
 
 Scope boundaries and deferred hardware work are tracked in the
-[roadmap](docs/project/roadmap.md). **Only intentionally omitted stock function:**
-external battery-voltage measurement was removed after the safety/benefit audit;
-internal low-battery supervision and the PC Mode internal battery estimate remain.
+[roadmap](docs/project/roadmap.md).
 
 ## OpenLCR in action
 
@@ -74,9 +87,9 @@ flashing, you accept these risks:**
   port, or error may prevent normal boot. Recovery depends on the stock bootloader
   and a known-good stock image, and is **not guaranteed**. Only flash a tester you
   are prepared to recover or replace.
-- **Every flash erases calibration and settings.** The final flash page holds both.
-  After flashing, first boot runs open-socket calibration: keep all three sockets
-  empty, or short-press **ZENER/MODE** to skip it and save safe defaults.
+- **Flashing overwrites the stock calibration region.** Due to the limited flash on
+  the device and the different calibration sceheme OpenLCR uses, the stock calibration
+  region is overwritten. The effects of doing so, remain unknown. **Proceed at your own risk.**
 - **There is no firmware read-back or verified checksum in the stock updater
   protocol.** The bootloader acknowledgement only confirms its narrow vendor reply
   rule; it does **not** prove the firmware was written correctly.
@@ -94,6 +107,11 @@ flashing, you accept these risks:**
 - **No warranty.** The firmware and tooling are provided “as is” under the
   [MIT License](LICENSE), without warranty of any kind. Flash and use them at your
   own risk.
+
+If you lack the technical knowledge to understand any of the above, then do **NOT** proceed
+with modifying your tester. Doing so may void your warranty and even render your tester useless!
+By proceeding, you acknowledge the risks associated with flashing a custom firmware and accept
+you are 100% on your own. **You have been warned!**
 
 Before flashing, keep a known-good copy of the bundled stock image
 `APP_LCR-P1-EN_V1.2.0_261111.bin` somewhere safe and read
