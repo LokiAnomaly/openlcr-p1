@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing annotated release tag (for example v1.1.0)
+        description: Existing annotated release tag
         required: true
         type: string
 
