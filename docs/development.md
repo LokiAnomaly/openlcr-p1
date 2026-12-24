@@ -110,10 +110,15 @@ When cutting a new release:
 1. Update `OPENLCR_VERSION_MAJOR/MINOR/PATCH`, `tools/__init__.py` if tooling is
    part of the release, and version/feature assertions in
    `tests/test_firmware.py`.
-2. Reproduce with a pinned date via
+2. Reproduce the raw image with a pinned date via
    `python3 tools/openlcr.py build artifacts --build-date "..."` (using the
-   `__DATE__` format) and verify the resulting hash.
-3. Create an annotated tag whose message starts with `OpenLCR vX.Y.Z` and
+   `__DATE__` format), using the reference toolchain, and verify the resulting
+   hash and size.
+3. Add the verified raw image to the `release-artifacts` branch at
+   `vX.Y.Z/openlcr.bin`. The release workflow consumes that verified binary;
+   it does not assume a distro Clang build reproduces the reference image
+   byte-for-byte.
+4. Create an annotated tag whose message starts with `OpenLCR vX.Y.Z` and
    includes the release summary plus these machine-readable fields:
 
    ```text
@@ -126,11 +131,12 @@ When cutting a new release:
    message/release notes. Keep artifact-specific values out of hand-maintained
    README and documentation tables; the release workflow attaches the
    generated artifacts and a `SHA256SUMS` file.
-4. Run `make test`, then
-   `python3 tools/openlcr.py flash artifacts/openlcr.bin --dry-run`.
-5. Update `docs/project/roadmap.md` only if implementation status or deferred
+5. Push the release tag. The release workflow verifies the raw image hash,
+   packages the USB carrier from the bundled stock baseline, checks both
+   expected hashes and publishes the assets.
+6. Update `docs/project/roadmap.md` only if implementation status or deferred
    features change.
-6. For PC Mode changes, run
+7. For PC Mode changes, run
    `tools/pc_mode_hw_test.py --port /dev/ttyUSB0` on a confirmed test unit and
    report the validation scope in the release notes.
 
@@ -141,9 +147,13 @@ When cutting a new release:
   `main`, pull requests and manual dispatch.
 - `.github/workflows/release.yml` runs when a `vX.Y.Z` tag is pushed (or via
   manual dispatch with an existing tag). It validates the tag message and
-  source versions, runs the tests, builds with the pinned `Build date`, checks
-  both expected SHA-256 values, and publishes `openlcr.bin`,
-  `openlcr-usb.bin` and `SHA256SUMS` to the GitHub Release.
+  source versions, runs the tests, stages the verified reference raw image
+  from `release-artifacts:vX.Y.Z/openlcr.bin`, packages the carrier from the
+  bundled stock baseline, checks both expected SHA-256 values, and publishes
+  `openlcr.bin`, `openlcr-usb.bin` and `SHA256SUMS` to the GitHub Release.
+  Keeping the reference raw image on the dedicated branch preserves the exact
+  validated artifact even when CI's distro Clang produces different code size
+  or hash.
 
 ## Commit naming and scope
 

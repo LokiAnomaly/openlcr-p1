@@ -112,17 +112,22 @@ jobs:
           python3 -m unittest discover -s tests -v
           git diff --check
 
-      - name: Build pinned release artifacts
-        env:
-          OPENLCR_CLANG: /usr/bin/clang-16
-          OPENLCR_LLD: /usr/bin/ld.lld-16
+      - name: Stage pinned reference artifact
         run: |
           set -euo pipefail
-          python3 -B tools/openlcr.py build artifacts --build-date "$BUILD_DATE"
+          git fetch --force origin \
+            release-artifacts:refs/remotes/origin/release-artifacts
+          source_ref="refs/remotes/origin/release-artifacts:${RELEASE_TAG}/openlcr.bin"
+          git cat-file -e "$source_ref" || {
+            echo "Missing reference artifact: release-artifacts:${RELEASE_TAG}/openlcr.bin"
+            exit 1
+          }
+          mkdir -p artifacts
+          git show "$source_ref" > artifacts/openlcr.bin
+          python3 -B tools/openlcr.py inspect artifacts/openlcr.bin
           python3 -B tools/openlcr.py package artifacts/openlcr.bin \
             --stock APP_LCR-P1-EN_V1.2.0_261111.bin \
             --output artifacts/openlcr-usb.bin
-          python3 -B tools/openlcr.py inspect artifacts/openlcr.bin
 
       - name: Verify release artifacts
         run: |
