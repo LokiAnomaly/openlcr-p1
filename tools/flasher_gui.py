@@ -20,15 +20,26 @@ from tools.openlcr import carrier_info_lines, image_info_lines
 
 try:
     import tkinter as tk
-    from tkinter import filedialog, messagebox, ttk
+    from tkinter import filedialog, font as tkfont, messagebox, ttk
 except ImportError:  # pragma: no cover - depends on the Python/Tk package
     tk = None
     filedialog = None
+    tkfont = None
     messagebox = None
     ttk = None
 
 APP_TITLE = "OpenLCR Flasher"
 POLL_MS = 50
+
+UI_BG = "#f3f5f8"
+UI_SURFACE = "#ffffff"
+UI_BORDER = "#d4dce6"
+UI_TEXT = "#17212f"
+UI_MUTED = "#526174"
+UI_ACCENT = "#2563eb"
+UI_SUCCESS = "#15803d"
+UI_WARNING = "#9a5b00"
+UI_DANGER = "#b91c1c"
 
 
 def load_flash_plan(
@@ -108,12 +119,112 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 if tk is not None:
+    class ConfirmCheck(tk.Frame):
+        """Large clickable checkbox aligned with wrapped confirmation text."""
+
+        def __init__(self, master, text, variable, command=None):
+            super().__init__(master, background=UI_BG, highlightthickness=0, bd=0)
+            self.variable = variable
+            self.command = command
+            self._enabled = True
+            self._hover = False
+            self._font = tkfont.nametofont("TkDefaultFont").copy()
+            self._font.configure(size=max(abs(int(self._font.actual("size"))), 10))
+            self.canvas = tk.Canvas(
+                self, width=26, height=26, background=UI_BG,
+                highlightthickness=0, bd=0, cursor="hand2", takefocus=1,
+            )
+            self.canvas.grid(row=0, column=0, sticky="w", padx=(0, 10))
+            self.label = tk.Label(
+                self, text=text, background=UI_BG, foreground=UI_TEXT,
+                font=self._font, justify="left", anchor="w", cursor="hand2",
+            )
+            self.label.grid(row=0, column=1, sticky="ew")
+            self.grid_columnconfigure(1, weight=1)
+            for widget in (self, self.canvas, self.label):
+                widget.bind("<Button-1>", self._on_click)
+            self.canvas.bind("<space>", self._on_key)
+            self.canvas.bind("<Return>", self._on_key)
+            self.canvas.bind("<Enter>", self._on_enter)
+            self.canvas.bind("<Leave>", self._on_leave)
+            self.canvas.bind("<FocusIn>", self._on_focus)
+            self.canvas.bind("<FocusOut>", self._on_focus)
+            self._trace = variable.trace_add("write", self._on_var)
+            self._draw()
+
+        def _on_var(self, *_args):
+            self._draw()
+
+        def _on_click(self, _event=None):
+            self.canvas.focus_set()
+            self.toggle()
+
+        def _on_key(self, _event=None):
+            self.toggle()
+            return "break"
+
+        def _on_enter(self, _event=None):
+            self._hover = True
+            self._draw()
+
+        def _on_leave(self, _event=None):
+            self._hover = False
+            self._draw()
+
+        def _on_focus(self, _event=None):
+            self._draw()
+
+        def toggle(self):
+            if not self._enabled:
+                return
+            self.variable.set(not bool(self.variable.get()))
+            if self.command is not None:
+                self.command()
+
+        def set_enabled(self, enabled):
+            self._enabled = bool(enabled)
+            cursor = "hand2" if self._enabled else ""
+            self.canvas.configure(cursor=cursor)
+            self.label.configure(cursor=cursor)
+            self._draw()
+
+        def _draw(self):
+            canvas = self.canvas
+            canvas.delete("all")
+            checked = bool(self.variable.get())
+            focused = canvas.focus_get() is canvas
+            if not self._enabled:
+                fill, outline, mark, text_color = "#e7ecf3", "#c3cedd", "#94a3b8", "#94a3b8"
+            elif checked:
+                fill, outline, mark, text_color = UI_ACCENT, UI_ACCENT, "#ffffff", UI_TEXT
+            else:
+                outline = UI_ACCENT if (self._hover or focused) else "#64748b"
+                fill, mark, text_color = "#ffffff", UI_ACCENT, UI_TEXT
+            x1, y1, x2, y2, radius = 2, 2, 24, 24, 5
+            points = [
+                x1 + radius, y1, x2 - radius, y1, x2, y1,
+                x2, y1 + radius, x2, y2 - radius, x2, y2,
+                x2 - radius, y2, x1 + radius, y2, x1, y2,
+                x1, y2 - radius, x1, y1 + radius, x1, y1,
+            ]
+            canvas.create_polygon(
+                points, smooth=True, splinesteps=12,
+                fill=fill, outline=outline, width=1.5,
+            )
+            if checked:
+                canvas.create_line(
+                    8, 13, 11.5, 17, 18, 8.5,
+                    fill=mark, width=2.5, capstyle="round", joinstyle="round",
+                )
+            self.label.configure(foreground=text_color)
+
     class FlasherApp(tk.Tk):
         def __init__(self, initial_image: Path | None = None):
             super().__init__()
+            self._init_style()
             self.title(f"{APP_TITLE} {__version__}")
-            self.geometry("900x760")
-            self.minsize(760, 640)
+            self.geometry("920x808")
+            self.minsize(800, 680)
 
             self._queue: queue.Queue[tuple] = queue.Queue()
             self._ports: list[flasher.Port] = []
@@ -136,22 +247,72 @@ if tk is not None:
             self._poll_job = self.after(POLL_MS, self._poll_queue)
 
         # -------------------------------------------------------------- layout
+        def _init_style(self) -> None:
+            self.configure(background=UI_BG)
+            style = ttk.Style(self)
+            if "clam" in style.theme_names():
+                style.theme_use("clam")
+            default_font = tkfont.nametofont("TkDefaultFont")
+            family = default_font.actual("family")
+            size = max(abs(int(default_font.actual("size"))), 10)
+            style.configure(".", background=UI_BG, foreground=UI_TEXT, font=default_font)
+            style.configure("TFrame", background=UI_BG)
+            style.configure("TLabelframe", background=UI_BG, bordercolor=UI_BORDER,
+                            lightcolor=UI_BG, darkcolor=UI_BG, borderwidth=1,
+                            relief="solid")
+            style.configure("TLabelframe.Label", background=UI_BG, foreground=UI_TEXT,
+                            font=(family, size, "bold"))
+            style.configure("TLabel", background=UI_BG, foreground=UI_TEXT)
+            style.configure("Muted.TLabel", background=UI_BG, foreground=UI_MUTED)
+            style.configure("Success.TLabel", background=UI_BG, foreground=UI_SUCCESS)
+            style.configure("Warning.TLabel", background=UI_BG, foreground=UI_WARNING)
+            style.configure("Error.TLabel", background=UI_BG, foreground=UI_DANGER)
+            style.configure("TButton", padding=(10, 2))
+            style.configure("Accent.TButton", background=UI_ACCENT, foreground="#ffffff",
+                            padding=(12, 2), borderwidth=1)
+            style.map(
+                "Accent.TButton",
+                background=[("disabled", "#dbe3ee"), ("pressed", "#1d4ed8"),
+                            ("active", "#1d4ed8")],
+                foreground=[("disabled", "#64748b")],
+            )
+            style.configure("Flash.Horizontal.TProgressbar", troughcolor="#dce4ee",
+                            background=UI_ACCENT, bordercolor=UI_BORDER,
+                            lightcolor=UI_ACCENT, darkcolor=UI_ACCENT, thickness=14)
+            style.configure("TEntry", fieldbackground=UI_SURFACE,
+                            padding=(8, 3),
+                            bordercolor=UI_BORDER, lightcolor=UI_BORDER,
+                            darkcolor=UI_BORDER)
+            style.configure("TCombobox", fieldbackground=UI_SURFACE,
+                            background=UI_SURFACE, arrowcolor=UI_MUTED,
+                            padding=(8, 3),
+                            bordercolor=UI_BORDER, lightcolor=UI_BORDER,
+                            darkcolor=UI_BORDER)
+            style.map("TCombobox", fieldbackground=[("readonly", UI_SURFACE)])
+
         def _build_ui(self) -> None:
-            outer = ttk.Frame(self, padding=14)
+            outer = ttk.Frame(self, padding=16)
             outer.pack(fill="both", expand=True)
             outer.grid_columnconfigure(0, weight=1)
             outer.grid_rowconfigure(1, weight=1)
             self._wrap_labels: list[ttk.Label] = []
 
             def reflow(event) -> None:
-                width = max(300, event.width - 30)
+                width = max(300, event.width - 44)
                 for widget in self._wrap_labels:
                     widget.configure(wraplength=width)
+                confirm = getattr(self, "confirm_check", None)
+                if confirm is not None:
+                    confirm.label.configure(wraplength=max(220, width - 42))
 
             outer.bind("<Configure>", reflow, add="+")
 
+            warning_frame = ttk.LabelFrame(
+                outer, text="Before flashing", padding=(10, 8)
+            )
+            warning_frame.grid(row=0, column=0, sticky="ew")
             self._warning = ttk.Label(
-                outer,
+                warning_frame,
                 text=(
                     "Flashing replaces the tester firmware. Every flash erases "
                     "calibration and settings. The CH341 USB bridge is generic: "
@@ -160,7 +321,7 @@ if tk is not None:
                 ),
                 justify="left",
             )
-            self._warning.grid(row=0, column=0, sticky="ew")
+            self._warning.pack(fill="x")
             self._wrap_labels.append(self._warning)
 
             image_frame = ttk.LabelFrame(
@@ -183,13 +344,21 @@ if tk is not None:
             info_holder.pack(fill="both", expand=True, pady=(8, 0))
             self.info_text = tk.Text(
                 info_holder,
-                height=8,
+                height=9,
                 wrap="word",
                 font="TkFixedFont",
                 state="disabled",
-                relief="flat",
+                relief="solid",
                 borderwidth=1,
-                highlightthickness=0,
+                highlightthickness=1,
+                highlightbackground=UI_BORDER,
+                highlightcolor=UI_ACCENT,
+                background=UI_SURFACE,
+                foreground=UI_TEXT,
+                selectbackground="#dbeafe",
+                selectforeground=UI_TEXT,
+                padx=8,
+                pady=6,
             )
             info_scroll = ttk.Scrollbar(
                 info_holder, orient="vertical", command=self.info_text.yview
@@ -230,26 +399,28 @@ if tk is not None:
             )
             self.refresh_btn.pack(side="left")
             self._port_status_label = ttk.Label(
-                port_frame, textvariable=self._port_status, justify="left"
+                port_frame, textvariable=self._port_status, justify="left",
+                style="Muted.TLabel",
             )
             self._port_status_label.pack(fill="x", pady=(6, 0))
             self._wrap_labels.append(self._port_status_label)
 
-            self.confirm_check = ttk.Checkbutton(
+            self.confirm_check = ConfirmCheck(
                 outer,
                 text=(
                     "I confirm this is an FNIRSI LCR-P1 in upgrade mode and I "
                     "accept the flashing risks."
                 ),
                 variable=self._confirm,
-                command=self._update_controls,
+                command=self._on_confirm_changed,
             )
-            self.confirm_check.grid(row=3, column=0, sticky="w", pady=(12, 0))
+            self.confirm_check.grid(row=3, column=0, sticky="ew", pady=(14, 0))
 
             action_row = ttk.Frame(outer)
             action_row.grid(row=4, column=0, sticky="ew", pady=(14, 0))
             self.flash_btn = ttk.Button(
-                action_row, text="Flash firmware", command=self.start_flash
+                action_row, text="Flash firmware", command=self.start_flash,
+                style="Accent.TButton",
             )
             self.flash_btn.pack(side="left")
             self.close_btn = ttk.Button(
@@ -258,11 +429,13 @@ if tk is not None:
             self.close_btn.pack(side="right")
 
             self.progress = ttk.Progressbar(
-                outer, mode="determinate", maximum=1, value=0
+                outer, mode="determinate", maximum=1, value=0,
+                style="Flash.Horizontal.TProgressbar",
             )
-            self.progress.grid(row=5, column=0, sticky="ew", pady=(12, 4))
+            self.progress.grid(row=5, column=0, sticky="ew", pady=(12, 6))
             self._status_label = ttk.Label(
-                outer, textvariable=self._status, justify="left"
+                outer, textvariable=self._status, justify="left",
+                style="Muted.TLabel",
             )
             self._status_label.grid(row=6, column=0, sticky="ew", pady=(0, 2))
             self._wrap_labels.append(self._status_label)
@@ -352,45 +525,74 @@ if tk is not None:
                 self._selected_port = None
             self._update_port_status()
             self._update_controls()
+            self._set_ready_status()
 
         def _on_port_selected(self, _event=None) -> None:
             label = self.port_combo.get()
             self._selected_port = self._port_labels.get(label)
             self._update_port_status()
             self._update_controls()
+            self._set_ready_status()
+
+        def _on_confirm_changed(self) -> None:
+            self._update_controls()
+            self._set_ready_status()
+
+        def _set_ready_status(self) -> None:
+            if self._busy or self._image is None or self._carrier is None:
+                return
+            port_ok = (
+                self._selected_port is not None
+                and port_validation_error(self._selected_port) is None
+            )
+            if port_ok and self._confirm.get():
+                self._status.set("Ready to flash. Click Flash firmware to continue.")
+            elif port_ok:
+                self._status.set(
+                    "Image validated and port selected. Confirm to enable flashing."
+                )
+            else:
+                self._status.set(
+                    "Image validated. Select a CH341 port and confirm before flashing."
+                )
 
         def _update_port_status(self) -> None:
             if self._port_error is not None:
                 self._port_status.set(
                     f"Could not enumerate serial ports: {self._port_error}"
                 )
+                self._port_status_label.configure(style="Error.TLabel")
                 return
             if not self._ports:
                 self._port_status.set(
                     "No CH341 candidate detected. Put the tester in upgrade mode "
                     "and click Refresh."
                 )
+                self._port_status_label.configure(style="Warning.TLabel")
                 return
             port = self._selected_port
             if port is None:
                 self._port_status.set(
                     f"{len(self._ports)} CH341 candidate(s) detected; select one."
                 )
+                self._port_status_label.configure(style="Muted.TLabel")
                 return
             error = port_validation_error(port)
             if error:
                 self._port_status.set(f"Unsupported device: {error}")
+                self._port_status_label.configure(style="Error.TLabel")
             else:
                 self._port_status.set(
                     f"Selected {port.path} ({port.vendor}:{port.product})."
                 )
+                self._port_status_label.configure(style="Success.TLabel")
 
         def _update_controls(self) -> None:
             idle_state = "disabled" if self._busy else "normal"
             self.browse_btn.configure(state=idle_state)
             self.refresh_btn.configure(state=idle_state)
             self.port_combo.configure(state="disabled" if self._busy else "readonly")
-            self.confirm_check.configure(state=idle_state)
+            self.confirm_check.set_enabled(not self._busy)
             self.close_btn.configure(state="disabled" if self._busy else "normal")
             port_ok = (
                 self._selected_port is not None

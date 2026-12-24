@@ -131,7 +131,7 @@ Windows (also available as `tools/openlcr.py gui`). See the
 Linux and Windows flasher executables are also published with tagged releases.
 
 <p align="center">
-  <img src="docs/images/flasher-gui.png" alt="OpenLCR Flasher GUI showing image validation and CH341 port selection" width="520">
+  <img src="docs/images/flasher-gui.png" alt="OpenLCR Flasher GUI showing validated firmware, selected CH341 port and confirmed flashing" width="520">
 </p>
 <p align="center"><sub><em>OpenLCR Flasher: local image validation, CH341 port selection and confirmed flashing.</em></sub></p>
 

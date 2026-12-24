@@ -202,6 +202,17 @@ class FlasherGuiTkTests(unittest.TestCase):
         warning.assert_called_once()
         self.assertTrue(self.app.winfo_exists())
 
+    def test_confirm_checkbox_toggles_and_honours_disabled_state(self):
+        self.assertFalse(self.app._confirm.get())
+        self.app.confirm_check.toggle()
+        self.assertTrue(self.app._confirm.get())
+        self.app.confirm_check.set_enabled(False)
+        self.app.confirm_check.toggle()
+        self.assertTrue(self.app._confirm.get())
+        self.app.confirm_check.set_enabled(True)
+        self.app.confirm_check.toggle()
+        self.assertFalse(self.app._confirm.get())
+
 
 if __name__ == "__main__":
     unittest.main()
