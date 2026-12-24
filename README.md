@@ -59,7 +59,8 @@ only need:
 
 - a Linux or Windows PC with Python 3.11+
 - a **data-capable** USB cable
-- the repository’s flashing tool (`tools/openlcr.py`)
+- the repository’s flashing tool (`tools/openlcr.py`), or the packaged
+  `openlcr-tools-vX.Y.Z.zip` when included in the release
 - the download file, for example `~/Downloads/openlcr.bin`
 
 The commands below use Linux paths; Windows users should read the
@@ -258,6 +259,7 @@ walkthrough, permission help, calibration behavior, and recovery limitations.
 | `Makefile` | Shortcuts: `build`, `package`, `test`, `clean`. |
 | `docs/` | Firmware, hardware, protocol and project documentation. |
 | `docs/README.md` | Documentation index by topic. |
+| `docs/releases/` | Versioned release notes rendered on GitHub Releases. |
 | `tests/` | Host logic, PC-link, build reproducibility, updater, packaging and docs tests. |
 | `artifacts/` | Generated build output (git-ignored). |
 | `APP_LCR-P1-EN_V1.2.0_261111.bin` | Official FNIRSI stock v1.2.0 image used as carrier baseline and recovery image. |

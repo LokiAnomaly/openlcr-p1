@@ -70,6 +70,13 @@ Reserved protocol growth points stay opt-in/append-only: `RAW_IR`/
 new capabilities/result kinds. Normal standalone serial carries no protocol and
 remains silent.
 
+## Flasher GUI
+
+A small cross-platform flasher GUI is planned around the existing
+`tools/openlcr.py` inspect/ports/flash workflow. When available, its platform
+builds will be attached to the same firmware GitHub Release and included in
+`SHA256SUMS`; it is separate from the OpenLCR Companion desktop application.
+
 ## Recovery and hardware verification gates
 
 - Automated flash read-back, a formal known-reference stock baseline and

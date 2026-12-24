@@ -8,6 +8,10 @@ The desktop host implementation for the optional PC-link protocol lives in the
 separate [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion)
 repository.
 
+GitHub Releases also provide `openlcr-tools-vX.Y.Z.zip`, a standalone bundle
+containing this `tools/` directory, the firmware sources, the bundled stock
+recovery image and documentation for use without cloning the repository.
+
 The internal modules are kept separate by responsibility:
 
 | Path | Role |

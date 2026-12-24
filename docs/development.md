@@ -8,8 +8,9 @@ in the [Firmware developer guide](../firmware/README.md).
 
 - Linux or Windows host (see [Windows notes](../README.md#windows))
 - Python 3.11+
-- Clang and `ld.lld` for `thumbv6m-none-eabi` (LLVM 16 is the CI baseline;
-  newer releases also build; `OPENLCR_CLANG` / `OPENLCR_LLD` override `PATH`)
+- Clang and `ld.lld` for `thumbv6m-none-eabi` (install your distribution's
+  Clang/LLD packages, or use LLVM 16; `OPENLCR_CLANG` / `OPENLCR_LLD` override
+  `PATH`)
 - `gcc` optional for the host C logic test
 
 Run the baseline checks:
