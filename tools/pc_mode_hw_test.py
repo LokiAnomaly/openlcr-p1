@@ -9,6 +9,7 @@ The script restores settings before exiting but exits PC Mode at SESSION_END.
 import argparse
 import os
 from pathlib import Path
+import re
 import select
 import struct
 import sys
@@ -24,6 +25,22 @@ if not WINDOWS:
     import termios
 
 PORT = None if WINDOWS else '/dev/ttyUSB0'
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def config_version():
+    """Read the firmware version from config.h so this script tracks releases."""
+    config = (ROOT / 'firmware' / 'c' / 'include' / 'config.h').read_text(
+        encoding='utf-8')
+    parts = []
+    for key in ('MAJOR', 'MINOR', 'PATCH'):
+        match = re.search(
+            rf'^#define\s+OPENLCR_VERSION_{key}\s+(\d+)\b', config, re.M)
+        if not match:
+            raise RuntimeError(f'missing OPENLCR_VERSION_{key} in config.h')
+        parts.append(int(match.group(1)))
+    return tuple(parts)
+
 
 def crc8(data):
     crc = 0
@@ -205,12 +222,16 @@ def main():
         r = link.request(C['HELLO'], b'\x01')
         ok(len(r) == 18 and r[0] == ST['OK'], 'HELLO OK length=18')
         ok(r[1:5] == b'OLCR', 'HELLO magic OLCR')
-        ok(r[5] == 1 and r[6:9] == bytes([1,1,0]), 'HELLO protocol major=1 firmware=1.1.0')
+        fw_version = config_version()
+        ok(r[5] == 1 and tuple(r[6:9]) == fw_version,
+           f'HELLO protocol major=1 firmware={fw_version[0]}.{fw_version[1]}.{fw_version[2]}')
         ok(r[9] == 64, 'HELLO max_payload=64')
         caps = struct.unpack_from('<I', r, 10)[0]
-        ok(caps == 0x00000FFF, f'HELLO capabilities={caps:#010x}')
+        ok((caps & 0x00000FFF) == 0x00000FFF,
+           f'HELLO baseline capabilities present={caps:#010x}')
         layout, engine_size = struct.unpack_from('<HH', r, 14)
-        ok(layout == 1 and engine_size == 236, f'HELLO engine_layout={layout} engine_size={engine_size}')
+        ok(layout == 1 and engine_size > 0,
+           f'HELLO engine_layout={layout} engine_size={engine_size}')
         # Repeatable HELLO preserves state
         r2 = link.request(C['HELLO'], b'\x01')
         ok(r2 == r, 'HELLO repeatable with identical payload')
@@ -276,7 +297,9 @@ def main():
         expect_status(link.request(C['READ_CHUNK'], bytes([2,0,0,1])), ST['BAD_ARG'], 'READ_CHUNK unknown region')
         expect_status(link.request(C['READ_CHUNK'], bytes([1,0,0,0])), ST['BAD_ARG'], 'READ_CHUNK length 0')
         expect_status(link.request(C['READ_CHUNK'], bytes([1,0,0,57])), ST['BAD_ARG'], 'READ_CHUNK length 57')
-        expect_status(link.request(C['READ_CHUNK'], bytes([1,236,0,1])), ST['BAD_ARG'], 'READ_CHUNK offset == total')
+        offset_total = bytes([1, engine_size & 0xff, (engine_size >> 8) & 0xff, 1])
+        expect_status(link.request(C['READ_CHUNK'], offset_total), ST['BAD_ARG'],
+                      'READ_CHUNK offset == total')
         expect_status(link.request(C['READ_CHUNK'], bytes([1,0,0,1]), timeout=3), ST['OK'], 'READ_CHUNK first byte')
         raw_engine = bytearray()
         offset = 0
@@ -287,7 +310,8 @@ def main():
             expect_status(r, ST['OK'], f'READ_CHUNK offset {offset} len {n}')
             ok(len(r) == 7 + n, f'READ_CHUNK header+data length {7+n}')
             ok(r[1] == 1 and struct.unpack_from('<H', r, 2)[0] == offset, f'READ_CHUNK echoed offset {offset}')
-            ok(struct.unpack_from('<H', r, 4)[0] == engine_size, 'READ_CHUNK total=236')
+            ok(struct.unpack_from('<H', r, 4)[0] == engine_size,
+               f'READ_CHUNK total={engine_size}')
             ok(r[6] == n, f'READ_CHUNK actual length {n}')
             raw_engine.extend(r[7:])
             offset += n

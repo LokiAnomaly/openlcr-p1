@@ -193,6 +193,26 @@ class WindowsPortTests(unittest.TestCase):
                 u.choose_port("COM1")
             self.assertIsInstance(u.open_serial(Path("COM10")), win32serial.WindowsSerial)
 
+    def test_validate_flash_port_requires_ch341_vid_pid(self):
+        good = u.Port(Path("COM10"), "1a86", "7523", "CH341SER_A64", "USB-SERIAL CH340")
+        bad = u.Port(Path("COM3"), "1a86", "7522", "CH341SER", "other WCH device")
+        u.validate_flash_port(good)
+        with self.assertRaisesRegex(u.UpdaterError, "expected 1a86:7523"):
+            u.validate_flash_port(bad)
+
+    def test_frozen_resource_root_for_pyinstaller(self):
+        with patch.object(sys, "frozen", True, create=True), \
+                patch.object(sys, "_MEIPASS", "/tmp/openlcr-meipass", create=True):
+            self.assertEqual(u._resource_root(), Path("/tmp/openlcr-meipass"))
+
+    def test_hardware_script_tracks_project_version(self):
+        from tools import __version__
+        from tools import pc_mode_hw_test
+        self.assertEqual(
+            pc_mode_hw_test.config_version(),
+            tuple(int(part) for part in __version__.split(".")),
+        )
+
 
 @unittest.skipIf(sys.platform == "win32", "needs a POSIX pseudo-terminal")
 class TransportTests(unittest.TestCase):

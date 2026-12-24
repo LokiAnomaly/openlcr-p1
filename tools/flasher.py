@@ -29,7 +29,14 @@ if not WINDOWS:
     import fcntl
     import termios
 
-ROOT = Path(__file__).resolve().parents[1]
+def _resource_root() -> Path:
+    # PyInstaller one-file executables unpack bundled data under sys._MEIPASS.
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        return Path(sys._MEIPASS)
+    return Path(__file__).resolve().parents[1]
+
+
+ROOT = _resource_root()
 DEFAULT_STOCK = ROOT / "APP_LCR-P1-EN_V1.2.0_261111.bin"
 
 START = bytes.fromhex("ac 55 02 03")
@@ -46,6 +53,8 @@ VECTOR_WORDS = 48
 FW_NAME = "APP_LCR-P1-EN_V1.2.0_261111.bin"
 FW_LEN = 59324
 FW_SHA = "84efc69d3cf84687c3fcbd38972e70fff08b5520bcab25283a3c492099205024"
+FLASH_VID = "1a86"
+FLASH_PID = "7523"
 LOG = logging.getLogger("openlcr")
 
 
@@ -272,6 +281,15 @@ def choose_port(requested: str | None) -> Port:
     if len(ports) != 1:
         raise UpdaterError(f"Found {len(ports)} CH341 candidates; use --port to select one.")
     return ports[0]
+
+
+def validate_flash_port(port: Port) -> None:
+    """Require the tested CH341 VID/PID pair before opening the port."""
+    if (port.vendor, port.product) != (FLASH_VID, FLASH_PID):
+        raise UpdaterError(
+            f"selected port {port.path} is {port.vendor}:{port.product}; "
+            f"expected {FLASH_VID}:{FLASH_PID}"
+        )
 
 
 class LinuxSerial:

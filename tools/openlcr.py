@@ -48,30 +48,47 @@ def write_atomic(path: Path, data: bytes) -> None:
                 pass
 
 
-def print_image_info(image: flasher.Image) -> None:
+def image_info_lines(image: flasher.Image) -> list[str]:
     if image.kind == "stock":
         kind = "Stock FNIRSI LCR-P1 v1.2.0 (exact hash verified)"
     else:
         kind = "OpenLCR-P1 raw firmware"
     sp, reset = struct.unpack_from("<II", image.data, 0)
-    print(f"Type     : {kind}")
-    print(f"File     : {image.name}")
-    print(f"Size     : {len(image.data):,} bytes")
-    print(f"SHA-256  : {image.sha256}")
-    print(f"Vectors  : SP=0x{sp:08x}, reset=0x{reset:08x}")
+    lines = [
+        f"Type     : {kind}",
+        f"File     : {image.name}",
+        f"Size     : {len(image.data):,} bytes",
+        f"SHA-256  : {image.sha256}",
+        f"Vectors  : SP=0x{sp:08x}, reset=0x{reset:08x}",
+    ]
     if image.kind == "openlcr":
         total = APP_LIMIT - APP_BASE
         used = len(image.data)
-        print(f"Window   : {used:,} / {total:,} bytes used, {total - used:,} free below 0x{APP_LIMIT:08X}")
+        lines.append(
+            f"Window   : {used:,} / {total:,} bytes used, "
+            f"{total - used:,} free below 0x{APP_LIMIT:08X}"
+        )
+    return lines
+
+
+def print_image_info(image: flasher.Image) -> None:
+    print("\n".join(image_info_lines(image)))
+
+
+def carrier_info_lines(carrier: flasher.Carrier) -> list[str]:
+    lines = [
+        f"Carrier  : {len(carrier.data):,} bytes, {len(carrier.blocks)} packets, "
+        f"SHA-256 {carrier.sha256}",
+    ]
+    if carrier.final_page_erased:
+        lines.append("Final page: erased (0xFF); first boot runs calibration once")
+    else:
+        lines.append("Final page: stock final page preserved")
+    return lines
 
 
 def print_carrier_info(carrier: flasher.Carrier) -> None:
-    print(f"Carrier  : {len(carrier.data):,} bytes, {len(carrier.blocks)} packets, "
-          f"SHA-256 {carrier.sha256}")
-    if carrier.final_page_erased:
-        print("Final page: erased (0xFF); first boot runs calibration once")
-    else:
-        print("Final page: stock final page preserved")
+    print("\n".join(carrier_info_lines(carrier)))
 
 
 def print_package_result(carrier: flasher.Carrier, output: Path | None = None) -> None:
@@ -128,6 +145,11 @@ def cmd_package(args) -> int:
     return 0
 
 
+def cmd_gui(args) -> int:
+    from tools import flasher_gui
+    return flasher_gui.main([])
+
+
 def cmd_ports(args) -> int:
     ports = flasher.discover_ports()
     if not ports:
@@ -158,9 +180,7 @@ def cmd_flash(args) -> int:
         return 0
 
     port = flasher.choose_port(args.port)
-    if (port.vendor, port.product) != ("1a86", "7523"):
-        raise flasher.UpdaterError(
-            f"selected port {port.path} is {port.vendor}:{port.product}; expected 1a86:7523")
+    flasher.validate_flash_port(port)
     print(f"Target   : {port.path} ({port.vendor}:{port.product}, {port.driver})")
     print("WARNING: CH341 is a generic bridge and cannot identify the tester model.")
     print("Confirm only the LCR-P1 is connected in upgrade mode, battery charged and USB stable.")
@@ -228,6 +248,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     ports_parser = sub.add_parser("ports", help="list detected CH341 serial ports")
     ports_parser.set_defaults(func=cmd_ports)
+
+    gui_parser = sub.add_parser("gui", help="open the lightweight flasher GUI")
+    gui_parser.set_defaults(func=cmd_gui)
 
     flash_parser = sub.add_parser("flash", help="package and transfer a firmware image")
     flash_parser.add_argument("image", type=Path,
