@@ -13,32 +13,6 @@ included Python tooling runs on Linux and Windows.
 > by, or endorsed by FNIRSI. The project is provided under the [MIT License](LICENSE).
 > Flashing modifies your tester and is done entirely at your own risk.
 
-## OpenLCR vs. stock firmware
-
-OpenLCR is not a different analog front end: it keeps the stock measurement
-flow, ZIF/pinout result presentation where practical, and hardware timing
-baseline. It replaces the closed stock application with an open, auditable C11
-implementation and adds bench, connectivity and recovery capabilities around
-that measurement core.
-
-| Area | Stock FNIRSI v1.2.0 firmware | OpenLCR |
-| --- | --- | --- |
-| Source and build | Closed vendor binary | Open-source C11 firmware built with standard Clang/LLD; reproducible pinned-date builds and automated tests |
-| Component measurements | Stock automatic classification and result screens | Reuses the recovered stock measurement order, calibration path and result layout where practical; keeps a single standard firmware profile |
-| Manual bench modes | No dedicated live Continuity / Live R / Potentiometer / DHT tools | Transient Continuity, Live R, Potentiometer and DHT11/DHT22 modes with Hold/Resume, dedicated Info pages and active-pair fast sampling for Continuity/Live R |
-| Zener testing | Stock Zener path | Dedicated Zener Diode mode with explicit idle/measure/result screens, saturation handling and reverse-insertion warning |
-| IR | Stock IR decode screens | Multi-protocol IR decoding (including NEC, Samsung, Sony, RC5 and RC6) with waveform, Info, History, duplicate-frame suppression and reset |
-| Menus and settings | Limited stock menu workflow | Tools menu with Measurements, Threshold, Buzzer, Auto-off, Calibration, Diagnostics, PC Mode, Restore defaults and About; saved settings share the protected persistence page with calibration |
-| Calibration | Stock short-connector calibration flow | Open-socket calibration flow with validation, defaults fallback and safer retention of a previous valid calibration on failed recalibration |
-| USB / PC integration | Stock diagnostic serial path | Explicit opt-in **PC Mode** using USART1 and an IRQ28 RX ring: compact binary v1 protocol for control, results, manual/DHT/Pot values, IR snapshots/history, diagnostics, read-only calibration and bounded raw engine snapshots |
-| Host tooling | Vendor updater workflow | Cross-platform Python CLI and lightweight Tkinter flasher GUI: validation, dry-run, carrier packaging, explicit port/device confirmation and stock recovery |
-| Safety and power behavior | Stock power latch, backlight and low-battery handling | Retains PA8 power latch and PB9 backlight behavior; adds two-sample low-battery filtering, Hold handling, bounded serial RX and clearly documented calibration/settings persistence |
-
-Both firmwares use the same physical acquisition hardware and share the
-vendor bootloader/update protocol; OpenLCR does not add flash read-back or
-independent checksum verification. See [docs/protocols/bootloader.md](docs/protocols/bootloader.md)
-and the [recovery guide](docs/recovery.md) for those boundaries.
-
 ## What OpenLCR improves, and why it is worth using
 
 - **Open and inspectable:** the application, linker script, calibration and
@@ -70,6 +44,11 @@ this remains a community firmware project, not a certified metrology
 instrument, and analog accuracy, external fixtures, recovery read-back and
 several optional modes still require hardware characterization or remain
 deferred.
+
+**Only intentionally omitted stock function:** external battery-voltage
+measurement was removed after the safety/benefit audit. Internal low-battery
+supervision remains active, and PC Mode diagnostics expose only the internal
+battery estimate.
 
 ## Read this before flashing
 
