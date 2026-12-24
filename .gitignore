@@ -11,6 +11,8 @@
 *.pack
 *.source.bak
 /artifacts/
+/dist/
+/build/
 /vendor/
 /__pycache__/
 __pycache__/
