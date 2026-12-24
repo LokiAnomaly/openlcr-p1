@@ -91,6 +91,10 @@ py tools\flasher_gui.py               # Windows
 Optional arguments: pass an image path to preload it, or use `--version` and
 `--self-test` (useful for packaged executables).
 
+<p align="center">
+  <img src="../docs/images/flasher-gui.png" alt="OpenLCR Flasher GUI showing image validation and CH341 port selection" width="520">
+</p>
+
 Workflow:
 
 1. **Browse** for an OpenLCR raw `.bin`, the stock recovery `.bin`, or the

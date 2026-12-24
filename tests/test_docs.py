@@ -4,6 +4,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+IMG_SRC = re.compile(r"""<img\s+[^>]*src=["']([^"']+)["']""", re.IGNORECASE)
 
 
 def markdown_files():
@@ -49,6 +50,15 @@ class DocumentationTests(unittest.TestCase):
                      "firmware/README.md", "tools/README.md",
                      "docs/recovery.md"):
             self.assertIn((ROOT / path).resolve(), linked)
+
+    def test_local_image_sources_resolve(self):
+        for doc in markdown_files():
+            for src in IMG_SRC.findall(doc.read_text(encoding="utf-8")):
+                if src.startswith(("http://", "https://", "data:")):
+                    continue
+                with self.subTest(doc=str(doc.relative_to(ROOT)), src=src):
+                    self.assertTrue((doc.parent / src).resolve().exists(),
+                                    f"{doc.relative_to(ROOT)} -> {src}")
 
     def test_relative_markdown_anchors_resolve(self):
         for doc in markdown_files():

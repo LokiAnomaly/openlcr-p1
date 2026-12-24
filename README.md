@@ -13,6 +13,13 @@ included Python tooling runs on Linux and Windows.
 > by, or endorsed by FNIRSI. The project is provided under the [MIT License](LICENSE).
 > Flashing modifies your tester and is done entirely at your own risk.
 
+<p align="center">
+  <img src="docs/images/boot.webp" alt="FNIRSI LCR-P1 booting OpenLCR v1.0.0" width="600">
+</p>
+<p align="center"><em>OpenLCR running on the original FNIRSI LCR-P1 hardware.</em></p>
+
+**[Read before flashing](#read-this-before-flashing)** · [Quick start](#quick-start) · [Photo gallery](docs/gallery.md)
+
 ## What OpenLCR improves, and why it is worth using
 
 - **Open and inspectable:** the application, linker script, calibration and
@@ -49,6 +56,23 @@ deferred.
 measurement was removed after the safety/benefit audit. Internal low-battery
 supervision remains active, and PC Mode diagnostics expose only the internal
 battery estimate.
+
+## OpenLCR in action
+
+Photographs from the real device running OpenLCR. The displays show actual
+firmware output, not simulated screenshots.
+
+| Component identification | DHT22 sensor connected |
+| :---: | :---: |
+| <img src="docs/images/mosfet.webp" alt="P-channel MOSFET identification on OpenLCR" width="360"> | <img src="docs/images/dht22-sensor.webp" alt="DHT22 sensor module connected to the tester" width="360"> |
+| Stock-style component testing | Live environmental sensor support |
+
+| Manual measurements | DHT22 live readings |
+| :---: | :---: |
+| <img src="docs/images/measurements-menu.webp" alt="Measurements menu showing Continuity, Live R, DHT and Potentiometer" width="300"> | <img src="docs/images/dht22-reading.webp" alt="DHT22 display showing humidity and temperature" width="300"> |
+| Expanded measurement modes | Actual temperature and humidity readout |
+
+[More device photos, diagnostics and the first custom firmware milestone →](docs/gallery.md)
 
 ## Read this before flashing
 
@@ -91,6 +115,10 @@ Prefer a graphical flasher? The repository includes a small Tkinter utility:
 `python3 tools/flasher_gui.py` on Linux, or `py tools\flasher_gui.py` on
 Windows (also available as `tools/openlcr.py gui`). See the
 [Flasher GUI](tools/README.md#flasher-gui) section for details.
+
+<p align="center">
+  <img src="docs/images/flasher-gui.png" alt="OpenLCR Flasher GUI showing image validation and CH341 port selection" width="520">
+</p>
 
 ### Option A — Flash a prebuilt release (no compiler needed)
 
