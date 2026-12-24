@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Firmware tests (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install reference toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-16 lld-16 gcc
+          clang-16 --version
+          ld.lld-16 --version
+
+      - name: Run automated checks
+        env:
+          OPENLCR_CLANG: /usr/bin/clang-16
+          OPENLCR_LLD: /usr/bin/ld.lld-16
+        run: |
+          python3 -m unittest discover -s tests -v
+          git diff --check
+
+  windows-smoke:
+    name: Tooling smoke tests (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run platform-independent tests
+        run: python -m unittest discover -s tests -v

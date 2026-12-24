@@ -1,0 +1,167 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing annotated release tag (for example v1.1.0)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Test, build and publish release
+    runs-on: ubuntu-24.04
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install reference toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-16 lld-16 gcc
+          clang-16 --version
+          ld.lld-16 --version
+
+      - name: Validate release tag and metadata
+        run: |
+          set -euo pipefail
+          tag="$RELEASE_TAG"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "Invalid version tag: $tag"
+            exit 1
+          }
+          git fetch --force --tags origin
+          git for-each-ref "refs/tags/$tag" --format='%(contents)' > tag-message.txt
+          test -s tag-message.txt || {
+            echo "Missing annotated tag: $tag"
+            exit 1
+          }
+          python3 - "$tag" <<'PY'
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          tag = sys.argv[1]
+          version = tag.removeprefix("v")
+          message = Path("tag-message.txt").read_text(encoding="utf-8")
+          first_line = message.splitlines()[0].strip()
+          if first_line != f"OpenLCR {tag}":
+              raise SystemExit(f"tag message must start with 'OpenLCR {tag}'")
+
+          config = Path("firmware/c/include/config.h").read_text(encoding="utf-8")
+          parts = []
+          for key in ("MAJOR", "MINOR", "PATCH"):
+              match = re.search(
+                  rf"^#define\s+OPENLCR_VERSION_{key}\s+(\d+)\b", config, re.M
+              )
+              if not match:
+                  raise SystemExit(f"missing OPENLCR_VERSION_{key} in config.h")
+              parts.append(match.group(1))
+          config_version = ".".join(parts)
+          if config_version != version:
+              raise SystemExit(
+                  f"tag version {version} does not match config.h {config_version}"
+              )
+
+          tools = Path("tools/__init__.py").read_text(encoding="utf-8")
+          match = re.search(r'^__version__\s*=\s*"([^"]+)"', tools, re.M)
+          if not match or match.group(1) != version:
+              found = match.group(1) if match else "missing"
+              raise SystemExit(
+                  f"tag version {version} does not match tools/__init__.py {found}"
+              )
+
+          fields = {
+              "BUILD_DATE": r"^Build date:\s*(.+?)\s*$",
+              "EXPECTED_RAW_SHA256": r"^Raw SHA-256:\s*([0-9a-f]{64})\s*$",
+              "EXPECTED_CARRIER_SHA256": r"^Carrier SHA-256:\s*([0-9a-f]{64})\s*$",
+          }
+          values = {}
+          for key, pattern in fields.items():
+              match = re.search(pattern, message, re.M)
+              if not match:
+                  raise SystemExit(f"tag message missing required field: {key}")
+              values[key] = match.group(1)
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              for key, value in values.items():
+                  env_file.write(f"{key}={value}\n")
+          PY
+
+      - name: Run automated checks
+        env:
+          OPENLCR_CLANG: /usr/bin/clang-16
+          OPENLCR_LLD: /usr/bin/ld.lld-16
+        run: |
+          python3 -m unittest discover -s tests -v
+          git diff --check
+
+      - name: Build pinned release artifacts
+        env:
+          OPENLCR_CLANG: /usr/bin/clang-16
+          OPENLCR_LLD: /usr/bin/ld.lld-16
+        run: |
+          set -euo pipefail
+          python3 -B tools/openlcr.py build artifacts --build-date "$BUILD_DATE"
+          python3 -B tools/openlcr.py package artifacts/openlcr.bin \
+            --stock APP_LCR-P1-EN_V1.2.0_261111.bin \
+            --output artifacts/openlcr-usb.bin
+          python3 -B tools/openlcr.py inspect artifacts/openlcr.bin
+
+      - name: Verify release artifacts
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import os
+          from pathlib import Path
+
+          checks = (
+              ("openlcr.bin", Path("artifacts/openlcr.bin"), "EXPECTED_RAW_SHA256"),
+              ("openlcr-usb.bin", Path("artifacts/openlcr-usb.bin"), "EXPECTED_CARRIER_SHA256"),
+          )
+          for name, path, expected_key in checks:
+              data = path.read_bytes()
+              actual = hashlib.sha256(data).hexdigest()
+              expected = os.environ[expected_key]
+              print(f"{name}: {len(data):,} bytes, SHA-256 {actual}")
+              if actual != expected:
+                  raise SystemExit(
+                      f"{name}: SHA-256 mismatch (expected {expected}, got {actual})"
+                  )
+          PY
+          (cd artifacts && sha256sum openlcr.bin openlcr-usb.bin > SHA256SUMS)
+          cat artifacts/SHA256SUMS
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="$(head -n 1 tag-message.txt)"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" \
+              artifacts/openlcr.bin artifacts/openlcr-usb.bin artifacts/SHA256SUMS \
+              --clobber
+            gh release edit "$RELEASE_TAG" --title "$title" --notes-file tag-message.txt
+          else
+            gh release create "$RELEASE_TAG" \
+              artifacts/openlcr.bin artifacts/openlcr-usb.bin artifacts/SHA256SUMS \
+              --title "$title" --notes-file tag-message.txt --verify-tag
+          fi

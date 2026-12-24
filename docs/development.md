@@ -113,10 +113,19 @@ When cutting a new release:
 2. Reproduce with a pinned date via
    `python3 tools/openlcr.py build artifacts --build-date "..."` (using the
    `__DATE__` format) and verify the resulting hash.
-3. Record raw size, reset address, SHA-256, free space, carrier size/SHA-256
-   and `.bss` size in the release tag message and GitHub Release notes, and
-   attach the generated artifacts. Keep these values out of hand-maintained
-   README and documentation tables.
+3. Create an annotated tag whose message starts with `OpenLCR vX.Y.Z` and
+   includes the release summary plus these machine-readable fields:
+
+   ```text
+   Build date: Mmm DD YYYY
+   Raw SHA-256: <64 lowercase hex digits>
+   Carrier SHA-256: <64 lowercase hex digits>
+   ```
+
+   Also record raw size, reset address, free space and `.bss` size in the tag
+   message/release notes. Keep artifact-specific values out of hand-maintained
+   README and documentation tables; the release workflow attaches the
+   generated artifacts and a `SHA256SUMS` file.
 4. Run `make test`, then
    `python3 tools/openlcr.py flash artifacts/openlcr.bin --dry-run`.
 5. Update `docs/project/roadmap.md` only if implementation status or deferred
@@ -124,6 +133,17 @@ When cutting a new release:
 6. For PC Mode changes, run
    `tools/pc_mode_hw_test.py --port /dev/ttyUSB0` on a confirmed test unit and
    report the validation scope in the release notes.
+
+## Continuous integration and releases
+
+- `.github/workflows/ci.yml` runs the test suite on Linux with the reference
+  Clang 16/LLD 16 toolchain and runs a Windows tooling smoke job on pushes to
+  `main`, pull requests and manual dispatch.
+- `.github/workflows/release.yml` runs when a `vX.Y.Z` tag is pushed (or via
+  manual dispatch with an existing tag). It validates the tag message and
+  source versions, runs the tests, builds with the pinned `Build date`, checks
+  both expected SHA-256 values, and publishes `openlcr.bin`,
+  `openlcr-usb.bin` and `SHA256SUMS` to the GitHub Release.
 
 ## Commit naming and scope
 
@@ -152,7 +172,8 @@ When cutting a new release:
   separate normal commits with descriptive imperative subjects; do not hide
   them inside the `OpenLCR vX.Y.Z` commit.
 - Create an annotated `vX.Y.Z` tag whose message starts with
-  `OpenLCR vX.Y.Z`, followed by the release summary and exact artifact
-  metadata. Tag the verified release commit.
+  `OpenLCR vX.Y.Z`, followed by the release summary, the machine-readable
+  fields required by the release workflow and the exact artifact metadata. Tag
+  the verified release commit.
 - Avoid rewriting already-published version commits or tags; if history must
   change, coordinate explicitly and force-push only with intent.
