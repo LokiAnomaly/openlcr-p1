@@ -123,9 +123,6 @@ jobs:
           set -euo pipefail
           python3 -B tools/openlcr.py build artifacts --build-date "$BUILD_DATE"
           python3 -B tools/openlcr.py inspect artifacts/openlcr.bin
-          python3 -B tools/openlcr.py package artifacts/openlcr.bin \
-            --stock APP_LCR-P1-EN_V1.2.0_261111.bin \
-            --output artifacts/openlcr-usb.bin
 
       - name: Create tooling bundle
         run: |
@@ -140,7 +137,6 @@ jobs:
         run: |
           set -euo pipefail
           test -s artifacts/openlcr.bin
-          test -s artifacts/openlcr-usb.bin
           test -s "artifacts/openlcr-tools-${RELEASE_TAG}.zip"
 
       - uses: actions/upload-artifact@v4
@@ -148,7 +144,6 @@ jobs:
           name: firmware-artifacts
           path: |
             artifacts/openlcr.bin
-            artifacts/openlcr-usb.bin
             artifacts/openlcr-tools-*.zip
 
   flasher:
@@ -248,7 +243,7 @@ jobs:
             exit 1
           }
           head -n 1 tag-message.txt > release-title.txt
-          for file in openlcr.bin openlcr-usb.bin "openlcr-tools-${tag}.zip" \
+          for file in openlcr.bin "openlcr-tools-${tag}.zip" \
                       openlcr-flasher-linux-x86_64.tar.gz \
                       openlcr-flasher-windows-x86_64.exe; do
             test -s "release-assets/$file"
@@ -280,7 +275,6 @@ jobs:
           title="$(cat release-title.txt)"
           assets=(
             release-assets/openlcr.bin
-            release-assets/openlcr-usb.bin
             "release-assets/openlcr-tools-${tag}.zip"
             release-assets/openlcr-flasher-linux-x86_64.tar.gz
             release-assets/openlcr-flasher-windows-x86_64.exe

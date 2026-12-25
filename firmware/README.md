@@ -32,7 +32,7 @@ repository.
 | `c/lcrp1.ld` | Standard Cortex-M0 linker script; hard guard below the persistence page. |
 | `../tools/builder.py` | Clang + LLD build backend (no libc/libgcc). `build(directory, build_date=None)` can pin `OPENLCR_BUILD_DATE` for release tests. Sources are discovered recursively and sorted by basename so folder moves do not alter link order or the byte-identical image. |
 | `../tools/flasher.py` | Image validation, update framing, carrier packaging and serial transfer. |
-| `../tools/openlcr.py` | Unified CLI: `build`, `inspect`, `package`, `ports`, `flash`. |
+| `../tools/openlcr.py` | Unified CLI: `build`, `inspect`, `ports`, `gui`, `flash`. |
 
 ## Building and testing
 
@@ -42,11 +42,8 @@ change loop, build constraints and release checklist.
 ```bash
 make test                 # host logic + PC-link + build + updater + docs tests
 make build                # builds artifacts/openlcr.bin (standard build)
-make package              # builds artifacts/openlcr-usb.bin
 
 python3 tools/openlcr.py inspect artifacts/openlcr.bin
-python3 tools/openlcr.py package artifacts/openlcr.bin \
-    --output artifacts/openlcr-usb.bin
 ```
 
 The build uses Clang (`OPENLCR_CLANG` or `clang` on `PATH`) and `ld.lld`

@@ -3,17 +3,13 @@ OUT ?= artifacts
 STOCK ?= APP_LCR-P1-EN_V1.2.0_261111.bin
 TOOL ?= tools/openlcr.py
 
-.PHONY: all build package test clean
+.PHONY: all build test clean
 
 all: build
 
 # Standard OpenLCR image (application 0x08001800-0x0800FE00, persistence page 0x0800FE00).
 build:
 	$(PYTHON) -B $(TOOL) build "$(OUT)"
-
-# Package the built image into the 59,324-byte USB carrier.
-package: build
-	$(PYTHON) -B $(TOOL) package "$(OUT)/openlcr.bin" --stock "$(STOCK)" --output "$(OUT)/openlcr-usb.bin"
 
 # Build and run the host, firmware-build and packaging tests.
 test:

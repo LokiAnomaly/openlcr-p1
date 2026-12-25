@@ -41,10 +41,9 @@ available, and the firmware build/packaging tests when Clang/LLD are available.
 
    Use `python3 tools/openlcr.py build /tmp/openlcr-dev` for throwaway output.
 
-5. Package and validate the flash plan without hardware:
+5. Validate the flash plan without hardware:
 
    ```bash
-   make package
    python3 tools/openlcr.py flash artifacts/openlcr.bin --dry-run
    ```
 
@@ -134,9 +133,9 @@ When cutting a new release:
    computes all artifact metadata itself. Tag the verified release commit.
 5. Push the release tag. The release workflow validates the annotated tag and
    source versions, runs the tests, builds the raw image with the derived build
-   date, packages the USB carrier, tooling bundle and standalone flasher
-   executables, writes `SHA256SUMS`, appends the generated artifact table to
-   the release notes, and publishes the release assets and notes.
+   date, packages the tooling bundle and standalone flasher executables, writes
+   `SHA256SUMS`, appends the generated artifact table to the release notes, and
+   publishes the release assets and notes.
 6. Update `docs/project/roadmap.md` only if implementation status or deferred
    features change.
 
@@ -145,17 +144,18 @@ When cutting a new release:
 Each firmware GitHub Release publishes:
 
 - `openlcr.bin` — raw firmware image for flashing.
-- `openlcr-usb.bin` — stock-format USB update carrier.
 - `openlcr-tools-vX.Y.Z.zip` — Python builder/updater bundle containing
   `tools/` (including the flasher GUI), `firmware/`, `tests/`, the bundled
   stock recovery image, documentation, `Makefile`, `README.md` and `LICENSE`.
 - `openlcr-flasher-linux-x86_64.tar.gz` — standalone Linux flasher GUI.
 - `openlcr-flasher-windows-x86_64.exe` — standalone Windows flasher GUI.
-- `SHA256SUMS` — checksums covering the five built assets above.
+- `SHA256SUMS` — checksums covering the four built assets above.
 
 Artifacts are built directly from the tagged source in the release workflow
 and uploaded to the GitHub Release; no separate binary-storage branch is used.
-The publish job runs `tools/release_notes.py` to compute sizes and SHA-256
+The pre-padded USB carrier used internally by `openlcr.py flash` is not
+published as a release asset. The publish job runs `tools/release_notes.py` to
+compute sizes and SHA-256
 digests for every built asset, write `SHA256SUMS`, and append the generated
 `## Included artifacts` section (with build date and toolchain) to the release
 body. The standalone flasher executables are built with PyInstaller from the
@@ -185,9 +185,9 @@ became an independent application.
 - `.github/workflows/release.yml` runs when a `vX.Y.Z` tag is pushed (or via
   manual dispatch with an existing tag). It validates the annotated tag and
   source versions, derives the build date from the tagger timestamp, runs the
-  tests (under Xvfb for Tk coverage), builds the raw image, packages the USB
-  carrier and tooling bundle, builds and self-tests the standalone flasher
-  executables on Linux and Windows, then runs `tools/release_notes.py` to
+  tests (under Xvfb for Tk coverage), builds the raw image, packages the
+  tooling bundle, builds and self-tests the standalone flasher executables on
+  Linux and Windows, then runs `tools/release_notes.py` to
   compute all asset sizes and SHA-256 values, write `SHA256SUMS` and append the
   generated artifact section to the notes, and publishes the release from the
   final publish job.

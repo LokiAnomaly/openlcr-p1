@@ -6,10 +6,10 @@ live with their code:
 
 | Guide | Scope |
 | --- | --- |
-| [Development workflow](development.md) | Build/test/package loop, build constraints, version updates and commit hygiene. |
+| [Development workflow](development.md) | Build/test loop, build constraints, version updates and commit hygiene. |
 | [Firmware developer guide](../firmware/README.md) | Firmware layout, build constraints, configuration, runtime and safety boundaries. |
 | [Real-hardware photo gallery](gallery.md) | Boot/about screens, component identification, sensor tests and the early firmware milestone. |
-| [Tooling guide](../tools/README.md) | Unified `openlcr` CLI, flasher GUI, build, inspect, package, ports and flash. |
+| [Tooling guide](../tools/README.md) | Unified `openlcr` CLI, flasher GUI, build, inspect, ports and flash. |
 | [Flashing, recovery and calibration safety](recovery.md) | Step-by-step upgrade mode, flashing, first-boot calibration, stock restore and failure handling. |
 
 ## Firmware

@@ -36,7 +36,7 @@ Headers are included by basename across the domain folders;
 `tools/builder.py` adds every include directory and discovers sources
 recursively sorted by basename to keep link order deterministic. See
 [firmware/README.md](../../firmware/README.md) for firmware details and
-[tools/README.md](../../tools/README.md) for the build/package/flash workflow.
+[tools/README.md](../../tools/README.md) for the build/flash workflow.
 
 ## Boot and main loop
 

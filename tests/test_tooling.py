@@ -219,7 +219,6 @@ class WindowsPortTests(unittest.TestCase):
 class ReleaseNotesTests(unittest.TestCase):
     TAGS = (
         ("openlcr.bin", b"raw"),
-        ("openlcr-usb.bin", b"carrier"),
         ("openlcr-tools-v1.2.0.zip", b"tools"),
         ("openlcr-flasher-linux-x86_64.tar.gz", b"linux"),
         ("openlcr-flasher-windows-x86_64.exe", b"windows"),
@@ -251,7 +250,7 @@ class ReleaseNotesTests(unittest.TestCase):
                 "## Highlights\n\nFirst release.\n\n" + release_notes.ARTIFACT_START
             ))
             self.assertIn("build date: `Dec 25 2026`", body)
-            self.assertIn("`SHA256SUMS` covers the five files above.", body)
+            self.assertIn("`SHA256SUMS` covers the four files above.", body)
             for name, data in self.TAGS:
                 self.assertIn(f"| `{name}` |", body)
                 self.assertIn(hashlib.sha256(data).hexdigest(), body)

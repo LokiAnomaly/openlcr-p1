@@ -18,7 +18,6 @@ ARTIFACT_START = "<!-- openlcr-artifacts:start -->"
 ARTIFACT_END = "<!-- openlcr-artifacts:end -->"
 ARTIFACT_SPECS = (
     ("openlcr.bin", "Raw firmware image"),
-    ("openlcr-usb.bin", "Stock-format USB update carrier"),
     ("openlcr-tools-{tag}.zip", "Python builder/updater/flasher bundle"),
     ("openlcr-flasher-linux-x86_64.tar.gz", "Standalone Linux flasher GUI"),
     ("openlcr-flasher-windows-x86_64.exe", "Standalone Windows flasher GUI"),
@@ -64,7 +63,7 @@ def artifact_section(tag: str, rows, build_date: str | None = None) -> str:
     ])
     for name, description, size, digest in rows:
         lines.append(f"| `{name}` | {description} | {size:,} B | `{digest}` |")
-    lines.extend(["", "`SHA256SUMS` covers the five files above.", ARTIFACT_END])
+    lines.extend(["", "`SHA256SUMS` covers the four files above.", ARTIFACT_END])
     return "\n".join(lines)
 
 

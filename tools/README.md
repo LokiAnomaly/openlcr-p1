@@ -1,8 +1,8 @@
 # Tooling
 
 All OpenLCR-P1 command-line tooling goes through one entry point:
-`tools/openlcr.py`. It builds the firmware, inspects images, packages USB
-carriers, lists serial ports, launches the flasher GUI and transfers firmware.
+`tools/openlcr.py`. It builds the firmware, inspects images, lists serial ports,
+launches the flasher GUI and transfers firmware.
 
 The desktop host implementation for the optional PC-link protocol lives in the
 separate [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion)
@@ -16,7 +16,7 @@ The internal modules are kept separate by responsibility:
 
 | Path | Role |
 | --- | --- |
-| `tools/openlcr.py` | User-facing CLI (`build`, `inspect`, `package`, `ports`, `gui`, `flash`). |
+| `tools/openlcr.py` | User-facing CLI (`build`, `inspect`, `ports`, `gui`, `flash`). |
 | `tools/flasher_gui.py` | Lightweight Tkinter GUI for validation, port selection, confirmation, progress and flashing. |
 | `tools/build_flasher_gui.py` | PyInstaller build helper for standalone Linux/Windows GUI executables. |
 | `tools/builder.py` | Clang + LLD firmware builder backend. |
@@ -24,7 +24,7 @@ The internal modules are kept separate by responsibility:
 | `tools/win32serial.py` | Windows COM port discovery (SetupAPI) and serial transport, via `ctypes`. |
 | `tools/pc_mode_hw_test.py` | Optional hardware regression for the PC-link v1 protocol (requires the tester in PC Mode). |
 | `tools/release_notes.py` | Release note renderer that appends artifact sizes/SHA-256 values and writes `SHA256SUMS` for the release workflows. |
-| `Makefile` | Shortcuts for `build`, `package`, `test` and `clean`. |
+| `Makefile` | Shortcuts for `build`, `test` and `clean`. |
 | `firmware/` | C firmware sources, linker script and firmware developer guide. |
 | `tests/` | Host logic, PC-link handler/serialization tests, build reproducibility, updater protocol and packaging tests. |
 
@@ -152,26 +152,6 @@ python3 tools/openlcr.py inspect APP_LCR-P1-EN_V1.2.0_261111.bin
 image, validates the vector table and layout, prints size/hash/vectors and the
 carrier plan, and never opens a serial port.
 
-### Package
-
-```bash
-make package
-# or
-python3 tools/openlcr.py package artifacts/openlcr.bin \
-    --output artifacts/openlcr-usb.bin
-```
-
-`--stock` overrides the default bundled `APP_LCR-P1-EN_V1.2.0_261111.bin`
-baseline. The output file is replaced atomically; the command refuses to use
-the input image path as the output path.
-
-- A stock v1.2.0 image is packaged unchanged for recovery; its final page is
-  preserved.
-- An OpenLCR image is padded to the stock v1.2.0 carrier size with the final
-  persistence page erased (`0xFF`). The carrier contains the stock updater
-  packet sequence. First boot after flashing therefore runs open-socket
-  calibration once.
-
 ### Ports
 
 ```bash
@@ -215,7 +195,6 @@ page, so calibration does not survive a reflash.
 
 ```bash
 make build      # build artifacts/openlcr.bin
-make package    # build and package artifacts/openlcr-usb.bin
 make test       # run the full host test suite
 make clean      # remove artifacts and __pycache__ directories
 ```
@@ -249,8 +228,6 @@ and is intentionally separate from `make test`.
   tools, then select the port explicitly with `--port`.
 - `Found N CH341 candidates`: pass `--port`; the bridge is generic and cannot
   identify the attached device.
-- `package --output` errors: the output must not be the input image or a
-  directory. Valid output files are replaced atomically.
 - Interrupted flash: do not retry automatically or power-cycle immediately.
   Inspect the tester and follow the [recovery guide](../docs/recovery.md).
 
@@ -259,7 +236,7 @@ and is intentionally separate from `make test`.
 `make test` runs `python3 -B -m unittest discover -s tests -v`, covering C host
 logic, PC-link handler/compact-result serialization tests, reproducible
 firmware builds, framing across all remainders, ACK matching, dry-run behavior,
-carrier packaging, CLI validation, Markdown link checks, the documentation
+carrier building, CLI validation, Markdown link checks, the documentation
 index, release-note checksum rendering, flasher GUI validation/state/worker
 tests (Tk tests run when a display is available; Linux CI uses Xvfb) and
 PyInstaller build self-tests in CI.
